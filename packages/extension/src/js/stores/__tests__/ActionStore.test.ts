@@ -292,13 +292,11 @@ describe('ActionStore palette', () => {
         const keys = ['label', 'aliases', 'detail']
         actions.openPalette()
         const id = `${operation}-${operation === 'copy' ? 'format-' : ''}selection`
-        const command = actions.commands.find((item) => item.id === id)!
-        expect(
-          matchPaletteCommands(actions.commands, command.label, keys),
-        ).toEqual({
-          items: [command],
-          autoHighlight: true,
-        })
+        const commands = actions.commands
+        const command = commands.find((item) => item.id === id)!
+        const matched = matchPaletteCommands(commands, command.label, keys)
+        expect(matched.items.map((item) => item.id)).toEqual([id])
+        expect(matched.autoHighlight).toBe(true)
         expect(actions.selectionCommands.some((item) => item.id === id)).toBe(
           true,
         )
