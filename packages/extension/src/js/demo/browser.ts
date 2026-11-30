@@ -13,6 +13,7 @@ import {
 } from './fixtures'
 import { readDemoPreferences, saveDemoPreferences } from './preferences'
 import { previewWindows } from 'components/Toolbar/SettingsPreviewData'
+import { normalizeLanguagePreference } from 'libs/language'
 import {
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
   nextWindowTimestamp,
@@ -121,7 +122,13 @@ const syncData: Record<string, unknown> = {
   useSystemTheme: true,
   darkTheme: false,
   // Demo theme and configuration are independent of website preferences.
-  ...(settingsPreview ? {} : readDemoPreferences()),
+  ...(settingsPreview
+    ? {
+        language: normalizeLanguagePreference(
+          new URLSearchParams(window.location.search).get('language') ?? 'en',
+        ),
+      }
+    : readDemoPreferences()),
 }
 
 export const getDemoState = () => ({

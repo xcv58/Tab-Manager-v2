@@ -128,6 +128,7 @@ export default function SettingsNavigation({
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const previousQuery = useRef('')
+  const previousLanguage = useRef(language)
   const savedScroll = useRef(stateRef.current.scrollTop)
   const [search, setSearch] = useState({ language, query: '' })
   const query = search.language === language ? search.query : ''
@@ -177,9 +178,8 @@ export default function SettingsNavigation({
     if (!normalizedQuery) stateRef.current.scrollTop = container.scrollTop
     measureViewport()
   }
-  const keepFocusVisible = (event: React.FocusEvent<HTMLDivElement>) => {
+  const keepFocusVisible = useCallback((target: HTMLElement) => {
     const container = scrollRef.current
-    const target = event.target as HTMLElement
     // Tooltip portals have their own position and focus handling.
     if (!container?.contains(target) || target === container) return
     const section = target.closest('.settings-section')
@@ -197,7 +197,7 @@ export default function SettingsNavigation({
     const bottom = viewport.bottom - 16
     if (rect.top < top) container.scrollTop += rect.top - top
     else if (rect.bottom > bottom) container.scrollTop += rect.bottom - bottom
-  }
+  }, [])
   useLayoutEffect(() => {
     const container = scrollRef.current
     if (!container) return
@@ -220,12 +220,19 @@ export default function SettingsNavigation({
     if (!container) return
     if (!previousQuery.current && normalizedQuery)
       savedScroll.current = stateRef.current.scrollTop
-    if (previousQuery.current !== normalizedQuery) {
+    const queryChanged = previousQuery.current !== normalizedQuery
+    const languageChanged = previousLanguage.current !== language
+    if (queryChanged) {
       container.scrollTop = normalizedQuery ? 0 : savedScroll.current
       previousQuery.current = normalizedQuery
-      measureViewport()
     }
-  }, [normalizedQuery, measureViewport])
+    if (languageChanged) {
+      previousLanguage.current = language
+      if (document.activeElement instanceof HTMLElement)
+        keepFocusVisible(document.activeElement)
+    }
+    if (queryChanged || languageChanged) measureViewport()
+  }, [language, normalizedQuery, keepFocusVisible, measureViewport, stateRef])
   return (
     <div className="settings-layout" data-ui-preset={uiPreset}>
       <div className="settings-search-tools">
@@ -272,7 +279,9 @@ export default function SettingsNavigation({
           aria-label={t('Settings sections')}
           tabIndex={0}
           onScroll={rememberScroll}
-          onFocusCapture={keepFocusVisible}
+          onFocusCapture={(event) =>
+            keepFocusVisible(event.target as HTMLElement)
+          }
         >
           <div ref={contentRef}>
             {panels.length ? (

@@ -10,7 +10,9 @@ import {
   openOrTogglePopup,
 } from 'libs'
 import { isLitePopupMode } from 'libs/litePopup'
-import { getTabFileFormatCodes, type TabFileFormat } from 'libs/tabExport'
+import { type TabFileFormat } from 'libs/tabExport'
+import { getPaletteFormatCodes, spreadsheetNames } from 'libs/commandMatching'
+import { getTabSelectionLabel } from 'libs/tabSelectionLabel'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
 import TabGroupRow from './TabGroupRow'
@@ -18,7 +20,6 @@ import { getWindowLabel } from 'libs/windowLabel'
 import { getMountedTabDetailsSurface } from 'libs/tabTooltip'
 import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
 import { plural, t } from 'libs/translation'
-import { normalizeSearchText } from 'libs/searchMatching'
 
 export type ActionMenuAnchor = {
   key: string
@@ -78,6 +79,7 @@ export type PaletteCommand = {
   aliases?: string
   shortcut?: string
   disabledReason?: string
+  fileFormat?: TabFileFormat
   danger?: boolean
   afterClose?: boolean
   keepOpen?: boolean
@@ -142,31 +144,6 @@ const copyFormats: Array<{
     aliases: 'md notes links',
   },
 ]
-
-const spreadsheetNames = () =>
-  t('spreadsheet, spreadsheets, Excel, Sheets')
-    .split(',')
-    .map((name) => name.trim())
-
-const getFormatQuery = (query: string) => {
-  const codes = getTabFileFormatCodes(query)
-  if (codes.length) return codes.length === 1 ? codes[0] : ''
-
-  const normalizedQuery = normalizeSearchText(query.normalize('NFKC'))
-
-  // Latin names need word boundaries. CJK names may touch the copy verb.
-  const words = ` ${normalizedQuery.replace(/[^a-z0-9]+/g, ' ')} `
-  const isSpreadsheet = spreadsheetNames().some((name) => {
-    const term = normalizeSearchText(name)
-    return (
-      term &&
-      (/^[a-z]/.test(term)
-        ? words.includes(` ${term} `)
-        : normalizedQuery.includes(term))
-    )
-  })
-  return isSpreadsheet ? 'tsv' : ''
-}
 
 /** App-local overlays. These shortcuts never enter the browser manifest. */
 export default class ActionStore {
@@ -671,7 +648,8 @@ export default class ActionStore {
   chooseFormat = (action: 'copy' | 'export') => {
     this.formatAction = action
     this.choosingDestination = false
-    this.query = getFormatQuery(this.query)
+    const formats = getPaletteFormatCodes(this.query)
+    this.query = formats.length === 1 ? formats[0] : ''
     this.feedback = ''
   }
 
@@ -836,13 +814,9 @@ export default class ActionStore {
       : selectionReason
     if (includeSteps && this.formatAction) {
       const exporting = this.formatAction === 'export'
-      const formatQuery = this.query.normalize('NFKC').trim().toLowerCase()
-      const exactFormat = copyFormats.find(
-        (option) => option.format === formatQuery,
-      )
-      const formats = exactFormat ? [exactFormat] : copyFormats
-      return formats.map((option) => ({
+      return copyFormats.map((option) => ({
         id: `${this.formatAction}-${option.format}`,
+        fileFormat: option.format,
         icon: option.icon,
         label: exporting
           ? t('Export {format}', {
@@ -1043,9 +1017,12 @@ export default class ActionStore {
         icon: 'export',
         label: t('Export {scope}…', { scope: copyScope }),
         section: count ? 'Selected tabs' : 'Selection',
-        aliases: t(
-          'export csv export tsv export json export markdown download file save',
-        ),
+        aliases: [
+          t(
+            'export csv export tsv export json export markdown download file save',
+          ),
+          ...spreadsheetNames(),
+        ].join(' '),
         disabledReason: copyReason,
         keepOpen: true,
         run: () => this.chooseFormat('export'),
@@ -1197,15 +1174,10 @@ export default class ActionStore {
       {
         id: 'select-matching',
         icon: searchStore.allTabSelected ? 'deselect' : 'select',
-        label: t(
-          searchStore.allTabSelected
-            ? searchStore.queryActive
-              ? 'Deselect all {count} matching tabs'
-              : 'Deselect all {count} tabs'
-            : searchStore.queryActive
-              ? 'Select all {count} matching tabs'
-              : 'Select all {count} tabs',
-          { count: searchStore.matchedTabs.length },
+        label: getTabSelectionLabel(
+          searchStore.matchedTabs.length,
+          searchStore.allTabSelected,
+          searchStore.queryActive,
         ),
         section: 'Selection',
         disabledReason: !searchStore.matchedTabs.length

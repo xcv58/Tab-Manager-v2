@@ -38,13 +38,15 @@ export default observer(function SettingsPopupPreview({
     currentWindowTabCount: 4,
   })
   const [ready, setReady] = useState(false)
+  const { language } = getTranslation()
+  const [initialLanguage] = useState(language)
   const settings = JSON.stringify({
     fontSize: userStore.fontSize,
     tabWidth: userStore.tabWidth,
     autoFitColumns: userStore.autoFitColumns,
     windowOrder: userStore.windowOrder,
     uiPreset: userStore.uiPreset,
-    language: getTranslation().language,
+    language,
     increaseContrast: userStore.increaseContrast,
     showUrl: userStore.showUrl,
     showTabIcon: userStore.showTabIcon,
@@ -183,7 +185,7 @@ export default observer(function SettingsPopupPreview({
                 ref={frameRef}
                 title={t('Sample Tab Manager popup')}
                 tabIndex={0}
-                src={`${browser.runtime.getURL('settings-preview.html')}?not_popup=1${websiteIcons ? '&website_icons=1' : ''}`}
+                src={`${browser.runtime.getURL('settings-preview.html')}?not_popup=1&language=${initialLanguage}${websiteIcons ? '&website_icons=1' : ''}`}
                 onLoad={sendPreferences}
                 className="settings-popup-iframe"
                 style={{

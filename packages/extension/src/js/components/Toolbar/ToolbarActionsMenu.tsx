@@ -17,6 +17,7 @@ import {
 import { useAppTheme } from 'libs/appTheme'
 import CommandPaletteIcon from 'components/CommandPaletteIcon'
 import { plural, t } from 'libs/translation'
+import { getTabSelectionLabel } from 'libs/tabSelectionLabel'
 
 const selectionCommandIds = new Set([
   'reload-selection',
@@ -144,27 +145,10 @@ export default observer(function ToolbarActionsMenu({
                 onClick={run(() => searchStore.toggleSelectAll())}
               >
                 {iconSpace}
-                {plural(
+                {getTabSelectionLabel(
                   matchCount,
-                  searchStore.allTabSelected
-                    ? matching
-                      ? {
-                          one: 'Deselect all {count} matching tab',
-                          other: 'Deselect all {count} matching tabs',
-                        }
-                      : {
-                          one: 'Deselect all {count} tab',
-                          other: 'Deselect all {count} tabs',
-                        }
-                    : matching
-                      ? {
-                          one: 'Select all {count} matching tab',
-                          other: 'Select all {count} matching tabs',
-                        }
-                      : {
-                          one: 'Select all {count} tab',
-                          other: 'Select all {count} tabs',
-                        },
+                  searchStore.allTabSelected,
+                  matching,
                 )}
               </MenuItem>
               <MenuDivider />

@@ -1,3 +1,4 @@
+import { getTabLabel } from 'libs/windowLabel'
 import { MutableRefObject } from 'react'
 import { makeAutoObservable, observable } from 'mobx'
 import { browser } from 'libs'
@@ -144,7 +145,7 @@ export default class SearchStore {
 
     return this.store.windowStore.tabs.map((tab) => ({
       tab,
-      title: tab.title || '',
+      title: getTabLabel(tab) || '',
       url: includeUrl ? tab.url || '' : '',
       groupTitle: includeGroupTitle ? tab.groupTitle || '' : '',
     }))

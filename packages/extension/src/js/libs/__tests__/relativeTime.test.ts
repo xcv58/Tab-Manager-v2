@@ -1,4 +1,5 @@
 import { formatRelativeTime } from '../relativeTime'
+import { loadLanguage } from '../translation'
 
 const now = Date.UTC(2026, 9, 12, 12)
 
@@ -15,6 +16,26 @@ describe('history relative timestamps', () => {
     [-5 * 60000, 'in 5 minutes'],
   ])('formats a visit %s milliseconds ago', (elapsed, label) => {
     expect(formatRelativeTime(now - elapsed, now)).toBe(label)
+  })
+
+  it('keeps rounded Spanish durations distinct from calendar dates', async () => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({}),
+    })
+
+    try {
+      await loadLanguage('es', 'en-US')
+      const visit = new Date(2026, 10, 30, 1)
+      const current = new Date(2026, 10, 30, 23, 30)
+      expect(formatRelativeTime(visit.getTime(), current.getTime())).toBe(
+        'hace 1 día',
+      )
+    } finally {
+      loadLanguage('en', 'en-US')
+      globalThis.fetch = originalFetch
+    }
   })
 
   it('handles missing and invalid browser timestamps', () => {

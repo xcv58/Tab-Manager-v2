@@ -9,7 +9,7 @@ import { useStore } from './hooks/useStore'
 import { CloseIcon, KeyboardArrowLeftIcon } from 'icons/materialIcons'
 import { SearchIcon } from 'icons/actionIcons'
 import { getCommandPaletteShortcutLabel } from 'libs/commandPaletteShortcut'
-import { getWindowLabel } from 'libs/windowLabel'
+import { getTabLabel, getWindowLabel } from 'libs/windowLabel'
 import type { PaletteCommand } from 'stores/ActionStore'
 import TabGroupRow from 'stores/TabGroupRow'
 import CommandPaletteIcon from './CommandPaletteIcon'
@@ -106,7 +106,7 @@ const PaletteDialog = observer(function PaletteDialog() {
           })
         : '',
       tab
-        ? t('Focused tab: {title}', { title: tab.title })
+        ? t('Focused tab: {title}', { title: getTabLabel(tab) })
         : groupTitle
           ? t('Focused group: {title}', { title: groupTitle })
           : win

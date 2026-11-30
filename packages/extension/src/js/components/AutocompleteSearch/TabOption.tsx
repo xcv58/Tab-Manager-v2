@@ -19,6 +19,7 @@ import { getChromeTabGroupColor } from 'libs/chromeTabGroupColors'
 import { MIN_INTERACTIVE_ROW_HEIGHT } from 'libs/layoutMetrics'
 import { matchesSearchText, type SearchMatchMode } from 'libs/searchMatching'
 import { getUiColorTokens } from 'libs/uiColorTokens'
+import { getTabLabel } from 'libs/windowLabel'
 import Tab from 'stores/Tab'
 import TabDetailsAnchor from 'components/Tab/TabDetailsAnchor'
 
@@ -89,7 +90,7 @@ export default observer(function TabOption(props: Props) {
       onAuxClick={onAuxClick}
     >
       <div className="w-full min-w-0 overflow-hidden truncate">
-        {getHighlightNode(tab.title)}
+        {getHighlightNode(getTabLabel(tab))}
       </div>
       {(userStore.showUrl || showInlineGroupContext) && (
         <div

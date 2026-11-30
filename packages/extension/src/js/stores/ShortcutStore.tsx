@@ -1,6 +1,6 @@
 import { isSafari, isSupportedShortcut } from 'libs/browserCapabilities'
 import { makeAutoObservable, runInAction } from 'mobx'
-import { getWindowLabel } from 'libs/windowLabel'
+import { getTabLabel, getWindowLabel } from 'libs/windowLabel'
 import TabGroupRow from './TabGroupRow'
 import Mousetrap from 'mousetrap'
 import { getCommandPaletteShortcut } from 'libs/commandPaletteShortcut'
@@ -719,7 +719,9 @@ export default class ShortcutStore {
       )
     if (focusStore.focusedTab)
       parts.push(
-        t('Focused tab: {title}', { title: focusStore.focusedTab.title }),
+        t('Focused tab: {title}', {
+          title: getTabLabel(focusStore.focusedTab),
+        }),
       )
     else if (focusStore.focusedItem instanceof TabGroupRow)
       parts.push(
@@ -833,7 +835,7 @@ export default class ShortcutStore {
     if (primary === 'enter')
       action = {
         label: tab
-          ? t('Go to tab: {title}', { title: tab.title })
+          ? t('Go to tab: {title}', { title: getTabLabel(tab) })
           : item instanceof TabGroupRow
             ? 'Toggle this group'
             : 'Go to this window',

@@ -30,3 +30,13 @@ it('preserves original order for blank queries and equal ranks', () => {
   const tied = [{ label: 'Move tabs' }, { label: 'Move tabs' }]
   expect(matchCommandItems(tied, 'move', ['label'])).toEqual(tied)
 })
+
+it('matches displayed labels with compatibility punctuation', () => {
+  const items = [
+    { label: 'Move selected tabs to…' },
+    { label: '复制网址（以逗号分隔）' },
+  ]
+  for (const item of items) {
+    expect(matchCommandItems(items, item.label, ['label'])).toEqual([item])
+  }
+})

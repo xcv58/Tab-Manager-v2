@@ -7,6 +7,7 @@ import {
   normalizeTabTooltipUrlLines,
 } from 'libs/tabTooltip'
 import { plural, t } from 'libs/translation'
+import { getTabLabel } from 'libs/windowLabel'
 import type Tab from 'stores/Tab'
 import type { TabTooltipSurface } from 'stores/HoverStore'
 import TabDetailsTooltip from './TabDetailsTooltip'
@@ -84,7 +85,7 @@ export default observer(function TabDetailsAnchor({
       title={
         open && (
           <TabDetailsTooltip
-            title={tab.title}
+            title={getTabLabel(tab)}
             titleLines={normalizeTabTooltipTitleLines(
               userStore.tabTooltipTitleLines,
             )}

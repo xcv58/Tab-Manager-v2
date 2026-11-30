@@ -48,6 +48,7 @@ const normalizeTab = (tab: any) => {
     groupId: -1,
     url: tab.url || '',
     title: tab.title || 'Untitled tab',
+    titleUnavailable: !tab.title,
   }
   return normalized
 }

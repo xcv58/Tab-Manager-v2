@@ -11,6 +11,7 @@ import { useStore } from 'components/hooks/useStore'
 import { TabProps } from 'components/types'
 import HighlightNode from 'components/HighlightNode'
 import { MIN_INTERACTIVE_ROW_HEIGHT } from 'libs/layoutMetrics'
+import { getTabLabel } from 'libs/windowLabel'
 import TabDetailsAnchor from './TabDetailsAnchor'
 
 const TabContent = observer(
@@ -59,7 +60,6 @@ export default observer((props: TabProps) => {
   const { userStore } = useStore()
   const { faked } = props
   const {
-    title,
     isMatched,
     query,
     removing,
@@ -95,7 +95,7 @@ export default observer((props: TabProps) => {
   const content = (
     <>
       <div className="w-full min-w-0 overflow-hidden truncate">
-        {getHighlightNode(title)}
+        {getHighlightNode(getTabLabel(props.tab))}
       </div>
       {showUrl && <Url {...props} {...{ duplicated, getHighlightNode }} />}
     </>

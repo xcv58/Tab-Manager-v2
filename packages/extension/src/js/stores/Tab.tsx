@@ -1,6 +1,7 @@
 import { isSafari } from 'libs/browserCapabilities'
 import { action, computed, observable, makeObservable } from 'mobx'
 import { getDomain, togglePinTabs, browser } from 'libs'
+import { isSafari } from 'libs/browserCapabilities'
 import bookmarks from 'img/chrome/bookmarks.png'
 import chromeIcon from 'img/chrome/chrome.png'
 import crashes from 'img/chrome/crashes.png'
@@ -43,6 +44,7 @@ export default class Tab extends Focusable {
       active: observable,
       pinned: observable,
       title: observable,
+      ...(isSafari ? { titleUnavailable: observable } : {}),
       index: observable,
       url: observable,
       windowId: observable,
@@ -102,6 +104,8 @@ export default class Tab extends Focusable {
   pinned = false
 
   title = ''
+
+  titleUnavailable = false
 
   url = ''
 

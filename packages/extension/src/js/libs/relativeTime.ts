@@ -53,7 +53,7 @@ export const formatRelativeTime = (
   if (language !== 'en' && typeof Intl.RelativeTimeFormat === 'function') {
     let formatter = formatters.get(language)
     if (!formatter) {
-      formatter = new Intl.RelativeTimeFormat(language, { numeric: 'auto' })
+      formatter = new Intl.RelativeTimeFormat(language, { numeric: 'always' })
       formatters.set(language, formatter)
     }
     const [amount, unit] =

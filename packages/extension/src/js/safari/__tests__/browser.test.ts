@@ -126,6 +126,7 @@ it('filters private windows/tabs and duplicate pinned appearances', async () => 
       tabs: [
         { id: 7, windowId: 2 },
         { id: 8, windowId: 1 },
+        { id: 11, windowId: 1, title: 'Untitled tab' },
         { id: 9, incognito: true },
       ],
     },
@@ -134,13 +135,18 @@ it('filters private windows/tabs and duplicate pinned appearances', async () => 
   ])
   const windows = await api.windows.getAll({ populate: true })
   expect(windows.map((win) => win.tabs.map((tab) => tab.id))).toEqual([
-    [8],
+    [8, 11],
     [7],
   ])
   expect(windows[0].tabs[0]).toMatchObject({
     title: 'Untitled tab',
+    titleUnavailable: true,
     url: '',
     groupId: -1,
+  })
+  expect(windows[0].tabs[1]).toMatchObject({
+    title: 'Untitled tab',
+    titleUnavailable: false,
   })
   expect(api.storage.sync).toBe(raw.storage.local)
 })

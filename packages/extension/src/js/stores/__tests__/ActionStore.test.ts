@@ -267,14 +267,23 @@ describe('ActionStore palette', () => {
   )
 
   it.each([
-    ['es', 'copiar hoja de cálculo', 'tsv'],
-    ['es', 'copiar CSV', 'csv'],
-    ['ja', 'コピー ＴＳＶ', 'tsv'],
-    ['zh-Hans', '复制为电子表格', 'tsv'],
-    ['zh-Hant', '複製 試算表', 'tsv'],
+    ['en', 'export CSV', 'export', 'csv'],
+    ['es', 'exportar CSV', 'export', 'csv'],
+    ['es', 'exportar hoja de cálculo', 'export', 'tsv'],
+    ['es', 'copiar hoja de cálculo', 'copy', 'tsv'],
+    ['es', 'copiar CSV', 'copy', 'csv'],
+    ['de', 'Tabellenblatt exportieren', 'export', 'tsv'],
+    ['ja', 'コピー ＴＳＶ', 'copy', 'tsv'],
+    ['ja', 'CSVでコピー', 'copy', 'csv'],
+    ['ko', '스프레드시트 내보내기', 'export', 'tsv'],
+    ['zh-Hans', '复制为CSV', 'copy', 'csv'],
+    ['zh-Hans', '复制为电子表格', 'copy', 'tsv'],
+    ['zh-Hans', '导出电子表格', 'export', 'tsv'],
+    ['zh-Hant', '匯出成CSV', 'export', 'csv'],
+    ['zh-Hant', '複製 試算表', 'copy', 'tsv'],
   ] as const)(
-    'keeps the requested copy format in %s for %s',
-    async (locale, query, format) => {
+    'keeps the requested operation and format in %s for %s',
+    async (locale, query, operation, format) => {
       const originalFetch = globalThis.fetch
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -286,22 +295,57 @@ describe('ActionStore palette', () => {
         const { actions, store, tab } = setup()
         const keys = ['label', 'aliases', 'detail']
         actions.openPalette(query)
-        const [copyCommand] = matchPaletteCommands(
-          actions.commands,
+        const [command] = matchPaletteCommands(actions.commands, query, keys)
+        const [inlineCommand] = matchPaletteCommands(
+          actions.selectionCommands,
           query,
           keys,
         )
-        expect(copyCommand?.id).toBe('copy-format-selection')
-        await actions.execute(copyCommand)
-
-        const formats = matchCommandItems(actions.commands, actions.query, keys)
-        expect(formats.map((command) => command.id)).toEqual([`copy-${format}`])
+        expect(command?.id).toBe(
+          operation === 'copy' ? 'copy-format-selection' : 'export-selection',
+        )
+        expect(inlineCommand?.id).toBe(command.id)
+        await actions.execute(command)
+        const formats = matchPaletteCommands(
+          actions.commands,
+          actions.query,
+          keys,
+        )
+        expect(formats.map((item) => item.id)).toEqual([
+          `${operation}-${format}`,
+        ])
         await actions.execute(formats[0])
-        expect(store.copyTabs).toHaveBeenCalledWith([tab], format)
+
+        if (operation === 'copy') {
+          expect(store.copyTabs).toHaveBeenCalledWith([tab], format)
+          expect(store.exportTabs).not.toHaveBeenCalled()
+        } else {
+          expect(store.exportTabs).toHaveBeenCalledWith([tab], format)
+          expect(store.copyTabs).not.toHaveBeenCalled()
+        }
       } finally {
         loadLanguage('en', 'en-US')
         globalThis.fetch = originalFetch
       }
+    },
+  )
+
+  it.each([
+    ['spreadsheet CSV', ['copy-csv']],
+    ['copy CSV TSV', ['copy-csv', 'copy-tsv']],
+  ] as const)(
+    'honors format codes entered inside the picker: %s',
+    (query, expected) => {
+      const { actions } = setup()
+      actions.openPalette()
+      actions.chooseFormat('copy')
+      actions.setQuery(query)
+
+      const results = matchPaletteCommands(actions.commands, actions.query, [
+        'label',
+        'aliases',
+      ])
+      expect(results.map((command) => command.id)).toEqual(expected)
     },
   )
 
