@@ -2,6 +2,7 @@ import { withActionStore } from '__testutils__/actionStore'
 import { matchCommandItems, matchPaletteCommands } from 'libs/commandMatching'
 import { loadLanguage } from 'libs/translation'
 import { observable, runInAction } from 'mobx'
+import type { PaletteCommand } from 'stores/ActionStore'
 
 const setup = () => {
   const tab = {
@@ -292,7 +293,7 @@ describe('ActionStore palette', () => {
         const keys = ['label', 'aliases', 'detail']
         actions.openPalette()
         const id = `${operation}-${operation === 'copy' ? 'format-' : ''}selection`
-        const commands = actions.commands
+        const commands: PaletteCommand[] = actions.commands
         const command = commands.find((item) => item.id === id)!
         const matched = matchPaletteCommands(commands, command.label, keys)
         expect(matched.items.map((item) => item.id)).toEqual([id])
@@ -302,7 +303,11 @@ describe('ActionStore palette', () => {
         )
         await actions.execute(command)
         expect(actions.query).toBe('')
-        const formats = matchPaletteCommands(actions.commands, '', keys)
+        const formats = matchPaletteCommands<PaletteCommand>(
+          actions.commands,
+          '',
+          keys,
+        )
         expect(formats.items).toHaveLength(4)
         expect(formats.autoHighlight).toBe(false)
         await actions.execute(

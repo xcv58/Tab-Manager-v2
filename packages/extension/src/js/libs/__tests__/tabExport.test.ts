@@ -45,24 +45,32 @@ test('uses the displayed placeholder only for an unavailable tab title', async (
   const originalFetch = globalThis.fetch
   globalThis.fetch = jest.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ 'Untitled tab': 'Pestaña sin título' }),
+    json: async () => ({
+      'Untitled tab': 'Pestaña sin título',
+      Window: 'Ventana',
+    }),
   })
 
   try {
     await loadLanguage('es', 'en-US')
     const tab = { id: 1, index: 0, title: 'Untitled tab', url: '', windowId: 1 }
+    const unavailable = { ...tab, titleUnavailable: true, active: true }
+    const genuine = { ...tab, id: 2, index: 1, titleUnavailable: false }
     const records = createTabExportRecords(
-      [
-        { ...tab, titleUnavailable: true },
-        { ...tab, id: 2, index: 1, titleUnavailable: false },
-      ],
-      [],
+      [unavailable, genuine, { ...genuine, id: 3, windowId: 2 }],
+      [{ id: 1, tabs: [genuine, unavailable] }],
       new Map(),
     )
-    expect(records.map(({ title }) => title)).toEqual([
-      'Pestaña sin título',
-      'Untitled tab',
+    expect(
+      records.map(({ title, window_context }) => [title, window_context]),
+    ).toEqual([
+      ['Pestaña sin título', 'Pestaña sin título'],
+      ['Untitled tab', 'Pestaña sin título'],
+      ['Untitled tab', 'Ventana'],
     ])
+    expect(
+      JSON.parse(formatTabExport(records, 'json')).windows[0].context,
+    ).toBe('Pestaña sin título')
   } finally {
     await loadLanguage('en', 'en-US')
     globalThis.fetch = originalFetch

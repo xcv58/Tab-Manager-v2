@@ -49,7 +49,7 @@ const fileCommands = [
 it('prioritizes an exact command label containing format and operation words', () => {
   const edit = { id: 'edit-group', label: 'Edit group “Download CSV”' }
   expect(
-    matchPaletteCommands([...fileCommands, edit], 'edit group "Download CSV"', [
+    matchPaletteCommands([...fileCommands, edit], 'edit group “Download CSV”', [
       'label',
       'aliases',
     ]),
@@ -85,9 +85,31 @@ it('leaves identical labels unselected', () => {
   })
 })
 
+it('keeps suggestions when every exact result is disabled', () => {
+  const disabled = { label: 'AI tools', disabledReason: 'Already in group' }
+  const available = { label: 'AI tools window' }
+  expect(
+    matchPaletteCommands([disabled, available], 'AI tools', ['label']),
+  ).toEqual({ items: [disabled, available], autoHighlight: false })
+})
+
+it('does not choose between identical labels when one is disabled', () => {
+  const items = [
+    { label: 'Work', disabledReason: 'Already in group' },
+    { label: 'Work' },
+  ]
+  expect(matchPaletteCommands(items, 'Work', ['label'])).toEqual({
+    items,
+    autoHighlight: false,
+  })
+})
+
 it.each([
   ['Resume', 'Résumé'],
   ['QA1', 'QA①'],
+  ['Budget "Q1"', 'Budget “Q1”'],
+  ["Team's tabs", 'Team’s tabs'],
+  ['Edit group "Download CSV"', 'Edit group “Download CSV”'],
 ])('suggests %s and %s separately', (plain, styled) => {
   const suggestion = { label: styled }
   const exact = { label: plain }

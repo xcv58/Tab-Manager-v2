@@ -432,6 +432,7 @@
   "Focus last tab": "最後のタブにフォーカス",
   "Untitled tab": "タイトルなしのタブ",
   "Empty window": "空のウィンドウ",
+  "Window": "ウィンドウ",
   "Table with titles, URLs, windows, groups and pinned state": "タイトル、URL、ウィンドウ、グループ、固定状態を含む表",
   "comma separated values table": "カンマ区切り 表",
   "spreadsheets (TSV)": "スプレッドシート（TSV）",

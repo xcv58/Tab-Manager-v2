@@ -432,6 +432,7 @@
   "Focus last tab": "마지막 탭에 포커스",
   "Untitled tab": "제목 없는 탭",
   "Empty window": "빈 창",
+  "Window": "창",
   "Table with titles, URLs, windows, groups and pinned state": "제목, URL, 창, 그룹, 고정 상태를 담은 표",
   "comma separated values table": "쉼표로 구분한 값 표",
   "spreadsheets (TSV)": "스프레드시트(TSV)",

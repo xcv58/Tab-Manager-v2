@@ -432,6 +432,7 @@
   "Focus last tab": "將焦點移至最後一個分頁",
   "Untitled tab": "未命名分頁",
   "Empty window": "空白視窗",
+  "Window": "視窗",
   "Table with titles, URLs, windows, groups and pinned state": "包含標題、網址、視窗、群組和固定狀態的表格",
   "comma separated values table": "逗號分隔值 表格",
   "spreadsheets (TSV)": "試算表（TSV）",

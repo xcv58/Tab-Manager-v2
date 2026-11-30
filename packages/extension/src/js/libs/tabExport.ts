@@ -1,4 +1,5 @@
-import { getTabLabel } from './windowLabel'
+import { t } from './translation'
+import { getTabLabel, getWindowLabel } from './windowLabel'
 
 export type TabCopyFormat =
   | 'url'
@@ -21,7 +22,12 @@ type ExportTab = {
   pinned?: boolean
 }
 
-export type ExportWindow = { id: number; title: string }
+export type ExportWindow = {
+  id: number
+  tabs: Array<
+    Pick<ExportTab, 'title' | 'titleUnavailable'> & { active?: boolean }
+  >
+}
 export type ExportGroup = {
   id: number
   title?: string
@@ -48,7 +54,9 @@ export const createTabExportRecords = (
   groups: Map<number, ExportGroup>,
 ): TabExportRecord[] => {
   const windowOrder = new Map(windows.map((win, index) => [win.id, index]))
-  const windowTitles = new Map(windows.map((win) => [win.id, win.title]))
+  const windowTitles = new Map(
+    windows.map((win) => [win.id, getWindowLabel(win)]),
+  )
   return tabs
     .slice()
     .sort(
@@ -64,7 +72,7 @@ export const createTabExportRecords = (
         title: getTabLabel(tab) || '',
         url: tab.url || '',
         window_id: tab.windowId,
-        window_context: windowTitles.get(tab.windowId) || 'Window',
+        window_context: windowTitles.get(tab.windowId) || t('Window'),
         tab_index: tab.index,
         group_id: group?.id ?? null,
         group_name: group?.title || '',

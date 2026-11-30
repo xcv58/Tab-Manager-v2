@@ -315,13 +315,7 @@ export default class Store {
   getTabExportRecords = (tabs: Tab[]) =>
     createTabExportRecords(
       tabs,
-      this.windowStore.windows.map((win) => ({
-        id: win.id,
-        title:
-          win.tabs.find((tab) => tab.active)?.title ||
-          win.tabs[0]?.title ||
-          'Empty window',
-      })),
+      this.windowStore.windows,
       this.tabGroupStore.tabGroupMap,
     )
 

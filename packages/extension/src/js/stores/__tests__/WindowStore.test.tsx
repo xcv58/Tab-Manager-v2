@@ -2,6 +2,7 @@ import WindowStore from 'stores/WindowStore'
 import Window from 'stores/Window'
 import { browser, getLastFocusedWindowId } from 'libs'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
+import { loadLanguage } from 'libs/translation'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -1812,7 +1813,7 @@ describe('WindowStore layout policy', () => {
     expect(clearFilteredFocusedTab).toHaveBeenCalledTimes(1)
   })
 
-  it('clears focused tab state when a metadata update removes it from search results', () => {
+  it('clears filtered focus when Safari reveals a title that no longer matches', async () => {
     const windowStore = createWindowStore()
     const repackLayout = jest.fn()
     const defocus = jest.fn()
@@ -1821,7 +1822,8 @@ describe('WindowStore layout policy', () => {
       id: 21,
       index: 0,
       windowId: 2,
-      title: 'Match second tab',
+      title: 'Untitled tab',
+      titleUnavailable: true,
       url: 'https://example.com/2',
       groupId: -1,
       setUrlIcon: jest.fn(),
@@ -1840,7 +1842,7 @@ describe('WindowStore layout policy', () => {
       defocus,
     }
     ;(windowStore.store as any).searchStore = {
-      _query: 'match',
+      _query: 'Pestaña sin título',
       queryActive: true,
       matchedSet: new Set(),
       clearFilteredFocusedTab() {
@@ -1851,12 +1853,23 @@ describe('WindowStore layout policy', () => {
       },
     }
 
-    windowStore.onUpdated(21, {}, {
-      ...tab,
-      title: 'Other tab',
-    } as any)
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ 'Untitled tab': 'Pestaña sin título' }),
+    })
+    try {
+      await loadLanguage('es', 'en-US')
+      windowStore.onUpdated(21, {}, {
+        ...tab,
+        titleUnavailable: false,
+      } as any)
 
-    expect(repackLayout).toHaveBeenCalledWith('search-change')
-    expect(defocus).toHaveBeenCalledTimes(1)
+      expect(repackLayout).toHaveBeenCalledWith('search-change')
+      expect(defocus).toHaveBeenCalledTimes(1)
+    } finally {
+      await loadLanguage('en', 'en-US')
+      globalThis.fetch = originalFetch
+    }
   })
 })
