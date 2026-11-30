@@ -268,16 +268,16 @@ describe('ActionStore palette', () => {
   )
 
   it.each([
-    ['en', 'export', 'csv'],
-    ['es', 'copy', 'csv'],
-    ['de', 'export', 'tsv'],
-    ['ja', 'copy', 'tsv'],
-    ['ko', 'export', 'tsv'],
-    ['zh-Hans', 'copy', 'csv'],
-    ['zh-Hant', 'export', 'csv'],
+    ['en', 'export', 'csv', 'spreadsheet'],
+    ['es', 'copy', 'csv', 'hojas de cálculo'],
+    ['de', 'export', 'tsv', 'Tabellenkalkulation'],
+    ['ja', 'copy', 'tsv', 'スプレッドシート'],
+    ['ko', 'export', 'tsv', '엑셀'],
+    ['zh-Hans', 'copy', 'csv', '电子表格'],
+    ['zh-Hant', 'export', 'csv', '試算表'],
   ] as const)(
     'selects a displayed %s command and format explicitly',
-    async (locale, operation, format) => {
+    async (locale, operation, format, spreadsheetTerm) => {
       const originalFetch = globalThis.fetch
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -301,10 +301,35 @@ describe('ActionStore palette', () => {
         expect(actions.selectionCommands.some((item) => item.id === id)).toBe(
           true,
         )
+        const spreadsheetQueries = [
+          'Excel',
+          'Microsoft Excel',
+          'Google Sheets',
+          spreadsheetTerm,
+        ]
+        for (const query of spreadsheetQueries) {
+          for (const choices of [commands, actions.selectionCommands]) {
+            expect(
+              matchCommandItems<PaletteCommand>(choices, query, keys).map(
+                (item) => item.id,
+              ),
+            ).toEqual(
+              expect.arrayContaining([
+                'copy-format-selection',
+                'export-selection',
+              ]),
+            )
+          }
+        }
         await actions.execute(command)
         expect(actions.query).toBe('')
         const formats: PaletteCommand[] = actions.commands
         expect(formats).toHaveLength(4)
+        for (const query of spreadsheetQueries) {
+          expect(
+            matchCommandItems(formats, query, keys).map((item) => item.id),
+          ).toEqual([`${operation}-tsv`])
+        }
         const option = formats.find(
           (item) => item.id === `${operation}-${format}`,
         )!

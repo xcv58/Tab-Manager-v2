@@ -106,6 +106,9 @@ const commandsWithoutWindowSnapshot = new Set([
   'clear-selection',
 ])
 
+const spreadsheetLabel = 'spreadsheets (TSV)'
+const spreadsheetAliases = 'tab separated values excel sheets table'
+
 const copyFormats: Array<{
   format: TabFileFormat
   icon: PaletteIconName
@@ -123,9 +126,9 @@ const copyFormats: Array<{
   {
     format: 'tsv',
     icon: 'tsv',
-    label: 'spreadsheets (TSV)',
+    label: spreadsheetLabel,
     detail: 'Tab-separated table for spreadsheet columns',
-    aliases: 'tab separated values excel sheets table',
+    aliases: spreadsheetAliases,
   },
   {
     format: 'json',
@@ -809,6 +812,9 @@ export default class ActionStore {
     const moveReason = dragStore.pendingWindowEdgeDrop
       ? t('A tab move is already in progress')
       : selectionReason
+    const spreadsheetSearchTerms = `${t(spreadsheetLabel)} ${t(
+      spreadsheetAliases,
+    )} Microsoft Excel Google Sheets`
     if (includeSteps && this.formatAction) {
       const exporting = this.formatAction === 'export'
       return copyFormats.map((option) => ({
@@ -825,7 +831,8 @@ export default class ActionStore {
             ? t('Copy for {format}', { format: t(option.label) })
             : t('Copy as {format}', { format: t(option.label) }),
         detail: t(option.detail),
-        aliases: t(option.aliases),
+        aliases:
+          option.format === 'tsv' ? spreadsheetSearchTerms : t(option.aliases),
         section: t(exporting ? 'Export {scope}' : 'Copy {scope}', {
           scope: copyScope,
         }),
@@ -995,9 +1002,9 @@ export default class ActionStore {
         icon: 'copy',
         label: t('Copy {scope} as…', { scope: copyScope }),
         section: count ? 'Selected tabs' : 'Selection',
-        aliases: t(
+        aliases: `${t(
           'copy csv copy tsv spreadsheet copy json copy markdown clipboard table',
-        ),
+        )} ${spreadsheetSearchTerms}`,
         disabledReason: copyReason,
         keepOpen: true,
         run: () => this.chooseFormat('copy'),
@@ -1007,9 +1014,9 @@ export default class ActionStore {
         icon: 'export',
         label: t('Export {scope}…', { scope: copyScope }),
         section: count ? 'Selected tabs' : 'Selection',
-        aliases: t(
+        aliases: `${t(
           'export csv export tsv export json export markdown download file save',
-        ),
+        )} ${spreadsheetSearchTerms}`,
         disabledReason: copyReason,
         keepOpen: true,
         run: () => this.chooseFormat('export'),
