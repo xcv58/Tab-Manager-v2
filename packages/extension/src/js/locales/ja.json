@@ -425,6 +425,7 @@
   "Table with titles, URLs, windows, groups and pinned state": "タイトル、URL、ウィンドウ、グループ、固定状態を含む表",
   "comma separated values table": "カンマ区切り 表",
   "spreadsheets (TSV)": "スプレッドシート（TSV）",
+  "spreadsheet, spreadsheets, Excel": "スプレッドシート, Excel",
   "Tab-separated table for spreadsheet columns": "スプレッドシートの列に貼り付けられるタブ区切りの表",
   "tab separated values excel sheets table": "タブ区切り Excel スプレッドシート 表",
   "Structured windows, tabs and group metadata": "ウィンドウ、タブ、グループの情報を構造化したデータ",

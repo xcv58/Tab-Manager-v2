@@ -425,6 +425,7 @@
   "Table with titles, URLs, windows, groups and pinned state": "包含标题、网址、窗口、分组和固定状态的表格",
   "comma separated values table": "逗号分隔值 表格",
   "spreadsheets (TSV)": "电子表格（TSV）",
+  "spreadsheet, spreadsheets, Excel": "电子表格, Excel",
   "Tab-separated table for spreadsheet columns": "适合粘贴到电子表格的制表符分隔表格",
   "tab separated values excel sheets table": "制表符分隔值 Excel 电子表格",
   "Structured windows, tabs and group metadata": "窗口、标签页及组的结构化数据",

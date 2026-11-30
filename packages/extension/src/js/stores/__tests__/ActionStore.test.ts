@@ -1,5 +1,6 @@
 import { withActionStore } from '__testutils__/actionStore'
 import { matchCommandItems } from 'libs/commandMatching'
+import { loadLanguage } from 'libs/translation'
 import { observable, runInAction } from 'mobx'
 
 const setup = () => {
@@ -262,6 +263,43 @@ describe('ActionStore palette', () => {
       expect(actions.feedback).toBe('Copied')
       expect(command.icon).toBe(format)
       expect(command.label).toMatch(/^Copy (as|for) /)
+    },
+  )
+
+  it.each([
+    ['es', 'copiar hoja de cálculo'],
+    ['zh-Hans', '复制 电子表格'],
+    ['zh-Hant', '複製 試算表'],
+  ] as const)(
+    'keeps the requested spreadsheet format in %s',
+    async (locale, query) => {
+      const originalFetch = globalThis.fetch
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => require(`../../locales/${locale}.json`),
+      })
+
+      try {
+        await loadLanguage(locale, 'en-US')
+        const { actions, store, tab } = setup()
+        const keys = ['label', 'aliases', 'detail']
+        actions.openPalette(query)
+        const copyCommand = matchCommandItems(
+          actions.commands,
+          query,
+          keys,
+        ).find((command) => command.id === 'copy-format-selection')
+        expect(copyCommand).toBeDefined()
+        await actions.execute(copyCommand!)
+
+        const formats = matchCommandItems(actions.commands, actions.query, keys)
+        expect(formats.map((command) => command.id)).toEqual(['copy-tsv'])
+        await actions.execute(formats[0])
+        expect(store.copyTabs).toHaveBeenCalledWith([tab], 'tsv')
+      } finally {
+        loadLanguage('en', 'en-US')
+        globalThis.fetch = originalFetch
+      }
     },
   )
 

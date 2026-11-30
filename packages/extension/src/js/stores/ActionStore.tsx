@@ -18,6 +18,7 @@ import { getWindowLabel } from 'libs/windowLabel'
 import { getMountedTabDetailsSurface } from 'libs/tabTooltip'
 import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
 import { plural, t } from 'libs/translation'
+import { normalizeSearchText } from 'libs/searchMatching'
 
 export type ActionMenuAnchor = {
   key: string
@@ -141,6 +142,30 @@ const copyFormats: Array<{
     aliases: 'md notes links',
   },
 ]
+
+const spreadsheetNames = () =>
+  t('spreadsheet, spreadsheets, Excel')
+    .split(',')
+    .map((name) => name.trim())
+
+const getFormatQuery = (query: string) => {
+  const normalizedQuery = normalizeSearchText(query.normalize('NFKC'))
+  const explicitFormat = normalizedQuery.match(/\b(csv|tsv|json|markdown)\b/)
+  if (explicitFormat) return explicitFormat[0]
+
+  // Latin names need word boundaries. CJK names may touch the copy verb.
+  const words = ` ${normalizedQuery.replace(/[^a-z0-9]+/g, ' ')} `
+  const isSpreadsheet = spreadsheetNames().some((name) => {
+    const term = normalizeSearchText(name)
+    return (
+      term &&
+      (/^[a-z]/.test(term)
+        ? words.includes(` ${term} `)
+        : normalizedQuery.includes(term))
+    )
+  })
+  return isSpreadsheet ? 'tsv' : ''
+}
 
 /** App-local overlays. These shortcuts never enter the browser manifest. */
 export default class ActionStore {
@@ -643,11 +668,9 @@ export default class ActionStore {
   copyTabTitleAndUrl = (tab: Tab) => this.store.copyTabs([tab], 'title-url')
 
   chooseFormat = (action: 'copy' | 'export') => {
-    const formatQuery =
-      this.query.match(/\b(csv|tsv|json|markdown|spreadsheet)\b/i)?.[0] || ''
     this.formatAction = action
     this.choosingDestination = false
-    this.query = formatQuery
+    this.query = getFormatQuery(this.query)
     this.feedback = ''
   }
 
@@ -812,7 +835,12 @@ export default class ActionStore {
       : selectionReason
     if (includeSteps && this.formatAction) {
       const exporting = this.formatAction === 'export'
-      return copyFormats.map((option) => ({
+      const formatQuery = this.query.trim().toLowerCase()
+      const exactFormat = copyFormats.find(
+        (option) => option.format === formatQuery,
+      )
+      const formats = exactFormat ? [exactFormat] : copyFormats
+      return formats.map((option) => ({
         id: `${this.formatAction}-${option.format}`,
         icon: option.icon,
         label: exporting
@@ -996,9 +1024,12 @@ export default class ActionStore {
         icon: 'copy',
         label: t('Copy {scope} as…', { scope: copyScope }),
         section: count ? 'Selected tabs' : 'Selection',
-        aliases: t(
-          'copy csv copy tsv spreadsheet copy json copy markdown clipboard table',
-        ),
+        aliases: [
+          t(
+            'copy csv copy tsv spreadsheet copy json copy markdown clipboard table',
+          ),
+          ...spreadsheetNames(),
+        ].join(' '),
         disabledReason: copyReason,
         keepOpen: true,
         run: () => this.chooseFormat('copy'),
