@@ -88,11 +88,14 @@ export function recordReport(record, baseline) {
         const workspace = statistics(
           samples.map(({ workspaceReadyMs }) => workspaceReadyMs),
         )
-        const translated = statistics(
-          samples.map(({ translatedReadyMs }) => translatedReadyMs),
-        )
+        const translatedTimes = samples
+          .map(({ translatedReadyMs }) => translatedReadyMs)
+          .filter((time) => time !== null)
+        const translated = translatedTimes.length
+          ? statistics(translatedTimes).median.toFixed(1)
+          : 'Unsupported'
         lines.push(
-          `| ${workload.totalTabs} | ${workspace.median.toFixed(1)} | ${translated.count ? translated.median.toFixed(1) : 'Unsupported'} |`,
+          `| ${workload.totalTabs} | ${workspace.median.toFixed(1)} | ${translated} |`,
         )
       }
     }
