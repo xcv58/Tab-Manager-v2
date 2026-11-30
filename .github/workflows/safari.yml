@@ -19,7 +19,9 @@ permissions:
 jobs:
   safari-build:
     name: Safari ${{ matrix.configuration }} build
-    runs-on: macos-15
+    # Use the Intel runner pool for unsigned branch builds.
+    # The reusable release-candidate check keeps its existing arm64 runner.
+    runs-on: ${{ inputs.source && 'macos-15' || 'macos-15-intel' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -57,6 +59,8 @@ jobs:
           -configuration ${{ matrix.configuration }}
           -destination 'generic/platform=macOS'
           -derivedDataPath .tmp/safari-ci
+          ARCHS='arm64 x86_64'
+          ONLY_ACTIVE_ARCH=NO
           CODE_SIGNING_ALLOWED=NO
           build
       - name: Verify packaged resources and identifiers
