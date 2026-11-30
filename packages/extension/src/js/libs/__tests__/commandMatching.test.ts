@@ -1,4 +1,4 @@
-import { matchCommandItems } from '../commandMatching'
+import { matchCommandItems, matchPaletteCommands } from '../commandMatching'
 
 const commands = [
   { label: 'Sort tabs across windows', aliases: 'arrange' },
@@ -39,4 +39,47 @@ it('matches displayed labels with compatibility punctuation', () => {
   for (const item of items) {
     expect(matchCommandItems(items, item.label, ['label'])).toEqual([item])
   }
+})
+
+const fileCommands = [
+  { id: 'copy-format-selection', label: 'Copy as…', aliases: 'copy csv' },
+  { id: 'export-selection', label: 'Export…', aliases: 'download save csv' },
+]
+
+it('prioritizes an exact command label containing format and operation words', () => {
+  const edit = { id: 'edit-group', label: 'Edit group “Download CSV”' }
+  expect(
+    matchPaletteCommands([...fileCommands, edit], 'edit group "Download CSV"', [
+      'label',
+      'aliases',
+    ]),
+  ).toEqual({ items: [edit], autoHighlight: true })
+})
+
+it.each([
+  'save to clipboard as CSV',
+  'download group notes CSV',
+  'CSV',
+  'copy CSV TSV',
+])('presents file actions without auto-selecting one for %s', (query) => {
+  const result = matchPaletteCommands(fileCommands, query, ['label', 'aliases'])
+  expect(result).toEqual({ items: fileCommands, autoHighlight: false })
+})
+
+it('auto-selects a full recognized shorthand', () => {
+  expect(
+    matchPaletteCommands(fileCommands, 'export CSV', ['label', 'aliases']),
+  ).toEqual({ items: [fileCommands[1]], autoHighlight: true })
+})
+
+it('keeps deliberate selection for a fuzzy-only format result', () => {
+  const tsv = {
+    id: 'copy-tsv',
+    label: 'Copy for spreadsheets (TSV)',
+    fileFormat: 'tsv' as const,
+  }
+  expect(matchPaletteCommands([tsv], 'spread', ['label'])).toEqual({
+    items: [tsv],
+    autoHighlight: false,
+  })
 })

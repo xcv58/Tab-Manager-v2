@@ -298,12 +298,14 @@ describe('ActionStore palette', () => {
         const { actions, store, tab } = setup()
         const keys = ['label', 'aliases', 'detail']
         actions.openPalette(query)
-        const [command] = matchPaletteCommands(actions.commands, query, keys)
+        const result = matchPaletteCommands(actions.commands, query, keys)
+        const [command] = result.items
+        expect(result.autoHighlight).toBe(true)
         const [inlineCommand] = matchPaletteCommands(
           actions.selectionCommands,
           query,
           keys,
-        )
+        ).items
         expect(command?.id).toBe(
           operation === 'copy' ? 'copy-format-selection' : 'export-selection',
         )
@@ -313,7 +315,7 @@ describe('ActionStore palette', () => {
           actions.commands,
           actions.query,
           keys,
-        )
+        ).items
         expect(formats.map((item) => item.id)).toEqual([
           `${operation}-${format}`,
         ])
@@ -348,7 +350,8 @@ describe('ActionStore palette', () => {
         'label',
         'aliases',
       ])
-      expect(results.map((command) => command.id)).toEqual(expected)
+      expect(results.items.map((command) => command.id)).toEqual(expected)
+      expect(results.autoHighlight).toBe(expected.length === 1)
     },
   )
 

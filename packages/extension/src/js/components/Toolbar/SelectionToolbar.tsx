@@ -5,7 +5,7 @@ import IconButton from 'components/ui/IconButton'
 import { useCombobox } from 'components/ui/Combobox'
 import CommandPaletteIcon from 'components/CommandPaletteIcon'
 import { useAppTheme } from 'libs/appTheme'
-import { matchPaletteCommands } from 'libs/commandMatching'
+import { matchCommandItems, matchPaletteCommands } from 'libs/commandMatching'
 import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
 import { SearchIcon } from 'icons/actionIcons'
 import { ExpandMoreIcon, KeyboardArrowLeftIcon } from 'icons/materialIcons'
@@ -97,14 +97,17 @@ export default observer(function SelectionToolbar() {
         ]
       })
   const keys = ['label', 'aliases', 'detail']
-  const items = actionStore.choosingDestination
-    ? ['group', 'window'].flatMap((icon) =>
-        matchPaletteCommands(
-          ordered.filter((command) => command.icon === icon),
-          query,
-          keys,
+  const { items, autoHighlight } = actionStore.choosingDestination
+    ? {
+        items: ['group', 'window'].flatMap((icon) =>
+          matchCommandItems(
+            ordered.filter((command) => command.icon === icon),
+            query,
+            keys,
+          ),
         ),
-      )
+        autoHighlight: true,
+      }
     : matchPaletteCommands(ordered, query, keys)
   const runCommand = async (command: PaletteCommand) => {
     if (actionStore.busy) return
@@ -137,8 +140,10 @@ export default observer(function SelectionToolbar() {
     onSelect: runCommand,
     isItemDisabled: (command) => actionStore.busy || !!command.disabledReason,
     isOpen: expanded,
-    autoHighlight: !actionStore.formatAction || items.length === 1,
-    highlightResetKey: step,
+    autoHighlight,
+    highlightResetKey: autoHighlight
+      ? step
+      : `${step}:${items.map((command) => command.id).join(',')}`,
   })
   const rootProps = getRootProps()
   const inputProps = getInputProps()

@@ -67,39 +67,107 @@ export const matchCommandItems = <T>(
     )
 }
 
+const fileActions = {
+  'copy-format-selection': {
+    aliases: 'copy, clipboard',
+    templates: ['Copy as {format}', 'Copy for {format}'],
+  },
+  'export-selection': {
+    aliases: 'export, download, save',
+    templates: ['Export {format}'],
+  },
+} as const
+
+const normalizeLabel = (text: string) =>
+  normalizeSearchText(normalizeWidth(text))
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .trim()
+    .replace(/\s+/g, ' ')
+
+const normalizeShorthand = (text: string) => {
+  const label = normalizeLabel(text)
+  // Spaces between a format code and CJK text are optional.
+  return /[ぁ-ヿ㐀-鿿가-힣]/.test(label) ? label.replace(/ /g, '') : label
+}
+
+const matchesFileShorthand = (
+  command: (typeof fileActions)[keyof typeof fileActions],
+  query: string,
+  format: TabFileFormat,
+) => {
+  const names = format === 'tsv' ? [format, ...spreadsheetNames()] : [format]
+  const verbs = aliases(t(command.aliases))
+
+  return names.some(
+    (name) =>
+      verbs.some(
+        (verb) =>
+          normalizeShorthand(`${verb} ${name}`) === query ||
+          normalizeShorthand(`${name} ${verb}`) === query,
+      ) ||
+      command.templates.some(
+        (template) =>
+          normalizeShorthand(t(template, { format: name })) === query,
+      ),
+  )
+}
+
 export const matchPaletteCommands = <
-  T extends { id: string; disabledReason?: string; fileFormat?: TabFileFormat },
+  T extends { id: string; label: string; fileFormat?: TabFileFormat },
 >(
   items: T[],
   query: string,
   keys: MatchSorterOptions<T>['keys'],
-) => {
+): { items: T[]; autoHighlight: boolean } => {
+  const label = normalizeLabel(query)
+  const choosingFormat = items.some((command) => command.fileFormat)
+  if (!label) return { items, autoHighlight: !choosingFormat }
+
+  // User-provided titles are part of the displayed label, not shorthand.
+  const exact = items.filter(
+    (command) => normalizeLabel(command.label) === label,
+  )
+  if (exact.length) return { items: exact, autoHighlight: exact.length === 1 }
+
   const formats = getPaletteFormatCodes(query)
-  if (!formats.length) return matchCommandItems(items, query, keys)
-
-  if (items.some((command) => command.fileFormat)) {
-    return items.filter((command) => formats.includes(command.fileFormat))
+  if (choosingFormat) {
+    const matches = formats.length
+      ? items.filter((command) => formats.includes(command.fileFormat))
+      : matchCommandItems(items, query, keys)
+    return {
+      items: matches,
+      autoHighlight: formats.length === 1 && matches.length === 1,
+    }
   }
 
-  const copyId = 'copy-format-selection'
-  const exportId = 'export-selection'
-  const copy = containsAlias(query, aliases(t('copy, clipboard')))
-  const exporting = containsAlias(query, aliases(t('export, download, save')))
-  if (copy !== exporting) {
-    // Resolve the verb and format independently, including phrases such as
-    // CSVでコピー where the code is next to the localized verb.
-    const action = items.find(
-      (command) => command.id === (copy ? copyId : exportId),
-    )
-    if (action) return [action]
+  const actions = formats.length
+    ? items.filter((command) =>
+        Object.prototype.hasOwnProperty.call(fileActions, command.id),
+      )
+    : []
+  if (actions.length) {
+    if (formats.length === 1) {
+      const shorthand = normalizeShorthand(query)
+      const direct = actions.filter((command) =>
+        matchesFileShorthand(
+          fileActions[command.id as keyof typeof fileActions],
+          shorthand,
+          formats[0],
+        ),
+      )
+      if (direct.length === 1) return { items: direct, autoHighlight: true }
+    }
+
+    const matches = matchCommandItems(items, query, keys)
+    return {
+      items: [
+        ...actions,
+        ...matches.filter((command) => !actions.includes(command)),
+      ],
+      autoHighlight: false,
+    }
   }
 
-  const matches = matchCommandItems(items, query, keys)
-  const isFormatAction = (command: T) =>
-    !command.disabledReason &&
-    (command.id === copyId || command.id === exportId)
-  return [
-    ...matches.filter(isFormatAction),
-    ...matches.filter((command) => !isFormatAction(command)),
-  ]
+  return { items: matchCommandItems(items, query, keys), autoHighlight: true }
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
-import { matchPaletteCommands } from 'libs/commandMatching'
+import { matchCommandItems, matchPaletteCommands } from 'libs/commandMatching'
 import Dialog from 'components/ui/Dialog'
 import ControlIconButton from 'components/ControlIconButton'
 import { useCombobox } from 'components/ui/Combobox'
@@ -56,24 +56,28 @@ const PaletteDialog = observer(function PaletteDialog() {
         : 'Commands',
   )
   const query = actionStore.query.trim()
-  const searchCommands = (items: PaletteCommand[]) =>
-    matchPaletteCommands(items, query, [
-      'label',
-      'aliases',
-      (command) => t(command.section),
-      'detail',
-    ])
+  const keys = [
+    'label',
+    'aliases',
+    (command: PaletteCommand) => t(command.section),
+    'detail',
+  ]
   // Keep destination types in distinct sections even when search ranks change.
-  const items = actionStore.choosingDestination
-    ? [
-        ...searchCommands(
-          commands.filter((command) => command.icon === 'group'),
+  const { items, autoHighlight } = actionStore.choosingDestination
+    ? {
+        items: ['group', 'window'].flatMap((icon) =>
+          matchCommandItems(
+            commands.filter((command) => command.icon === icon),
+            query,
+            keys,
+          ),
         ),
-        ...searchCommands(
-          commands.filter((command) => command.icon === 'window'),
-        ),
-      ]
-    : searchCommands(commands)
+        autoHighlight: true,
+      }
+    : matchPaletteCommands(commands, query, keys)
+  const step = actionStore.choosingDestination
+    ? 'destinations'
+    : formatAction || 'commands'
   const { highlightedIndex, getInputProps, getListboxProps, getItemProps } =
     useCombobox({
       items,
@@ -82,10 +86,10 @@ const PaletteDialog = observer(function PaletteDialog() {
       onSelect: actionStore.execute,
       isItemDisabled: isDisabled,
       isOpen: actionStore.paletteOpen,
-      autoHighlight: !formatAction || items.length === 1,
-      highlightResetKey: actionStore.choosingDestination
-        ? 'destinations'
-        : formatAction || 'commands',
+      autoHighlight,
+      highlightResetKey: autoHighlight
+        ? step
+        : `${step}:${items.map((command) => command.id).join(',')}`,
     })
   const inputProps = getInputProps()
   const listboxProps = getListboxProps()

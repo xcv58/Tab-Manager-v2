@@ -436,7 +436,7 @@
   "comma separated values table": "逗號分隔值 表格",
   "spreadsheets (TSV)": "試算表（TSV）",
   "copy, clipboard": "複製, 剪貼簿",
-  "export, download, save": "匯出, 下載, 儲存",
+  "export, download, save": "匯出, 匯出成, 下載, 儲存",
   "spreadsheet, spreadsheets, Excel, Sheets": "試算表, Excel, Sheets",
   "Tab-separated table for spreadsheet columns": "適合貼到試算表的定位字元分隔表格",
   "tab separated values excel sheets table": "定位字元分隔值 Excel 試算表",
