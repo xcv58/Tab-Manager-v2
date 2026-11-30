@@ -394,6 +394,7 @@ export async function compareRevisions(options) {
       'packages/extension/src/js/demo/scenarios.ts',
       'packages/integration_test/assets/profiling/settings-preview.ts',
       'packages/extension/src/js/libs/tabTooltip.ts',
+      'packages/extension/src/js/libs/windowRecency.ts',
     ]
     const harness = []
     for (const file of harnessFiles)

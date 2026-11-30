@@ -47,6 +47,7 @@ const adapterData = {
   ),
   'libs/tabTooltip': path.join(harnessSource, 'libs/tabTooltip.ts'),
   'libs/language': path.join(harnessSource, 'libs/language.ts'),
+  'libs/windowRecency': path.join(harnessSource, 'libs/windowRecency.ts'),
 }
 const output = path.resolve(
   process.env.PROFILE_OUTPUT ||
@@ -114,7 +115,7 @@ config.plugins.push(
     }
   }),
   new webpack.NormalModuleReplacementPlugin(
-    /^(components\/Toolbar\/SettingsPreviewData|libs\/tabTooltip|libs\/language|\.\.\/libs|\.\.\/background\/TabHistory)$/,
+    /^(components\/Toolbar\/SettingsPreviewData|libs\/tabTooltip|libs\/language|libs\/windowRecency|\.\.\/libs|\.\.\/background\/TabHistory)$/,
     (resource) => {
       if (resource.context !== demoRoot) return
       resource.request =
