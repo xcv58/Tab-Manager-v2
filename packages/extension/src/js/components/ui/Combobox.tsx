@@ -154,8 +154,8 @@ export function useCombobox<T>({
     const focusedIndex = resultFocus.getFocusedIndex()
     if (focusedIndex >= 0) {
       setHighlightedIndex(focusedIndex)
-    } else if (autoHighlight) {
-      const firstValidIndex = firstEnabledIndex()
+    } else {
+      const firstValidIndex = autoHighlight ? firstEnabledIndex() : -1
 
       setHighlightedIndex((currentIndex) => {
         const currentItem =
@@ -173,10 +173,8 @@ export function useCombobox<T>({
           return currentIndex
         }
 
-        return firstValidIndex >= 0 ? firstValidIndex : -1
+        return firstValidIndex
       })
-    } else {
-      setHighlightedIndex(-1)
     }
 
     previousInputValueRef.current = inputValue

@@ -59,12 +59,21 @@ const createTranslation = (language: Language, catalog: Catalog = {}) => {
 
 const english = createTranslation('en')
 const active = observable.box(english, { deep: false })
+const loading = observable.box(false)
 const translations = new Map<Language, ReturnType<typeof createTranslation>>([
   ['en', english],
 ])
-let request = 0
+const catalogTimeoutMs = 10_000
+let pending:
+  | {
+      language: Language
+      controller: AbortController
+      result: Promise<void>
+    }
+  | undefined
 
 export const getTranslation = () => active.get()
+export const isLanguageLoading = () => loading.get()
 export const subscribeTranslation = (listener: () => void) =>
   observe(active, listener)
 
@@ -80,33 +89,48 @@ export const loadLanguage = (
   preference: LanguagePreference,
   browserLocale: string,
 ) => {
-  const id = ++request
   const language =
     preference === 'browser' ? resolveLanguage(browserLocale) : preference
-  if (active.get().language === language) return
+  if (pending?.language === language) return pending.result
+  pending?.controller.abort()
+  pending = undefined
 
   const apply = (translation: ReturnType<typeof createTranslation>) => {
-    if (id !== request) return
     if (typeof document !== 'undefined')
       document.documentElement.lang = translation.language
-    runInAction(() => active.set(translation))
+    runInAction(() => {
+      active.set(translation)
+      loading.set(false)
+    })
   }
   const cached = translations.get(language)
   if (cached) return apply(cached)
 
-  return fetch(`locale-${language}.json`)
+  const controller = new AbortController()
+  const deadline = setTimeout(() => controller.abort(), catalogTimeoutMs)
+  runInAction(() => loading.set(true))
+  const result = Promise.resolve()
+    .then(() => fetch(`locale-${language}.json`, { signal: controller.signal }))
     .then((response) => {
       if (!response.ok)
         throw new Error(`Locale request failed (${response.status})`)
       return response.json() as Promise<Catalog>
     })
     .then((catalog) => {
+      if (pending?.controller !== controller) return
       const translation = createTranslation(language, catalog)
       translations.set(language, translation)
       apply(translation)
     })
     .catch((error) => {
+      if (pending?.controller !== controller) return
       console.warn(`Could not load the ${language} translation`, error)
       apply(english)
     })
+    .finally(() => {
+      clearTimeout(deadline)
+      if (pending?.controller === controller) pending = undefined
+    })
+  pending = { language, controller, result }
+  return result
 }

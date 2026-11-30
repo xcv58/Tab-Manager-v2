@@ -10,7 +10,7 @@ import {
   openOrTogglePopup,
 } from 'libs'
 import { isLitePopupMode } from 'libs/litePopup'
-import type { TabFileFormat } from 'libs/tabExport'
+import { getTabFileFormatCodes, type TabFileFormat } from 'libs/tabExport'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
 import TabGroupRow from './TabGroupRow'
@@ -144,14 +144,15 @@ const copyFormats: Array<{
 ]
 
 const spreadsheetNames = () =>
-  t('spreadsheet, spreadsheets, Excel')
+  t('spreadsheet, spreadsheets, Excel, Sheets')
     .split(',')
     .map((name) => name.trim())
 
 const getFormatQuery = (query: string) => {
+  const codes = getTabFileFormatCodes(query)
+  if (codes.length) return codes.length === 1 ? codes[0] : ''
+
   const normalizedQuery = normalizeSearchText(query.normalize('NFKC'))
-  const explicitFormat = normalizedQuery.match(/\b(csv|tsv|json|markdown)\b/)
-  if (explicitFormat) return explicitFormat[0]
 
   // Latin names need word boundaries. CJK names may touch the copy verb.
   const words = ` ${normalizedQuery.replace(/[^a-z0-9]+/g, ' ')} `
@@ -835,7 +836,7 @@ export default class ActionStore {
       : selectionReason
     if (includeSteps && this.formatAction) {
       const exporting = this.formatAction === 'export'
-      const formatQuery = this.query.trim().toLowerCase()
+      const formatQuery = this.query.normalize('NFKC').trim().toLowerCase()
       const exactFormat = copyFormats.find(
         (option) => option.format === formatQuery,
       )
@@ -1028,7 +1029,10 @@ export default class ActionStore {
           t(
             'copy csv copy tsv spreadsheet copy json copy markdown clipboard table',
           ),
-          ...spreadsheetNames(),
+          ...spreadsheetNames().flatMap((format) => [
+            format,
+            t('Copy for {format}', { format }),
+          ]),
         ].join(' '),
         disabledReason: copyReason,
         keepOpen: true,

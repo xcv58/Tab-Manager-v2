@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
-import { matchCommandItems } from 'libs/commandMatching'
+import { matchPaletteCommands } from 'libs/commandMatching'
 import Dialog from 'components/ui/Dialog'
 import ControlIconButton from 'components/ControlIconButton'
 import { useCombobox } from 'components/ui/Combobox'
@@ -57,7 +57,7 @@ const PaletteDialog = observer(function PaletteDialog() {
   )
   const query = actionStore.query.trim()
   const searchCommands = (items: PaletteCommand[]) =>
-    matchCommandItems(items, query, [
+    matchPaletteCommands(items, query, [
       'label',
       'aliases',
       (command) => t(command.section),
@@ -82,6 +82,7 @@ const PaletteDialog = observer(function PaletteDialog() {
       onSelect: actionStore.execute,
       isItemDisabled: isDisabled,
       isOpen: actionStore.paletteOpen,
+      autoHighlight: !formatAction || items.length === 1,
       highlightResetKey: actionStore.choosingDestination
         ? 'destinations'
         : formatAction || 'commands',

@@ -1,6 +1,7 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { useTranslation } from 'components/hooks/useTranslation'
+import LanguageLoadingStatus from 'components/LanguageLoadingStatus'
 import { loadLanguage } from 'libs/translation'
 import '../../css/popup.css'
 import '@pigment-css/react/styles.css'
@@ -39,6 +40,7 @@ function StartupError({ message }: { message: string }) {
       >
         {t('Try again')}
       </button>
+      <LanguageLoadingStatus />
     </div>
   )
 }
@@ -76,7 +78,7 @@ void Promise.resolve()
       </SafariBoundary>,
     )
   })
-  .catch(async (error) => {
-    await loadLanguage('browser', navigator.language)
+  .catch((error) => {
+    void loadLanguage('browser', navigator.language)
     root.render(<StartupError message={error.message} />)
   })

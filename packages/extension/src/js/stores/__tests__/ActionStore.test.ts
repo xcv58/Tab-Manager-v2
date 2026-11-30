@@ -1,5 +1,5 @@
 import { withActionStore } from '__testutils__/actionStore'
-import { matchCommandItems } from 'libs/commandMatching'
+import { matchCommandItems, matchPaletteCommands } from 'libs/commandMatching'
 import { loadLanguage } from 'libs/translation'
 import { observable, runInAction } from 'mobx'
 
@@ -267,12 +267,14 @@ describe('ActionStore palette', () => {
   )
 
   it.each([
-    ['es', 'copiar hoja de cálculo'],
-    ['zh-Hans', '复制 电子表格'],
-    ['zh-Hant', '複製 試算表'],
+    ['es', 'copiar hoja de cálculo', 'tsv'],
+    ['es', 'copiar CSV', 'csv'],
+    ['ja', 'コピー ＴＳＶ', 'tsv'],
+    ['zh-Hans', '复制为电子表格', 'tsv'],
+    ['zh-Hant', '複製 試算表', 'tsv'],
   ] as const)(
-    'keeps the requested spreadsheet format in %s',
-    async (locale, query) => {
+    'keeps the requested copy format in %s for %s',
+    async (locale, query, format) => {
       const originalFetch = globalThis.fetch
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -284,22 +286,39 @@ describe('ActionStore palette', () => {
         const { actions, store, tab } = setup()
         const keys = ['label', 'aliases', 'detail']
         actions.openPalette(query)
-        const copyCommand = matchCommandItems(
+        const [copyCommand] = matchPaletteCommands(
           actions.commands,
           query,
           keys,
-        ).find((command) => command.id === 'copy-format-selection')
-        expect(copyCommand).toBeDefined()
-        await actions.execute(copyCommand!)
+        )
+        expect(copyCommand?.id).toBe('copy-format-selection')
+        await actions.execute(copyCommand)
 
         const formats = matchCommandItems(actions.commands, actions.query, keys)
-        expect(formats.map((command) => command.id)).toEqual(['copy-tsv'])
+        expect(formats.map((command) => command.id)).toEqual([`copy-${format}`])
         await actions.execute(formats[0])
-        expect(store.copyTabs).toHaveBeenCalledWith([tab], 'tsv')
+        expect(store.copyTabs).toHaveBeenCalledWith([tab], format)
       } finally {
         loadLanguage('en', 'en-US')
         globalThis.fetch = originalFetch
       }
+    },
+  )
+
+  it.each(['copy spread', 'copy CSV TSV'])(
+    'opens an unfiltered picker for an ambiguous query: %s',
+    (query) => {
+      const { actions } = setup()
+      actions.openPalette(query)
+      actions.chooseFormat('copy')
+
+      expect(actions.query).toBe('')
+      expect(actions.commands.map((command) => command.id)).toEqual([
+        'copy-csv',
+        'copy-tsv',
+        'copy-json',
+        'copy-markdown',
+      ])
     },
   )
 

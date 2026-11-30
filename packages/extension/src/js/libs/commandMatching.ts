@@ -1,4 +1,5 @@
 import { matchSorter, type MatchSorterOptions } from 'match-sorter'
+import { getTabFileFormatCodes } from './tabExport'
 
 /** Match every word independently, so query order does not change results. */
 export const matchCommandItems = <T>(
@@ -6,7 +7,7 @@ export const matchCommandItems = <T>(
   query: string,
   keys: MatchSorterOptions<T>['keys'],
 ) => {
-  const terms = query.trim().split(/\s+/).filter(Boolean)
+  const terms = query.normalize('NFKC').trim().split(/\s+/).filter(Boolean)
   if (!terms.length) return items
   const ranks = terms.map(
     (term) =>
@@ -25,4 +26,24 @@ export const matchCommandItems = <T>(
         ranks.reduce((sum, rank) => sum + rank.get(a)!, 0) -
         ranks.reduce((sum, rank) => sum + rank.get(b)!, 0),
     )
+}
+
+export const matchPaletteCommands = <
+  T extends { id: string; disabledReason?: string },
+>(
+  items: T[],
+  query: string,
+  keys: MatchSorterOptions<T>['keys'],
+) => {
+  const matches = matchCommandItems(items, query, keys)
+  if (!getTabFileFormatCodes(query).length) return matches
+
+  const isFormatAction = (command: T) =>
+    !command.disabledReason &&
+    (command.id === 'copy-format-selection' ||
+      command.id === 'export-selection')
+  return [
+    ...matches.filter(isFormatAction),
+    ...matches.filter((command) => !isFormatAction(command)),
+  ]
 }

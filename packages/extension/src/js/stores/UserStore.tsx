@@ -288,8 +288,7 @@ export default class UserStore {
       ) {
         this.useTreeStyleTab = useTreeStyleTab === true
       }
-      const loadingLanguage = this.applyLanguage()
-      if (loadingLanguage) await loadingLanguage
+      void this.applyLanguage()
       if (
         this.store.windowStore &&
         (this.fontSize !== previousFontSize ||
