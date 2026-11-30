@@ -10,6 +10,7 @@ import {
   openOrTogglePopup,
 } from 'libs'
 import { isLitePopupMode } from 'libs/litePopup'
+import type { TabFileFormat } from 'libs/tabExport'
 import { getTabSelectionLabel } from 'libs/tabSelectionLabel'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
