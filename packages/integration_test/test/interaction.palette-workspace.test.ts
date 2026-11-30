@@ -605,6 +605,14 @@ test('palette shares context availability and lite popup retains quick tab detai
     const palette = page.getByTestId('command-palette')
     const query = palette.getByRole('combobox', { name: 'Search commands' })
     await query.fill('Open Settings')
+    await query.dispatchEvent('compositionstart', { data: 'に' })
+    await query.dispatchEvent('keydown', {
+      key: 'Unidentified',
+      isComposing: true,
+    })
+    await query.dispatchEvent('compositionend', { data: '' })
+    await query.dispatchEvent('keyup', { key: 'Escape', isComposing: false })
+    await expect(palette).toBeVisible()
     const openSettings = palette.getByRole('option', { name: /Open Settings/ })
     await query.press('Shift+ArrowUp')
     await expect(openSettings).toHaveAttribute('aria-selected', 'false')

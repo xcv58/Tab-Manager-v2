@@ -27,17 +27,6 @@ const actionOrder = [
   'export-selection',
   'close-selection',
 ]
-const actionLabels: Record<string, string> = {
-  'new-window-selection': 'Move to new window',
-  'move-selection': 'Move to window or group…',
-  'reload-selection': 'Reload',
-  'pin-selection': 'Toggle pin',
-  'copy-selection': 'Copy links',
-  'copy-titles-selection': 'Copy titles',
-  'copy-titles-urls-selection': 'Copy titles and links',
-  'copy-format-selection': 'Copy as…',
-  'export-selection': 'Export…',
-}
 function focusWorkspaceToolbar() {
   const fallback =
     document.querySelector<HTMLElement>(
@@ -78,15 +67,7 @@ export default observer(function SelectionToolbar() {
         return [
           {
             ...command,
-            label:
-              id === 'close-selection'
-                ? plural(count, {
-                    one: 'Close {count} tab',
-                    other: 'Close {count} tabs',
-                  })
-                : actionLabels[id]
-                  ? t(actionLabels[id])
-                  : command.label,
+            label: command.selectionLabel ?? command.label,
             aliases: `${command.label} ${command.aliases || ''}`,
             section: command.danger
               ? 'Close'

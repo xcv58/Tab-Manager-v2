@@ -1,6 +1,6 @@
 import { withActionStore } from '__testutils__/actionStore'
 import { matchCommandItems } from 'libs/commandMatching'
-import { loadLanguage } from 'libs/translation'
+import { loadLanguage, t } from 'libs/translation'
 import { observable, runInAction } from 'mobx'
 import type { PaletteCommand } from 'stores/ActionStore'
 
@@ -290,7 +290,7 @@ describe('ActionStore palette', () => {
       try {
         await loadLanguage(locale, 'en-US')
         const { actions, store, tab } = setup()
-        const keys = ['label', 'aliases', 'detail']
+        const keys = ['label', 'selectionLabel', 'aliases', 'detail']
         actions.openPalette()
         const id = `${operation}-${operation === 'copy' ? 'format-' : ''}selection`
         const commands: PaletteCommand[] = actions.commands
@@ -301,6 +301,19 @@ describe('ActionStore palette', () => {
         expect(actions.selectionCommands.some((item) => item.id === id)).toBe(
           true,
         )
+        expect(
+          commands.find((item) => item.id === 'copy-selection')?.selectionLabel,
+        ).toBe(t('Copy links'))
+        const unmatchedSelectionLabels = commands
+          .filter((item) => item.selectionLabel)
+          .filter(
+            (item) =>
+              !matchCommandItems(commands, item.selectionLabel!, keys).includes(
+                item,
+              ),
+          )
+          .map((item) => item.id)
+        expect(unmatchedSelectionLabels).toEqual([])
         const spreadsheetQueries = [
           'Excel',
           'Microsoft Excel',

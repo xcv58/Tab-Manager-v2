@@ -436,7 +436,7 @@ export default observer((props: Props) => {
           anchorEl={editorAnchorEl}
           groupId={row.groupId}
           initialColor={groupColorId}
-          initialTitle={tabGroup?.title ?? row.title ?? ''}
+          initialTitle={tabGroup?.title ?? ''}
           open={Boolean(editorAnchorEl)}
           onClose={() => setEditorAnchorEl(null)}
           onRename={(title) => {

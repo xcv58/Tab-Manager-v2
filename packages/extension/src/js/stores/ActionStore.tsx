@@ -72,6 +72,7 @@ export type PaletteCommand = {
   id: string
   icon: PaletteIconName
   label: string
+  selectionLabel?: string
   section: string
   detail?: string
   groupColor?: string
@@ -937,6 +938,7 @@ export default class ActionStore {
           id: 'reload-selection',
           icon: 'reload',
           label: t('Reload {scope}', { scope: selectedScope }),
+          selectionLabel: t('Reload'),
           section: 'Selected tabs',
           aliases: t('refresh'),
           shortcut: 'Ctrl R',
@@ -946,6 +948,7 @@ export default class ActionStore {
           id: 'copy-selection',
           icon: 'url',
           label: t('Copy URLs of {scope}', { scope: selectedScope }),
+          selectionLabel: t('Copy links'),
           section: 'Selected tabs',
           aliases: t('clipboard links'),
           shortcut: 'c → c',
@@ -955,6 +958,7 @@ export default class ActionStore {
           id: 'copy-titles-selection',
           icon: 'title',
           label: t('Copy titles of {scope}', { scope: selectedScope }),
+          selectionLabel: t('Copy titles'),
           section: 'Selected tabs',
           aliases: t('clipboard names'),
           run: () => this.store.copyTabs(tabStore.sources, 'title'),
@@ -963,6 +967,7 @@ export default class ActionStore {
           id: 'copy-titles-urls-selection',
           icon: 'title-url',
           label: t('Copy titles and URLs of {scope}', { scope: selectedScope }),
+          selectionLabel: t('Copy titles and links'),
           section: 'Selected tabs',
           aliases: t('clipboard names links'),
           shortcut: 'c → t',
@@ -972,6 +977,7 @@ export default class ActionStore {
           id: 'new-window-selection',
           icon: 'new-window',
           label: t('Move {scope} to a new window', { scope: selectedScope }),
+          selectionLabel: t('Move to new window'),
           section: 'Selected tabs',
           shortcut: 'Shift N',
           disabledReason: moveReason,
@@ -981,6 +987,7 @@ export default class ActionStore {
           id: 'pin-selection',
           icon: 'pin',
           label: t('Toggle pin for {scope}', { scope: selectedScope }),
+          selectionLabel: t('Toggle pin'),
           section: 'Selected tabs',
           shortcut: 'Ctrl P',
           run: this.store.togglePin,
@@ -989,6 +996,10 @@ export default class ActionStore {
           id: 'close-selection',
           icon: 'close',
           label: t('Close {scope}', { scope: selectedScope }),
+          selectionLabel: plural(count, {
+            one: 'Close {count} tab',
+            other: 'Close {count} tabs',
+          }),
           section: 'Selected tabs',
           danger: true,
           shortcut: 'd → d',
@@ -1001,6 +1012,7 @@ export default class ActionStore {
         id: 'copy-format-selection',
         icon: 'copy',
         label: t('Copy {scope} as…', { scope: copyScope }),
+        selectionLabel: t('Copy as…'),
         section: count ? 'Selected tabs' : 'Selection',
         aliases: `${t(
           'copy csv copy tsv spreadsheet copy json copy markdown clipboard table',
@@ -1013,6 +1025,7 @@ export default class ActionStore {
         id: 'export-selection',
         icon: 'export',
         label: t('Export {scope}…', { scope: copyScope }),
+        selectionLabel: t('Export…'),
         section: count ? 'Selected tabs' : 'Selection',
         aliases: `${t(
           'export csv export tsv export json export markdown download file save',
@@ -1028,6 +1041,7 @@ export default class ActionStore {
       label: count
         ? t('Move {scope} to…', { scope: selectedScope })
         : t('Move selected tabs to…'),
+      selectionLabel: t('Move to window or group…'),
       section: count ? 'Selected tabs' : 'Selection',
       disabledReason: moveReason,
       keepOpen: true,

@@ -26,7 +26,7 @@ const PaletteDialog = observer(function PaletteDialog() {
   const contextId = useId()
   const listRef = useRef<HTMLUListElement>(null)
   const recoveryRef = useRef<HTMLButtonElement>(null)
-  const composingEscape = useRef(false)
+  const escapeStartedHere = useRef(false)
   const { failedMove, failedSync } = actionStore
   const recovery = failedMove || failedSync
   const commands = actionStore.commands
@@ -58,6 +58,7 @@ const PaletteDialog = observer(function PaletteDialog() {
   const query = actionStore.query.trim()
   const keys = [
     'label',
+    'selectionLabel',
     'aliases',
     (command: PaletteCommand) => t(command.section),
     'detail',
@@ -160,25 +161,26 @@ const PaletteDialog = observer(function PaletteDialog() {
           overflow: 'hidden',
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            composingEscape.current = isImeKey(event.nativeEvent)
-            if (composingEscape.current) return
-            event.preventDefault()
-            event.stopPropagation()
+          if (isImeKey(event.nativeEvent)) {
+            escapeStartedHere.current = false
+            return
           }
+          if (event.key !== 'Escape') return
+          escapeStartedHere.current = true
+          event.preventDefault()
+          event.stopPropagation()
         }}
         onKeyUp={(event) => {
-          if (event.key === 'Escape') {
-            if (composingEscape.current || isImeKey(event.nativeEvent)) {
-              composingEscape.current = false
-              return
-            }
-            event.preventDefault()
-            event.stopPropagation()
-            if (recovery) actionStore.closePalette()
-            else if (choosingStep) actionStore.back()
-            else actionStore.closePalette()
-          }
+          if (event.key !== 'Escape') return
+          const startedHere = escapeStartedHere.current
+          escapeStartedHere.current = false
+          // An IME can finish composition before releasing Escape.
+          if (!startedHere || isImeKey(event.nativeEvent)) return
+          event.preventDefault()
+          event.stopPropagation()
+          if (recovery) actionStore.closePalette()
+          else if (choosingStep) actionStore.back()
+          else actionStore.closePalette()
         }}
       >
         <div className="flex items-center gap-2 px-4 pt-3 pb-2">
