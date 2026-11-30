@@ -287,7 +287,10 @@ describe('ActionStore palette', () => {
       const originalFetch = globalThis.fetch
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
-        json: async () => require(`../../locales/${locale}.json`),
+        json: async () =>
+          locale === 'en'
+            ? {}
+            : (await import(`../../locales/${locale}.json`)).default,
       })
 
       try {
@@ -316,13 +319,12 @@ describe('ActionStore palette', () => {
         ])
         await actions.execute(formats[0])
 
-        if (operation === 'copy') {
-          expect(store.copyTabs).toHaveBeenCalledWith([tab], format)
-          expect(store.exportTabs).not.toHaveBeenCalled()
-        } else {
-          expect(store.exportTabs).toHaveBeenCalledWith([tab], format)
-          expect(store.copyTabs).not.toHaveBeenCalled()
-        }
+        expect(store.copyTabs.mock.calls).toEqual(
+          operation === 'copy' ? [[tab, format]] : [],
+        )
+        expect(store.exportTabs.mock.calls).toEqual(
+          operation === 'export' ? [[tab, format]] : [],
+        )
       } finally {
         loadLanguage('en', 'en-US')
         globalThis.fetch = originalFetch
