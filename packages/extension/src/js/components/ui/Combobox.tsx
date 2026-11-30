@@ -260,7 +260,8 @@ export function useCombobox<T>({
           highlightedIndex < items.length
         ) {
           e.preventDefault()
-          onSelect(items[highlightedIndex])
+          const item = items[highlightedIndex]
+          if (!isItemDisabled(item)) onSelect(item)
         }
       } else if (e.key === 'Escape') {
         if (isOpen && onOpenChange) {

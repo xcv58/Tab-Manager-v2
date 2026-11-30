@@ -1,4 +1,6 @@
 import { Buffer } from 'node:buffer'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   createTabExportRecords,
   downloadTabExport,
@@ -41,41 +43,62 @@ test('Markdown escaping leaves the original values in plain text and JSON', () =
   expect(record.url).toContain('&copy;')
 })
 
-test('uses the displayed placeholder only for an unavailable tab title', async () => {
-  const originalFetch = globalThis.fetch
-  globalThis.fetch = jest.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      'Untitled tab': 'Pestaña sin título',
-      Window: 'Ventana',
-    }),
-  })
+test.each([
+  ['de', 'Unbenannter Tab', 'Fenster'],
+  ['es', 'Pestaña sin título', 'Ventana'],
+  ['ja', 'タイトルなしのタブ', 'ウィンドウ'],
+  ['ko', '제목 없는 탭', '창'],
+  ['zh-Hans', '无标题标签页', '窗口'],
+  ['zh-Hant', '未命名分頁', '視窗'],
+] as const)(
+  'exports %s window and tab labels while retaining genuine page titles',
+  async (locale, untitled, windowLabel) => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () =>
+        JSON.parse(
+          readFileSync(
+            join(__dirname, '../../locales', `${locale}.json`),
+            'utf8',
+          ),
+        ),
+    })
 
-  try {
-    await loadLanguage('es', 'en-US')
-    const tab = { id: 1, index: 0, title: 'Untitled tab', url: '', windowId: 1 }
-    const unavailable = { ...tab, titleUnavailable: true, active: true }
-    const genuine = { ...tab, id: 2, index: 1, titleUnavailable: false }
-    const records = createTabExportRecords(
-      [unavailable, genuine, { ...genuine, id: 3, windowId: 2 }],
-      [{ id: 1, tabs: [genuine, unavailable] }],
-      new Map(),
-    )
-    expect(
-      records.map(({ title, window_context }) => [title, window_context]),
-    ).toEqual([
-      ['Pestaña sin título', 'Pestaña sin título'],
-      ['Untitled tab', 'Pestaña sin título'],
-      ['Untitled tab', 'Ventana'],
-    ])
-    expect(
-      JSON.parse(formatTabExport(records, 'json')).windows[0].context,
-    ).toBe('Pestaña sin título')
-  } finally {
-    await loadLanguage('en', 'en-US')
-    globalThis.fetch = originalFetch
-  }
-})
+    try {
+      await loadLanguage(locale, 'en-US')
+      const tab = {
+        id: 1,
+        index: 0,
+        title: 'Untitled tab',
+        url: '',
+        windowId: 1,
+      }
+      const unavailable = { ...tab, titleUnavailable: true, active: true }
+      const genuine = { ...tab, id: 2, index: 1, titleUnavailable: false }
+      const records = createTabExportRecords(
+        [unavailable, genuine, { ...genuine, id: 3, windowId: 2 }],
+        [{ id: 1, tabs: [genuine, unavailable] }],
+        new Map(),
+      )
+      expect(
+        records.map(({ title, window_context }) => [title, window_context]),
+      ).toEqual([
+        [untitled, untitled],
+        ['Untitled tab', untitled],
+        ['Untitled tab', windowLabel],
+      ])
+      expect(
+        JSON.parse(formatTabExport(records, 'json')).windows[0].context,
+      ).toBe(untitled)
+      expect(formatTabExport(records, 'csv')).toContain(`1,${untitled},0`)
+      expect(formatTabExport(records, 'tsv')).toContain(`1\t${untitled}\t0`)
+    } finally {
+      await loadLanguage('en', 'en-US')
+      globalThis.fetch = originalFetch
+    }
+  },
+)
 
 describe('file downloads', () => {
   const originals = ['createObjectURL', 'revokeObjectURL'].map((key) => ({

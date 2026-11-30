@@ -116,8 +116,15 @@ test('searches actions, keeps native editing local and routes modifier actions f
   await expect(query()).toHaveValue('reload')
   await expect(panel().getByRole('option', { name: /^Reload/ })).toBeVisible()
   await expect(row(0).getByRole('checkbox')).toBeChecked()
-  await query().fill('copy as')
-  await panel().getByRole('option', { name: 'Copy as…', exact: true }).click()
+  await query().fill('Copy as…')
+  const copyFormats = panel().getByRole('option', {
+    name: 'Copy as…',
+    exact: true,
+  })
+  await expect(copyFormats).toHaveAttribute('aria-selected', 'false')
+  await query().press('Enter')
+  await expect(query()).toHaveAccessibleName('Search selected-tab actions')
+  await copyFormats.click()
   await expect(query()).toHaveAccessibleName('Search selection formats')
   // Install a browser API probe in this isolated test extension only.
   await page.evaluate(() => {

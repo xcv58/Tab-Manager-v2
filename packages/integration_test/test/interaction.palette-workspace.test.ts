@@ -605,7 +605,11 @@ test('palette shares context availability and lite popup retains quick tab detai
     const palette = page.getByTestId('command-palette')
     const query = palette.getByRole('combobox', { name: 'Search commands' })
     await query.fill('Open Settings')
-    await palette.getByRole('option', { name: /Open Settings/ }).click()
+    const openSettings = palette.getByRole('option', { name: /Open Settings/ })
+    await expect(openSettings).toHaveAttribute('aria-selected', 'false')
+    await query.press('Enter')
+    await expect(palette).toBeVisible()
+    await openSettings.click()
     await expect(
       page.getByRole('dialog', { name: 'Settings', exact: true }),
     ).toBeVisible()

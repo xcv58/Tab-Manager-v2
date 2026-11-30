@@ -5,7 +5,7 @@ import IconButton from 'components/ui/IconButton'
 import { useCombobox } from 'components/ui/Combobox'
 import CommandPaletteIcon from 'components/CommandPaletteIcon'
 import { useAppTheme } from 'libs/appTheme'
-import { matchPaletteCommands } from 'libs/commandMatching'
+import { matchCommandItems } from 'libs/commandMatching'
 import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
 import { SearchIcon } from 'icons/actionIcons'
 import { ExpandMoreIcon, KeyboardArrowLeftIcon } from 'icons/materialIcons'
@@ -97,11 +97,7 @@ export default observer(function SelectionToolbar() {
         ]
       })
   const keys = ['label', 'aliases', 'detail']
-  const { items: matches, autoHighlight } = matchPaletteCommands(
-    ordered,
-    query,
-    keys,
-  )
+  const matches = matchCommandItems(ordered, query, keys)
   const items = actionStore.choosingDestination
     ? ['group', 'window'].flatMap((icon) =>
         matches.filter((command) => command.icon === icon),
@@ -138,11 +134,9 @@ export default observer(function SelectionToolbar() {
     onSelect: runCommand,
     isItemDisabled: (command) => actionStore.busy || !!command.disabledReason,
     isOpen: expanded,
-    autoHighlight,
+    autoHighlight: false,
     highlightOnHover: false,
-    highlightResetKey: autoHighlight
-      ? step
-      : `${step}:${items.map((command) => command.id).join(',')}`,
+    highlightResetKey: `${step}:${items.map((command) => command.id).join(',')}`,
   })
   const rootProps = getRootProps()
   const inputProps = getInputProps()

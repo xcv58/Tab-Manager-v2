@@ -1,5 +1,5 @@
 import { withActionStore } from '__testutils__/actionStore'
-import { matchCommandItems, matchPaletteCommands } from 'libs/commandMatching'
+import { matchCommandItems } from 'libs/commandMatching'
 import { loadLanguage } from 'libs/translation'
 import { observable, runInAction } from 'mobx'
 import type { PaletteCommand } from 'stores/ActionStore'
@@ -295,24 +295,21 @@ describe('ActionStore palette', () => {
         const id = `${operation}-${operation === 'copy' ? 'format-' : ''}selection`
         const commands: PaletteCommand[] = actions.commands
         const command = commands.find((item) => item.id === id)!
-        const matched = matchPaletteCommands(commands, command.label, keys)
-        expect(matched.items.map((item) => item.id)).toEqual([id])
-        expect(matched.autoHighlight).toBe(true)
+        expect(matchCommandItems(commands, command.label, keys)).toContain(
+          command,
+        )
         expect(actions.selectionCommands.some((item) => item.id === id)).toBe(
           true,
         )
         await actions.execute(command)
         expect(actions.query).toBe('')
-        const formats = matchPaletteCommands<PaletteCommand>(
-          actions.commands,
-          '',
-          keys,
-        )
-        expect(formats.items).toHaveLength(4)
-        expect(formats.autoHighlight).toBe(false)
-        await actions.execute(
-          formats.items.find((item) => item.id === `${operation}-${format}`)!,
-        )
+        const formats: PaletteCommand[] = actions.commands
+        expect(formats).toHaveLength(4)
+        const option = formats.find(
+          (item) => item.id === `${operation}-${format}`,
+        )!
+        expect(matchCommandItems(formats, option.label, keys)).toContain(option)
+        await actions.execute(option)
 
         const expectedCall = [[tab], format]
         expect(store.copyTabs.mock.calls).toEqual(
@@ -328,18 +325,18 @@ describe('ActionStore palette', () => {
     },
   )
 
-  it.each(['copy CSV', 'CSV or Excel', 'CSV'])(
-    'leaves export format search unselected for %s',
+  it.each(['copy CSV', 'CSV or Excel'])(
+    'finds no export formats for %s',
     (query) => {
       const { actions } = setup()
       actions.openPalette()
       actions.chooseFormat('export')
-      const results = matchPaletteCommands(actions.commands, query, [
+      const results = matchCommandItems(actions.commands, query, [
         'label',
         'aliases',
         'detail',
       ])
-      expect(results.autoHighlight).toBe(false)
+      expect(results).toHaveLength(0)
     },
   )
 
