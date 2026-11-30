@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import React from 'react'
 import classNames from 'classnames'
 import { observer } from 'mobx-react-lite'
@@ -30,7 +31,7 @@ export const Icon = observer((props: TabProps) => {
   const checkbox = (
     <Checkbox
       checked={isSelected}
-      aria-label={ARIA_LABEL}
+      aria-label={t(ARIA_LABEL)}
       tabIndex={disableSequentialFocus ? -1 : undefined}
       onFocus={() => {
         setSelectionControlFocused(true)
@@ -75,7 +76,7 @@ export const Icon = observer((props: TabProps) => {
         })}
       >
         <IconButton
-          aria-label={ARIA_LABEL}
+          aria-label={t(ARIA_LABEL)}
           tabIndex={-1}
           className="focus:outline-none focus:ring"
           onClick={() => select()}
@@ -117,7 +118,7 @@ export default observer((props: TabProps & { liveIcon?: boolean }) => {
     >
       <IconButton
         disabled
-        aria-label={ARIA_LABEL}
+        aria-label={t(ARIA_LABEL)}
         className="focus:outline-none focus:ring"
       >
         <TabIconImage tab={tab} faked={!liveIcon} />

@@ -6,6 +6,7 @@ import Menu, { MenuItem, MenuDivider } from 'components/ui/Menu'
 import { MoreHorizIcon } from 'icons/materialIcons'
 import ControlIconButton from 'components/ControlIconButton'
 import { useStore } from './hooks/useStore'
+import { t } from 'libs/translation'
 
 export default observer(() => {
   const menu = useActionMenu('popup-actions')
@@ -26,17 +27,17 @@ export default observer(() => {
         onClick={menu.onOpen}
         aria-haspopup="menu"
         aria-expanded={menu.open}
-        aria-label="More actions"
+        aria-label={t('More actions')}
       >
         <MoreHorizIcon fontSize={20} />
       </ControlIconButton>
       <Menu {...menu} onClose={closeMenu}>
         <MenuItem onClick={runAction(() => actionStore.openFullView())}>
-          Open full Tab Manager
+          {t('Open full Tab Manager')}
         </MenuItem>
         <MenuDivider />
         <MenuItem onClick={() => actionStore.openPalette()}>
-          <span className="flex-1">Command palette</span>
+          <span className="flex-1">{t('Command palette')}</span>
           <kbd className="ml-4 text-xs opacity-70">
             {getCommandPaletteShortcutLabel()}
           </kbd>
@@ -44,12 +45,12 @@ export default observer(() => {
         <MenuItem
           onClick={runAction(() => actionStore.openFullView('shortcuts'))}
         >
-          Keyboard shortcuts in full view
+          {t('Keyboard shortcuts in full view')}
         </MenuItem>
         <MenuItem
           onClick={runAction(() => actionStore.openFullView('settings'))}
         >
-          Settings in full view
+          {t('Settings in full view')}
         </MenuItem>
       </Menu>
     </>

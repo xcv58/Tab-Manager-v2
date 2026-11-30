@@ -6,6 +6,7 @@ import { getEmptyImage } from 'react-dnd-html5-backend'
 import { ItemTypes } from 'libs/react-dnd'
 import { useStore } from 'components/hooks/useStore'
 import ControlIconButton from 'components/ControlIconButton'
+import { useTranslation } from 'components/hooks/useTranslation'
 
 type Props = {
   groupId: number
@@ -13,6 +14,8 @@ type Props = {
 }
 
 export default ({ groupId, className }: Props) => {
+  const { t } = useTranslation()
+  const label = t('Drag group')
   const { dragStore } = useStore()
   const onPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
     event.stopPropagation()
@@ -43,8 +46,8 @@ export default ({ groupId, className }: Props) => {
       controlSize="compact"
       style={{ cursor: 'move' }}
       data-testid={`tab-group-drag-handle-${groupId}`}
-      title="Drag group"
-      aria-label="Drag group"
+      title={label}
+      aria-label={label}
       onPointerDown={onPointerDown}
     >
       <DragHandleIcon fontSize={15} />

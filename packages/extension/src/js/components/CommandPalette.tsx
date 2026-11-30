@@ -13,6 +13,8 @@ import { getWindowLabel } from 'libs/windowLabel'
 import type { PaletteCommand } from 'stores/ActionStore'
 import TabGroupRow from 'stores/TabGroupRow'
 import CommandPaletteIcon from './CommandPaletteIcon'
+import { isImeKey } from 'libs/ime'
+import { plural, t } from 'libs/translation'
 
 const isDisabled = (command: PaletteCommand) => Boolean(command.disabledReason)
 
@@ -24,31 +26,43 @@ const PaletteDialog = observer(function PaletteDialog() {
   const contextId = useId()
   const listRef = useRef<HTMLUListElement>(null)
   const recoveryRef = useRef<HTMLButtonElement>(null)
+  const composingEscape = useRef(false)
   const { failedMove, failedSync } = actionStore
   const recovery = failedMove || failedSync
   const commands = actionStore.commands
   const formatAction = actionStore.formatAction
   const choosingStep = actionStore.choosingDestination || Boolean(formatAction)
-  const title = actionStore.choosingDestination
-    ? 'Choose a destination'
-    : formatAction === 'copy'
-      ? 'Choose a copy format'
-      : formatAction === 'export'
-        ? 'Choose an export format'
-        : 'Command palette'
-  const searchLabel = actionStore.choosingDestination
-    ? 'Search destinations'
-    : formatAction
-      ? 'Search formats'
-      : 'Search commands'
-  const listLabel = actionStore.choosingDestination
-    ? 'Destinations'
-    : formatAction
-      ? 'Formats'
-      : 'Commands'
+  const title = t(
+    actionStore.choosingDestination
+      ? 'Choose a destination'
+      : formatAction === 'copy'
+        ? 'Choose a copy format'
+        : formatAction === 'export'
+          ? 'Choose an export format'
+          : 'Command palette',
+  )
+  const searchLabel = t(
+    actionStore.choosingDestination
+      ? 'Search destinations'
+      : formatAction
+        ? 'Search formats'
+        : 'Search commands',
+  )
+  const listLabel = t(
+    actionStore.choosingDestination
+      ? 'Destinations'
+      : formatAction
+        ? 'Formats'
+        : 'Commands',
+  )
   const query = actionStore.query.trim()
   const searchCommands = (items: PaletteCommand[]) =>
-    matchCommandItems(items, query, ['label', 'aliases', 'section', 'detail'])
+    matchCommandItems(items, query, [
+      'label',
+      'aliases',
+      (command) => t(command.section),
+      'detail',
+    ])
   // Keep destination types in distinct sections even when search ranks change.
   const items = actionStore.choosingDestination
     ? [
@@ -80,21 +94,26 @@ const PaletteDialog = observer(function PaletteDialog() {
   const groupTitle =
     focusedItem instanceof TabGroupRow
       ? tabGroupStore?.getTabGroup(focusedItem.groupId)?.title ||
-        'Unnamed group'
+        t('Unnamed group')
       : ''
   const context =
     [
-      tabStore.selection.size ? `${tabStore.selection.size} selected tabs` : '',
+      tabStore.selection.size
+        ? plural(tabStore.selection.size, {
+            one: '{count} selected tab',
+            other: '{count} selected tabs',
+          })
+        : '',
       tab
-        ? `Focused tab: ${tab.title}`
+        ? t('Focused tab: {title}', { title: tab.title })
         : groupTitle
-          ? `Focused group: ${groupTitle}`
+          ? t('Focused group: {title}', { title: groupTitle })
           : win
-            ? `Focused window: ${getWindowLabel(win)}`
+            ? t('Focused window: {title}', { title: getWindowLabel(win) })
             : '',
     ]
       .filter(Boolean)
-      .join(' · ') || 'Commands for your workspace'
+      .join(' · ') || t('Commands for your workspace')
 
   useEffect(() => {
     if (!actionStore.paletteOpen || actionStore.busy) return
@@ -145,12 +164,18 @@ const PaletteDialog = observer(function PaletteDialog() {
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
+            composingEscape.current = isImeKey(event.nativeEvent)
+            if (composingEscape.current) return
             event.preventDefault()
             event.stopPropagation()
           }
         }}
         onKeyUp={(event) => {
           if (event.key === 'Escape') {
+            if (composingEscape.current || isImeKey(event.nativeEvent)) {
+              composingEscape.current = false
+              return
+            }
             event.preventDefault()
             event.stopPropagation()
             if (recovery) actionStore.closePalette()
@@ -167,7 +192,7 @@ const PaletteDialog = observer(function PaletteDialog() {
             {getCommandPaletteShortcutLabel()}
           </kbd>
           <ControlIconButton
-            aria-label="Close command palette"
+            aria-label={t('Close command palette')}
             controlSize="compact"
             onClick={() => actionStore.closePalette()}
             disabled={actionStore.busy}
@@ -185,13 +210,13 @@ const PaletteDialog = observer(function PaletteDialog() {
             aria-label={searchLabel}
             aria-describedby={contextId}
             aria-controls={listboxProps.id}
-            placeholder={
+            placeholder={t(
               actionStore.choosingDestination
                 ? 'Find a window or group…'
                 : formatAction
                   ? 'Find a format…'
-                  : 'What would you like to do?'
-            }
+                  : 'What would you like to do?',
+            )}
             disabled={actionStore.busy}
             onKeyDown={(event) => {
               if (event.key !== 'Escape') inputProps.onKeyDown(event)
@@ -222,12 +247,12 @@ const PaletteDialog = observer(function PaletteDialog() {
             onClick={actionStore.back}
             disabled={actionStore.busy}
           >
-            <KeyboardArrowLeftIcon fontSize={16} /> Back to commands
+            <KeyboardArrowLeftIcon fontSize={16} /> {t('Back to commands')}
           </button>
         )}
         {actionStore.choosingDestination && (
           <div className="flex items-center gap-2 px-4 pb-2 text-xs">
-            <span>Window position</span>
+            <span>{t('Window position')}</span>
             {(['beginning', 'end'] as const).map((edge) => (
               <button
                 type="button"
@@ -245,7 +270,7 @@ const PaletteDialog = observer(function PaletteDialog() {
                       : 'transparent',
                 }}
               >
-                {edge === 'beginning' ? 'Beginning' : 'End'}
+                {t(edge === 'beginning' ? 'Beginning' : 'End')}
               </button>
             ))}
           </div>
@@ -273,7 +298,7 @@ const PaletteDialog = observer(function PaletteDialog() {
                   className="px-3 pt-3 pb-1 text-xs font-semibold"
                   style={{ color: theme.palette.text.secondary }}
                 >
-                  {command.section}
+                  {t(command.section)}
                 </li>
               )}
               <li
@@ -324,7 +349,7 @@ const PaletteDialog = observer(function PaletteDialog() {
                       className="block mt-0.5 text-xs"
                       style={{ color: theme.palette.text.secondary }}
                     >
-                      {command.disabledReason}
+                      {t(command.disabledReason)}
                     </span>
                   )}
                 </span>
@@ -342,12 +367,13 @@ const PaletteDialog = observer(function PaletteDialog() {
               className="px-3 py-6 text-sm"
               style={{ color: theme.palette.text.secondary }}
             >
-              No matching{' '}
-              {actionStore.choosingDestination
-                ? 'destinations'
-                : formatAction
-                  ? 'formats'
-                  : 'commands'}
+              {t(
+                actionStore.choosingDestination
+                  ? 'No matching destinations'
+                  : formatAction
+                    ? 'No matching formats'
+                    : 'No matching commands',
+              )}
             </li>
           )}
         </ul>
@@ -357,7 +383,7 @@ const PaletteDialog = observer(function PaletteDialog() {
             className="px-4 py-2 text-xs"
             style={{ color: theme.palette.text.secondary }}
           >
-            {actionStore.feedback}
+            {t(actionStore.feedback)}
           </p>
         )}
         {actionStore.error && (
@@ -365,7 +391,7 @@ const PaletteDialog = observer(function PaletteDialog() {
             className="command-palette-error px-4 py-3 text-sm"
             data-testid="palette-action-error"
           >
-            <p role="alert">{actionStore.error}</p>
+            <p role="alert">{t(actionStore.error)}</p>
             <div className="mt-2 flex gap-2">
               {recovery && (
                 <button
@@ -381,9 +407,11 @@ const PaletteDialog = observer(function PaletteDialog() {
                         : actionStore.chooseAnotherMoveDestination
                   }
                 >
-                  {failedSync || actionStore.moveDestinationAvailable
-                    ? 'Retry'
-                    : 'Choose another destination'}
+                  {t(
+                    failedSync || actionStore.moveDestinationAvailable
+                      ? 'Retry'
+                      : 'Choose another destination',
+                  )}
                 </button>
               )}
               <button
@@ -392,7 +420,7 @@ const PaletteDialog = observer(function PaletteDialog() {
                 disabled={actionStore.busy}
                 onClick={() => actionStore.closePalette()}
               >
-                Cancel
+                {t('Cancel')}
               </button>
             </div>
           </div>
@@ -405,10 +433,12 @@ const PaletteDialog = observer(function PaletteDialog() {
           }}
         >
           <span>
-            {actionStore.busy ? 'Working…' : '↑ ↓ navigate · Enter run'}
+            {t(actionStore.busy ? 'Working…' : '↑ ↓ navigate · Enter run')}
           </span>
           <span>
-            Esc {recovery ? 'cancel' : choosingStep ? 'back' : 'close'}
+            {t(
+              recovery ? 'Esc cancel' : choosingStep ? 'Esc back' : 'Esc close',
+            )}
           </span>
         </div>
       </div>

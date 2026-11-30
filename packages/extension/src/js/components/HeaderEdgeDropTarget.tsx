@@ -7,7 +7,7 @@ import { useStore } from 'components/hooks/useStore'
 import { WinProps } from 'components/types'
 import type { WindowEdge } from 'stores/DragStore'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
-import { getNoun } from 'libs'
+import { plural, t } from 'libs/translation'
 
 type Props = WinProps & { position: WindowEdge; groupId?: number }
 
@@ -15,9 +15,10 @@ export default observer(({ win, position, groupId }: Props) => {
   const theme = useAppTheme()
   const { dragStore, userStore, tabStore, tabGroupStore } = useStore()
   const isGroup = groupId != null
+  const beginning = position === 'beginning'
   const moveGroups = isGroup && dragStore.movingWholeGroups
   const groupTitle = isGroup
-    ? tabGroupStore.getTabGroup(groupId)?.title || 'Unnamed group'
+    ? tabGroupStore.getTabGroup(groupId)?.title || t('Unnamed group')
     : ''
   const count = tabStore.selection.size
   const groupCount = moveGroups ? dragStore.wholeSelectedGroupIds.size : 0
@@ -26,12 +27,40 @@ export default observer(({ win, position, groupId }: Props) => {
         (tab) => !dragStore.wholeSelectedGroupIds.has(tab.groupId),
       ).length
     : 0
-  const groupMoveLabel = `${groupCount} ${getNoun('group', groupCount)}${otherTabCount ? ` and ${otherTabCount} ${getNoun('tab', otherTabCount)}` : ''}`
-  const label = isGroup
-    ? moveGroups
-      ? `Move ${groupMoveLabel} ${position === 'beginning' ? 'before' : 'after'} ${groupTitle}`
-      : `Add ${count} ${getNoun('tab', count)} to ${position} of ${groupTitle}`
-    : `Move to ${position}`
+  let label: string
+  if (moveGroups) {
+    const groups = plural(groupCount, {
+      one: '{count} group',
+      other: '{count} groups',
+    })
+    const selection = otherTabCount
+      ? t('{groups} and {tabs}', {
+          groups,
+          tabs: plural(otherTabCount, {
+            one: '{count} tab',
+            other: '{count} tabs',
+          }),
+        })
+      : groups
+    label = t(
+      beginning
+        ? 'Move {selection} before {group}'
+        : 'Move {selection} after {group}',
+      { selection, group: groupTitle },
+    )
+  } else if (isGroup) {
+    label = t(
+      beginning
+        ? 'Add {tabs} to beginning of {group}'
+        : 'Add {tabs} to end of {group}',
+      {
+        tabs: plural(count, { one: '{count} tab', other: '{count} tabs' }),
+        group: groupTitle,
+      },
+    )
+  } else {
+    label = t(beginning ? 'Move to beginning' : 'Move to end')
+  }
   const getBlockedHint = () =>
     isGroup
       ? dragStore.getGroupEdgeMoveHint(groupId)
@@ -65,7 +94,6 @@ export default observer(({ win, position, groupId }: Props) => {
   })
   const { canDrop, isOver } = dropProps
   const active = canDrop && isOver
-  const beginning = position === 'beginning'
   const dark = theme.mode === 'dark'
   const highContrast = userStore.increaseContrast
   const accent = beginning
@@ -99,7 +127,7 @@ export default observer(({ win, position, groupId }: Props) => {
           ? `group-header-drop-${position}-${groupId}`
           : `window-header-drop-${position}-${win.id}`
       }
-      aria-label={blockedHint || label}
+      aria-label={blockedHint ? t(blockedHint) : label}
       className="window-header-drop-target relative min-w-0 font-semibold"
       data-position={position}
       style={{
@@ -139,14 +167,14 @@ export default observer(({ win, position, groupId }: Props) => {
           </g>
         </svg>
         {moveGroups ? (
-          <span>{beginning ? 'Before' : 'After'}</span>
+          <span>{t(beginning ? 'Before' : 'After')}</span>
         ) : beginning ? (
           <>
-            <span className="window-header-full-label">Beginning</span>
-            <span className="window-header-compact-label">Start</span>
+            <span className="window-header-full-label">{t('Beginning')}</span>
+            <span className="window-header-compact-label">{t('Start')}</span>
           </>
         ) : (
-          <span>End</span>
+          <span>{t('End')}</span>
         )}
       </div>
     </div>

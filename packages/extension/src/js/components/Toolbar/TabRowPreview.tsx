@@ -1,4 +1,5 @@
 import React from 'react'
+import { t } from 'libs/translation'
 import { makeAutoObservable, runInAction, observable } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import { StoreContext } from 'components/hooks/useStore'
@@ -356,7 +357,7 @@ const PreviewRow = observer(function PreviewRow({
           onClick={() => previewStore.hoverStore.openTooltip(config.id, true)}
           className="px-2 py-1 text-xs underline disabled:opacity-50"
         >
-          Open example details
+          {t('Open example details')}
         </button>
       )}
     </div>

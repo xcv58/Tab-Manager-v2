@@ -4,7 +4,7 @@ import Icon from 'components/Tab/Icon'
 import TabTools from 'components/Tab/TabTools'
 import TabContent from 'components/Tab/TabContent'
 import { TabProps } from 'components/types'
-import PIN from './Pin'
+import Pin from './Pin'
 import DuplicateMarker from './DuplicateMarker'
 import ContainerOrGroupIndicator from './ContainerOrGroupIndicator'
 import CloseButton from 'components/CloseButton'
@@ -24,7 +24,7 @@ export default observer((props: TabProps) => {
 
   return (
     <div tabIndex={-1} className="relative flex items-center w-full">
-      {tab.pinned && PIN}
+      {tab.pinned && <Pin />}
       <Icon tab={tab} faked />
       <TabContent tab={tab} faked />
       <RowActionRail tail={<DuplicateMarker tab={tab} faked />}>

@@ -75,7 +75,7 @@ document.addEventListener(
   (event) => {
     if (
       !(event.target instanceof HTMLInputElement) ||
-      event.target.placeholder !== 'Search tabs or URLs'
+      !event.target.classList.contains('toolbar-search-field')
     )
       return
     inputStartedAt = performance.now()

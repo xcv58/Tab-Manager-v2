@@ -1,4 +1,5 @@
 import { useStore } from 'components/hooks/useStore'
+import { t } from 'libs/translation'
 
 const EMPTY_OPTIONS: never[] = []
 
@@ -19,7 +20,7 @@ export const useOptions = (enabled = true) => {
           return null
         }
         return {
-          name,
+          name: t(name),
           shortcut,
           command: () => {
             if (shortcutStore.canRunShortcut(shortcut)) command()

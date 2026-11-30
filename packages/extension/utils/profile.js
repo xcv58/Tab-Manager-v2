@@ -6,6 +6,7 @@ const HtmlWebpackPlugin = require('html-webpack-plugin')
 const CopyWebpackPlugin = require('copy-webpack-plugin')
 const Terser = require('terser-webpack-plugin')
 const CssMinimizer = require('css-minimizer-webpack-plugin')
+const localeAssets = require('./locale-assets')
 const sourceRoot = path.resolve(
   process.env.PROFILE_SOURCE_ROOT || path.join(__dirname, '..'),
 )
@@ -45,6 +46,7 @@ const adapterData = {
     'settings-preview.ts',
   ),
   'libs/tabTooltip': path.join(harnessSource, 'libs/tabTooltip.ts'),
+  'libs/language': path.join(harnessSource, 'libs/language.ts'),
 }
 const output = path.resolve(
   process.env.PROFILE_OUTPUT ||
@@ -90,6 +92,7 @@ config.plugins = config.plugins.filter(
     !(plugin instanceof CopyWebpackPlugin),
 )
 config.plugins.push(
+  new CopyWebpackPlugin({ patterns: [localeAssets(sourceRoot, true)] }),
   new webpack.DefinePlugin({
     __PROFILE_BUILD__: JSON.stringify({
       revision: process.env.PROFILE_REVISION || 'working-tree',
@@ -111,7 +114,7 @@ config.plugins.push(
     }
   }),
   new webpack.NormalModuleReplacementPlugin(
-    /^(components\/Toolbar\/SettingsPreviewData|libs\/tabTooltip|\.\.\/libs|\.\.\/background\/TabHistory)$/,
+    /^(components\/Toolbar\/SettingsPreviewData|libs\/tabTooltip|libs\/language|\.\.\/libs|\.\.\/background\/TabHistory)$/,
     (resource) => {
       if (resource.context !== demoRoot) return
       resource.request =

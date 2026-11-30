@@ -5,6 +5,7 @@ import IconButton from 'components/ui/IconButton'
 import Tooltip from 'components/ui/Tooltip'
 import { TOOLTIP_DELAY } from 'libs'
 import { useStore } from 'components/hooks/useStore'
+import { plural, t } from 'libs/translation'
 
 export default observer(
   ({
@@ -19,8 +20,11 @@ export default observer(
     const count = store._getFocusedOrSelectedTab().length
     const selectionActive = focusedOnly && store.tabStore.selection.size > 0
     const title = selectionActive
-      ? 'Reload selected tabs from the selection palette'
-      : `Reload ${count} ${count === 1 ? 'tab' : 'tabs'}`
+      ? t('Reload selected tabs from the selection palette')
+      : plural(count, {
+          one: 'Reload {count} tab',
+          other: 'Reload {count} tabs',
+        })
     return (
       <Tooltip title={title} enterDelay={TOOLTIP_DELAY}>
         <div className="flex">

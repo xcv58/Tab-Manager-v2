@@ -8,6 +8,7 @@ import { OpenInNewIcon } from 'icons/materialIcons'
 import { ItemTypes } from 'libs/react-dnd'
 import { useStore } from './hooks/useStore'
 import Tools from './Tools'
+import { t } from 'libs/translation'
 
 type Props = {
   showSearchResultMenu: boolean
@@ -48,11 +49,12 @@ export default observer(({ showSearchResultMenu }: Props) => {
       ? 0.08
       : 0.03
   if (canDrop) {
+    const label = t('Drop to create a new window')
     return (
       <div
         ref={drop}
         data-testid="new-window-drop-target"
-        aria-label="Drop to create a new window"
+        aria-label={label}
         className="flex items-center justify-center gap-2 h-12 px-3 text-sm font-medium shrink-0 z-10"
         style={{
           backgroundColor: colors.toolbarShellBackground,
@@ -63,7 +65,7 @@ export default observer(({ showSearchResultMenu }: Props) => {
         }}
       >
         <OpenInNewIcon style={{ fontSize: 18, color: `rgb(${accent})` }} />
-        <span>Drop to create a new window</span>
+        <span>{label}</span>
       </div>
     )
   }

@@ -1,10 +1,12 @@
+import { useTranslation } from 'components/hooks/useTranslation'
 import React from 'react'
 import { ExpandMoreIcon, ChevronRightIcon } from 'icons/materialIcons'
 import ControlIconButton from 'components/ControlIconButton'
 import Tooltip from 'components/ui/Tooltip'
 
 export default ({ hide, toggleHide }) => {
-  const label = hide ? 'Expand window' : 'Collapse window'
+  const { t } = useTranslation()
+  const label = t(hide ? 'Expand window' : 'Collapse window')
   const icon = hide ? (
     <ChevronRightIcon fontSize={16} />
   ) : (

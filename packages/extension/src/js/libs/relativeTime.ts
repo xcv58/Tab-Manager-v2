@@ -1,11 +1,15 @@
-// History uses numeric browser timestamps. Keep the existing English labels
-// and thresholds without loading a date library and its locale catalog.
+import { getTranslation } from './translation'
+
+const formatters = new Map<string, Intl.RelativeTimeFormat>()
+
+// Keep the existing history thresholds and use the browser's locale data.
 export const formatRelativeTime = (
   timestamp: number | undefined,
   now = Date.now(),
 ) => {
   const value = timestamp === undefined ? now : timestamp
-  if (!Number.isFinite(value) || !Number.isFinite(now)) return 'Invalid date'
+  const { language, t } = getTranslation()
+  if (!Number.isFinite(value) || !Number.isFinite(now)) return t('Invalid date')
 
   const elapsed = now - value
   let duration = Math.abs(elapsed)
@@ -19,7 +23,7 @@ export const formatRelativeTime = (
       !Number.isFinite(earlier.getTime()) ||
       !Number.isFinite(later.getTime())
     )
-      return 'Invalid date'
+      return t('Invalid date')
     let wholeMonths =
       (later.getFullYear() - earlier.getFullYear()) * 12 +
       later.getMonth() -
@@ -46,6 +50,26 @@ export const formatRelativeTime = (
   const days = Math.round(duration / 86400000)
   const months = Math.round(monthDuration)
   const years = Math.round(monthDuration / 12)
+  if (language !== 'en' && typeof Intl.RelativeTimeFormat === 'function') {
+    let formatter = formatters.get(language)
+    if (!formatter) {
+      formatter = new Intl.RelativeTimeFormat(language, { numeric: 'auto' })
+      formatters.set(language, formatter)
+    }
+    const [amount, unit] =
+      seconds <= 44
+        ? ([seconds, 'second'] as const)
+        : minutes < 45
+          ? ([Math.max(1, minutes), 'minute'] as const)
+          : hours < 22
+            ? ([Math.max(1, hours), 'hour'] as const)
+            : days < 26
+              ? ([Math.max(1, days), 'day'] as const)
+              : months < 11
+                ? ([Math.max(1, months), 'month'] as const)
+                : ([Math.max(1, years), 'year'] as const)
+    return formatter.format(elapsed < 0 ? amount : -amount, unit)
+  }
   const phrase =
     seconds <= 44
       ? 'a few seconds'

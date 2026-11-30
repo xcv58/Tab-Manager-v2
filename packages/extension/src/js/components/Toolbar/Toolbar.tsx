@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import { Slide } from 'components/ui/Transition'
@@ -32,7 +33,7 @@ export default observer(
         <div
           data-toolbar-base
           role="group"
-          aria-label="Workspace toolbar"
+          aria-label={t('Workspace toolbar')}
           aria-keyshortcuts="Control+Shift+F"
           className="flex items-center gap-1 px-1 text-sm whitespace-nowrap"
           style={{

@@ -5,10 +5,11 @@ import Tooltip from 'components/ui/Tooltip'
 import IconButton from 'components/ui/IconButton'
 import { SyncIcon } from 'icons/materialIcons'
 import { useStore } from './hooks/useStore'
+import { t } from 'libs/translation'
 
 export default observer(() => {
   const { windowStore } = useStore()
-  const title = isSafari ? 'Refresh Safari tabs' : 'Sync All Windows'
+  const title = t(isSafari ? 'Refresh Safari tabs' : 'Sync All Windows')
   return (
     <Tooltip title={title} placement="left">
       <IconButton

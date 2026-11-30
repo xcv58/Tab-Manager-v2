@@ -262,7 +262,7 @@ export async function compareRevisions(options) {
       await cdp.send('HeapProfiler.collectGarbage')
       const heap = await cdp.send('Runtime.getHeapUsage')
       const search = {}
-      const input = page.getByPlaceholder('Search tabs or URLs')
+      const input = page.locator('.toolbar-search-field')
       for (const query of ['Needle', 'Work']) {
         await page.locator('#reset-metrics').click()
         await input.fill(query)

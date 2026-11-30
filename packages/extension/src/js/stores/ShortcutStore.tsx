@@ -7,6 +7,8 @@ import { getCommandPaletteShortcut } from 'libs/commandPaletteShortcut'
 import { TOOLBAR_FOCUS_SHORTCUT } from 'libs/toolbarFocusShortcut'
 import { isLiteShortcut } from 'libs/litePopup'
 import { getMountedTabDetailsSurface } from 'libs/tabTooltip'
+import { isImeKey } from 'libs/ime'
+import { plural, t } from 'libs/translation'
 import { openInNewTab } from 'libs'
 import Store from 'stores'
 import debounce from 'lodash.debounce'
@@ -212,7 +214,10 @@ export default class ShortcutStore {
       () => {
         const duplicatedTabsToRemoveCount =
           this.store.windowStore.getDuplicateTabsToRemoveCount()
-        return `Close ${duplicatedTabsToRemoveCount} duplicate ${duplicatedTabsToRemoveCount === 1 ? 'tab' : 'tabs'}`
+        return plural(duplicatedTabsToRemoveCount, {
+          one: 'Close {count} duplicate tab',
+          other: 'Close {count} duplicate tabs',
+        })
       },
     ],
     [
@@ -621,6 +626,7 @@ export default class ShortcutStore {
     combo: string,
     sequence?: string,
   ) => {
+    if (isImeKey(e)) return true
     if (!this.canRunShortcut(sequence || combo)) return true
     // Native Safari action buttons must keep Enter and Space for activation.
     if (isSafari && element.closest?.('[data-safari-action-controls]'))
@@ -676,7 +682,10 @@ export default class ShortcutStore {
   resume = () => {
     this.shortcuts.map(([key, func, description]) =>
       Mousetrap.bind(key, (e, combo) => {
-        this.combo = `${formatTabMoveShortcut(combo)}: ${getDescription(description)}`
+        this.combo = t('{shortcut}: {action}', {
+          shortcut: formatTabMoveShortcut(combo),
+          action: t(getDescription(description)),
+        })
         this.openToast()
         if (
           (e.target as HTMLElement)?.closest?.('[data-selection-palette]') &&
@@ -702,18 +711,31 @@ export default class ShortcutStore {
     const { tabStore, focusStore } = this.store
     const parts: string[] = []
     if (tabStore.selection.size)
-      parts.push(String(tabStore.selection.size) + ' selected tabs')
+      parts.push(
+        plural(tabStore.selection.size, {
+          one: '{count} selected tab',
+          other: '{count} selected tabs',
+        }),
+      )
     if (focusStore.focusedTab)
-      parts.push('Focused tab: ' + focusStore.focusedTab.title)
+      parts.push(
+        t('Focused tab: {title}', { title: focusStore.focusedTab.title }),
+      )
     else if (focusStore.focusedItem instanceof TabGroupRow)
       parts.push(
-        'Focused group: ' +
-          (this.store.tabGroupStore.getTabGroup(focusStore.focusedItem.groupId)
-            ?.title || 'Unnamed group'),
+        t('Focused group: {title}', {
+          title:
+            this.store.tabGroupStore.getTabGroup(focusStore.focusedItem.groupId)
+              ?.title || t('Unnamed group'),
+        }),
       )
     else if (focusStore.focusedWindow)
-      parts.push('Focused window: ' + getWindowLabel(focusStore.focusedWindow))
-    return parts.join(' · ') || 'No tab or window is focused'
+      parts.push(
+        t('Focused window: {title}', {
+          title: getWindowLabel(focusStore.focusedWindow),
+        }),
+      )
+    return parts.join(' · ') || t('No tab or window is focused')
   }
 
   getHelpAction = (keys: string | string[]): ShortcutHelpAction | null => {
@@ -811,7 +833,7 @@ export default class ShortcutStore {
     if (primary === 'enter')
       action = {
         label: tab
-          ? 'Go to tab: ' + tab.title
+          ? t('Go to tab: {title}', { title: tab.title })
           : item instanceof TabGroupRow
             ? 'Toggle this group'
             : 'Go to this window',

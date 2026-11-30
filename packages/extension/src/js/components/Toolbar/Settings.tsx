@@ -5,18 +5,18 @@ import IconButton from 'components/ui/IconButton'
 import Tooltip from 'components/ui/Tooltip'
 import { TOOLTIP_DELAY } from 'libs'
 import { useStore } from 'components/hooks/useStore'
-
-const TITLE = 'Settings'
+import { t } from 'libs/translation'
 
 export default observer(() => {
   const { userStore } = useStore()
+  const title = t('Settings')
   return (
-    <Tooltip title={TITLE} enterDelay={TOOLTIP_DELAY}>
+    <Tooltip title={title} enterDelay={TOOLTIP_DELAY}>
       <div className="flex">
         <IconButton
           onClick={() => userStore.openDialog()}
           className="focus:outline-none"
-          aria-label={TITLE}
+          aria-label={title}
         >
           <SettingsSharpIcon />
         </IconButton>

@@ -877,6 +877,11 @@ body {
   font-size: 0.8rem;
   line-height: 1.45;
 }
+html:lang(ko)
+  :is(.settings-option, .settings-section-description, .settings-preview-hint) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .settings-choice-row {
   display: flex;
   flex-wrap: wrap;

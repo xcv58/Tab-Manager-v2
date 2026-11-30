@@ -7,6 +7,7 @@ import CloseButton from 'components/CloseButton'
 import IconButton from 'components/ui/IconButton'
 import { CloseIcon } from 'icons/materialIcons'
 import { useAppTheme } from 'libs/appTheme'
+import { plural, t } from 'libs/translation'
 
 export default observer(
   ({
@@ -23,8 +24,8 @@ export default observer(
     const selectionActive = focusedOnly && store.tabStore.selection.size > 0
     const disabled = selectionActive || !hasFocusedOrSelectedTab
     const title = selectionActive
-      ? 'Close selected tabs from the selection palette'
-      : `Close ${count} ${count === 1 ? 'tab' : 'tabs'}`
+      ? t('Close selected tabs from the selection palette')
+      : plural(count, { one: 'Close {count} tab', other: 'Close {count} tabs' })
     return (
       <Tooltip title={title} enterDelay={TOOLTIP_DELAY}>
         <div className="flex">

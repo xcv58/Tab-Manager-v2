@@ -11,6 +11,7 @@ import Hint from 'components/Shortcut/Hint'
 import { store, useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
+import { t } from 'libs/translation'
 import { getDemoSnapshot, subscribeDemo } from './demo/browser'
 import { sanitizePreferences } from './demo/preferences'
 import '../css/popup.css'
@@ -52,7 +53,12 @@ window.addEventListener('message', async (event) => {
     sendState()
   } else if (event.data?.type === 'settings-preview:hint') {
     if (store.userStore.showShortcutHint)
-      store.shortcutStore.showMoveHint('Space: Select tab')
+      store.shortcutStore.showMoveHint(
+        t('{shortcut}: {action}', {
+          shortcut: 'Space',
+          action: t('Select tab'),
+        }),
+      )
   }
 })
 

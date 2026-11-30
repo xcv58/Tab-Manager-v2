@@ -262,6 +262,7 @@ const windows = {
 const api = {
   websiteIcons: createWebsiteIcons(raw),
   runtime: raw.runtime,
+  i18n: raw.i18n,
   commands: raw.commands,
   browserAction: raw.browserAction,
   action: raw.action,

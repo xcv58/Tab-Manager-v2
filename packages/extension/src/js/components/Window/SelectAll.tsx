@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import Checkbox from 'components/ui/Checkbox'
@@ -7,7 +8,7 @@ import { DEFAULT_CONTROL_SIZE } from 'libs/layoutMetrics'
 export default observer(({ win }: { win: any }) => {
   const { allTabSelected, someTabSelected, disableSelectAll, toggleSelectAll } =
     win
-  const title = `${allTabSelected ? 'Unselect' : 'Select'} all tabs`
+  const title = t(allTabSelected ? 'Unselect all tabs' : 'Select all tabs')
   return (
     <Tooltip title={title}>
       <span

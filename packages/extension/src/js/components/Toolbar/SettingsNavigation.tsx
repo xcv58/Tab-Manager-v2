@@ -1,6 +1,8 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { SearchIcon } from 'icons/actionIcons'
 import { CloseIcon } from 'icons/materialIcons'
+import { useTranslation } from 'components/hooks/useTranslation'
+import { normalizeSearchText } from 'libs/searchMatching'
 
 export const SETTINGS_SECTIONS = [
   { id: 'appearance', title: 'Appearance' },
@@ -13,6 +15,7 @@ export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id']
 export type SettingsNavigationState = { scrollTop: number }
 
 const aliases: Record<string, string> = {
+  Language: 'browser language languages locale translation',
   Theme: 'dark light system colors',
   'Interface style': 'modern classic appearance',
   'Increase contrast': 'accessibility visibility',
@@ -32,11 +35,10 @@ const aliases: Record<string, string> = {
   'Use lite popup mode': 'compact browser action',
   'Show shortcut hints': 'keyboard hotkeys feedback',
 }
-const matches = (text: string, query: string) =>
-  query
-    .toLocaleLowerCase()
-    .split(/\s+/)
-    .every((word) => text.toLocaleLowerCase().includes(word))
+const matches = (text: string, query: string) => {
+  const normalized = normalizeSearchText(text.normalize('NFKC'))
+  return query.split(/\s+/).every((word) => normalized.includes(word))
+}
 
 // Short views pin only the title; spacious views pin its description too.
 const stickyHeadings = (container: Element) =>
@@ -61,6 +63,7 @@ const controlText = (nodes: React.ReactNode): string =>
 function filterControls(
   nodes: React.ReactNode,
   query: string,
+  t: (message: string) => string,
 ): { nodes: React.ReactNode; count: number; titles: Set<string> } {
   let count = 0
   const titles = new Set<string>()
@@ -70,9 +73,11 @@ function filterControls(
       | string
       | undefined
     if (title) {
+      const description = node.props.description
       if (
+        query &&
         !matches(
-          `${title} ${node.props.description || ''} ${aliases[title] || ''} ${controlText((node.props.details || node.props.children) as React.ReactNode)}`,
+          `${t(title)} ${typeof description === 'string' ? t(description) : ''} ${t(aliases[title] || '')} ${controlText((node.props.details || node.props.children) as React.ReactNode)}`,
           query,
         )
       )
@@ -86,6 +91,7 @@ function filterControls(
       const result = filterControls(
         node.props.children as React.ReactNode,
         query,
+        t,
       )
       count += result.count
       result.titles.forEach((title) => titles.add(title))
@@ -117,6 +123,7 @@ export default function SettingsNavigation({
   }>[]
   stateRef: React.MutableRefObject<SettingsNavigationState>
 }) {
+  const { t, plural } = useTranslation()
   const searchRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -124,14 +131,14 @@ export default function SettingsNavigation({
   const savedScroll = useRef(stateRef.current.scrollTop)
   const [query, setQuery] = useState('')
   const [moreBelow, setMoreBelow] = useState(false)
-  const normalizedQuery = query.trim()
+  const normalizedQuery = normalizeSearchText(query.trim().normalize('NFKC'))
   let count = 0
   const panels = children.flatMap((panel) => {
     const sectionQuery =
-      normalizedQuery && matches(panel.props.title, normalizedQuery)
+      normalizedQuery && matches(t(panel.props.title), normalizedQuery)
         ? ''
         : normalizedQuery
-    const result = filterControls(panel.props.children, sectionQuery)
+    const result = filterControls(panel.props.children, sectionQuery, t)
     count += result.count
     return result.count
       ? [
@@ -223,15 +230,15 @@ export default function SettingsNavigation({
           <SearchIcon fontSize={18} aria-hidden="true" />
           <input
             ref={searchRef}
-            aria-label="Search settings"
-            placeholder="Search settings…"
+            aria-label={t('Search settings')}
+            placeholder={t('Search settings…')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
           {query && (
             <button
               type="button"
-              aria-label="Clear settings search"
+              aria-label={t('Clear settings search')}
               onClick={() => {
                 setQuery('')
                 searchRef.current?.focus()
@@ -244,8 +251,11 @@ export default function SettingsNavigation({
         {normalizedQuery && (
           <p className="settings-search-status" role="status">
             {count
-              ? `${count} matching ${count === 1 ? 'setting' : 'settings'}`
-              : 'No matching settings'}
+              ? plural(count, {
+                  one: '{count} matching setting',
+                  other: '{count} matching settings',
+                })
+              : t('No matching settings')}
           </p>
         )}
       </div>
@@ -256,7 +266,7 @@ export default function SettingsNavigation({
           data-testid="settings-scroll"
           data-filtered={normalizedQuery ? 'true' : 'false'}
           role="region"
-          aria-label="Settings sections"
+          aria-label={t('Settings sections')}
           tabIndex={0}
           onScroll={rememberScroll}
           onFocusCapture={keepFocusVisible}
@@ -266,8 +276,8 @@ export default function SettingsNavigation({
               panels
             ) : (
               <div className="settings-empty-results">
-                <h2>Search settings</h2>
-                <p>No matching settings. Try another word.</p>
+                <h2>{t('Search settings')}</h2>
+                <p>{t('No matching settings. Try another word.')}</p>
               </div>
             )}
           </div>

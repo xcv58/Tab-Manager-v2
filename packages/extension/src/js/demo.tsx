@@ -1,5 +1,6 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
+import { useTranslation } from 'components/hooks/useTranslation'
 import { reaction } from 'mobx'
 import App from 'components/App'
 import { setPopupModeOverride } from 'libs/popupMode'
@@ -121,6 +122,15 @@ window.addEventListener('message', (event) => {
     void addDemoTab().catch(sendActionError)
 })
 
+function DemoError() {
+  const { t } = useTranslation()
+  return (
+    <p role="alert">
+      {t('The demo could not load. Use Start over to reset it.')}
+    </p>
+  )
+}
+
 class DemoBoundary extends React.Component<
   React.PropsWithChildren,
   { failed: boolean }
@@ -133,11 +143,7 @@ class DemoBoundary extends React.Component<
     sendError()
   }
   render() {
-    return this.state.failed ? (
-      <p role="alert">The demo could not load. Use Start over to reset it.</p>
-    ) : (
-      this.props.children
-    )
+    return this.state.failed ? <DemoError /> : this.props.children
   }
 }
 

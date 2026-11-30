@@ -1,12 +1,7 @@
 import { isSafari } from 'libs/browserCapabilities'
 import { makeAutoObservable } from 'mobx'
-import {
-  browser,
-  getNoun,
-  reloadTabs,
-  togglePinTabs,
-  writeToClipboard,
-} from 'libs'
+import { browser, reloadTabs, togglePinTabs, writeToClipboard } from 'libs'
+import { plural, t } from 'libs/translation'
 import {
   createTabExportRecords,
   downloadTabExport,
@@ -334,18 +329,33 @@ export default class Store {
     if (!tabs.length) return
     const text = formatTabExport(this.getTabExportRecords(tabs), format)
     await writeToClipboard(text)
-    const scope = `${tabs.length.toLocaleString()} ${getNoun('tab', tabs.length)}`
-    const label =
+    const scope = plural(tabs.length, {
+      one: '{count} tab',
+      other: '{count} tabs',
+    })
+    const oneTab = tabs.length === 1
+    const message =
       format === 'url'
-        ? getNoun('URL', tabs.length)
+        ? t(oneTab ? 'Copied URL of {scope}' : 'Copied URLs of {scope}', {
+            scope,
+          })
         : format === 'title'
-          ? getNoun('title', tabs.length)
-          : `${getNoun('title', tabs.length)} and ${getNoun('URL', tabs.length)}`
-    this.actionStore.showFeedback(
-      ['url', 'title', 'title-url'].includes(format)
-        ? `Copied ${label} of ${scope}`
-        : `Copied ${scope} as ${format === 'markdown' ? 'Markdown' : format.toUpperCase()}`,
-    )
+          ? t(oneTab ? 'Copied title of {scope}' : 'Copied titles of {scope}', {
+              scope,
+            })
+          : format === 'title-url'
+            ? t(
+                oneTab
+                  ? 'Copied title and URL of {scope}'
+                  : 'Copied titles and URLs of {scope}',
+                { scope },
+              )
+            : t('Copied {scope} as {format}', {
+                scope,
+                format:
+                  format === 'markdown' ? 'Markdown' : format.toUpperCase(),
+              })
+    this.actionStore.showFeedback(message)
   }
 
   exportTabs = (tabs: Tab[], format: TabFileFormat) => {
@@ -353,7 +363,13 @@ export default class Store {
     const text = formatTabExport(this.getTabExportRecords(tabs), format)
     downloadTabExport(text, format)
     this.actionStore.showFeedback(
-      `Exported ${tabs.length.toLocaleString()} ${getNoun('tab', tabs.length)} as ${format === 'markdown' ? 'Markdown' : format.toUpperCase()}`,
+      t('Exported {scope} as {format}', {
+        scope: plural(tabs.length, {
+          one: '{count} tab',
+          other: '{count} tabs',
+        }),
+        format: format === 'markdown' ? 'Markdown' : format.toUpperCase(),
+      }),
     )
   }
 
@@ -368,7 +384,12 @@ export default class Store {
         .join(delimiter),
     )
     this.actionStore.showFeedback(
-      `Copied URLs of ${tabs.length.toLocaleString()} ${getNoun('tab', tabs.length)}`,
+      t('Copied URLs of {scope}', {
+        scope: plural(tabs.length, {
+          one: '{count} tab',
+          other: '{count} tabs',
+        }),
+      }),
     )
   }
 }

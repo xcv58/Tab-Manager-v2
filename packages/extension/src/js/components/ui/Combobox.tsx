@@ -7,6 +7,7 @@ import {
   useId,
 } from 'react'
 import { useResultFocus } from './useResultFocus'
+import { isImeKey } from 'libs/ime'
 
 /** Minimal interface for a virtualized list ref (e.g. react-window FixedSizeList). */
 export interface VirtualListRef {
@@ -225,6 +226,7 @@ export function useCombobox<T>({
       }
     },
     onKeyDown: (e: React.KeyboardEvent) => {
+      if (isImeKey(e.nativeEvent)) return
       if (e.key === 'ArrowDown') {
         e.preventDefault()
         if (!isOpen && onOpenChange) {

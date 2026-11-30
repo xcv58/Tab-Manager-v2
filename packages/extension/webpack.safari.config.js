@@ -4,6 +4,7 @@ const fs = require('fs')
 const HtmlWebpackPlugin = require('html-webpack-plugin')
 const CopyWebpackPlugin = require('copy-webpack-plugin')
 const base = require('./webpack.config')
+const localeAssets = require('./utils/locale-assets')
 
 module.exports = () => {
   const config = base()
@@ -60,6 +61,7 @@ module.exports = () => {
       }),
       new CopyWebpackPlugin({
         patterns: [
+          localeAssets(__dirname),
           { from: 'src/img/*.png', to: '[name][ext]' },
           {
             from: '../safari-native/WebExtension/read-icon.js',

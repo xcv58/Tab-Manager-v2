@@ -1,5 +1,7 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
+import { useTranslation } from 'components/hooks/useTranslation'
+import { loadLanguage } from 'libs/translation'
 import '../../css/popup.css'
 import '@pigment-css/react/styles.css'
 
@@ -24,15 +26,18 @@ document.addEventListener(
 
 const root = createRoot(document.getElementById('app-container')!)
 function StartupError({ message }: { message: string }) {
+  const { t } = useTranslation()
   return (
     <div className="p-6 text-sm" role="alert">
-      <h1 className="mb-3 text-lg font-bold">Tab Manager could not open</h1>
-      <p className="mb-3">{message}</p>
+      <h1 className="mb-3 text-lg font-bold">
+        {t('Tab Manager could not open')}
+      </h1>
+      <p className="mb-3">{t(message)}</p>
       <button
         className="rounded border px-3 py-2"
         onClick={() => location.reload()}
       >
-        Try again
+        {t('Try again')}
       </button>
     </div>
   )
@@ -71,4 +76,7 @@ void Promise.resolve()
       </SafariBoundary>,
     )
   })
-  .catch((error) => root.render(<StartupError message={error.message} />))
+  .catch(async (error) => {
+    await loadLanguage('browser', navigator.language)
+    root.render(<StartupError message={error.message} />)
+  })

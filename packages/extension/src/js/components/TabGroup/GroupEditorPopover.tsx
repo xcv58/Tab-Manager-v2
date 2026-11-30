@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react'
 import Popover from 'components/ui/Popover'
 import { useAppTheme } from 'libs/appTheme'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
+import { observer } from 'mobx-react-lite'
+import { isImeKey } from 'libs/ime'
+import { t } from 'libs/translation'
 import {
   CHROME_TAB_GROUP_COLOR_ORDER,
   getChromeTabGroupColor,
@@ -18,7 +21,7 @@ type Props = {
   onRename: (title: string) => void
 }
 
-export default (props: Props) => {
+export default observer((props: Props) => {
   const {
     anchorEl,
     groupId,
@@ -62,6 +65,8 @@ export default (props: Props) => {
     )
   }
 
+  if (!open) return null
+
   return (
     <Popover
       anchorEl={anchorEl}
@@ -81,7 +86,7 @@ export default (props: Props) => {
       <div
         data-testid={`tab-group-editor-${groupId}`}
         onKeyDown={(event) => {
-          if (event.key !== 'Escape') return
+          if (event.key !== 'Escape' || isImeKey(event.nativeEvent)) return
           event.preventDefault()
           event.stopPropagation()
           commitTitle()
@@ -108,6 +113,7 @@ export default (props: Props) => {
             commitTitle()
           }}
           onKeyDown={(event) => {
+            if (isImeKey(event.nativeEvent)) return
             if (event.key === 'Enter') {
               event.preventDefault()
               event.stopPropagation()
@@ -123,22 +129,23 @@ export default (props: Props) => {
             }
           }}
           data-testid={`tab-group-editor-title-${groupId}`}
-          aria-label="Group name"
+          aria-label={t('Group name')}
         />
         <div
           className="mt-3 grid grid-cols-9 gap-1"
           data-testid={`tab-group-editor-colors-${groupId}`}
           role="group"
-          aria-label="Group color"
+          aria-label={t('Group color')}
         >
           {CHROME_TAB_GROUP_COLOR_ORDER.map((color) => {
             const colorMeta = getChromeTabGroupColor(color)
             const selected = color === initialColor
+            const colorLabel = t(color)
             return (
               <button
                 key={color}
                 className="group-color-option relative grid aspect-square w-full place-items-center rounded-full"
-                aria-label={color}
+                aria-label={colorLabel}
                 aria-pressed={selected}
                 style={
                   {
@@ -148,7 +155,7 @@ export default (props: Props) => {
                 }
                 onClick={() => onRecolor(color)}
                 data-testid={`tab-group-editor-color-${groupId}-${color}`}
-                title={color}
+                title={colorLabel}
               >
                 <span
                   className="pointer-events-none relative rounded-full"
@@ -175,4 +182,4 @@ export default (props: Props) => {
       </div>
     </Popover>
   )
-}
+})

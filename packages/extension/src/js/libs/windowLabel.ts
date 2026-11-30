@@ -1,3 +1,5 @@
+import { t } from 'libs/translation'
+
 // Browser windows have no user-visible names. Identify them by the active tab,
 // consistently across destinations, search results and tab details.
 export const getWindowLabel = (win?: {
@@ -5,4 +7,4 @@ export const getWindowLabel = (win?: {
 }) =>
   win?.tabs?.find((tab) => tab.active)?.title ||
   win?.tabs?.[0]?.title ||
-  'Empty window'
+  t('Empty window')

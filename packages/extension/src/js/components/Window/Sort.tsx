@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import { canMoveTabs } from 'libs/browserCapabilities'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
@@ -13,11 +14,11 @@ export default observer((props: WinProps) => {
   const { sortTabs } = arrangeStore
   if (!canMoveTabs) return null
   return (
-    <Tooltip title="Sort tabs">
+    <Tooltip title={t('Sort tabs')}>
       <ControlIconButton
         onClick={() => sortTabs(id)}
         controlSize="compact"
-        aria-label="Sort tabs"
+        aria-label={t('Sort tabs')}
       >
         <SortIcon fontSize={16} />
       </ControlIconButton>

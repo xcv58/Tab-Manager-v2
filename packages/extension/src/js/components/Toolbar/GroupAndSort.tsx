@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import { canMoveTabs } from 'libs/browserCapabilities'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
@@ -15,12 +16,12 @@ export default observer(() => {
   const { groupTabs } = arrangeStore
   if (!canMoveTabs) return null
   return (
-    <Tooltip title={TITLE} enterDelay={TOOLTIP_DELAY}>
+    <Tooltip title={t(TITLE)} enterDelay={TOOLTIP_DELAY}>
       <div className="flex">
         <IconButton
           onClick={() => groupTabs()}
           className="focus:outline-none"
-          aria-label={TITLE}
+          aria-label={t(TITLE)}
         >
           <FilterListIcon />
         </IconButton>

@@ -6,6 +6,8 @@ import { getDescription } from 'stores/ShortcutStore'
 import { useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { matchesShortcutSearch } from 'libs/shortcutLabel'
+import { normalizeSearchText } from 'libs/searchMatching'
+import { t } from 'libs/translation'
 
 export default observer((props: { search: string }) => {
   const { search } = props
@@ -16,12 +18,12 @@ export default observer((props: { search: string }) => {
   const content = shortcuts
     .filter(
       ([keys, _, description]) =>
-        getDescription(description).toLowerCase().includes(search) ||
+        normalizeSearchText(t(getDescription(description))).includes(search) ||
         matchesShortcutSearch(keys, search),
     )
     .map(([keys, _, description], i) => {
       const action = shortcutStore.getHelpAction?.(keys)
-      const label = getDescription(description)
+      const label = t(getDescription(description))
       return (
         <tr key={i}>
           <td
@@ -34,7 +36,7 @@ export default observer((props: { search: string }) => {
             {label}
             {action && (
               <div className="mt-1 text-xs opacity-70">
-                {action.disabledReason || action.label}
+                {t(action.disabledReason || action.label)}
               </div>
             )}
           </td>
@@ -44,8 +46,8 @@ export default observer((props: { search: string }) => {
               <button
                 type="button"
                 disabled={!!action.disabledReason}
-                aria-label={'Run: ' + action.label}
-                title={action.disabledReason || action.label}
+                aria-label={t('Run: {action}', { action: t(action.label) })}
+                title={t(action.disabledReason || action.label)}
                 className="shortcut-run-button"
                 style={
                   action.danger
@@ -59,7 +61,7 @@ export default observer((props: { search: string }) => {
                 }
                 onClick={() => void shortcutStore.runHelpAction(keys)}
               >
-                Run
+                {t('Run')}
               </button>
             )}
           </td>
@@ -78,7 +80,7 @@ export default observer((props: { search: string }) => {
           fontSize: '0.875rem',
         }}
       >
-        No shortcut found
+        {t('No shortcut found')}
       </div>
     )
   }
@@ -90,9 +92,11 @@ export default observer((props: { search: string }) => {
         </p>
       )}
       <p className="mb-4 text-sm">
-        {isSafari
-          ? 'While Safari is active: Control+W opens the popup, Control+T toggles the Tab Manager window, Control+O opens a tab, and Option+B cycles recently used tabs. Customize these in Safari Extension Settings. Vim keys below are pressed in sequence; uppercase means Shift.'
-          : 'To move tabs, select them, focus the destination tab or window, then use a move shortcut. Vim keys are pressed in sequence; uppercase means Shift.'}
+        {t(
+          isSafari
+            ? 'While Safari is active: Control+W opens the popup, Control+T toggles the Tab Manager window, Control+O opens a tab, and Option+B cycles recently used tabs. Customize these in Safari Extension Settings. Vim keys below are pressed in sequence; uppercase means Shift.'
+            : 'To move tabs, select them, focus the destination tab or window, then use a move shortcut. Vim keys are pressed in sequence; uppercase means Shift.',
+        )}
       </p>
       <table
         className="shortcut-help-table"
@@ -109,7 +113,7 @@ export default observer((props: { search: string }) => {
                 borderBottom: '2px solid var(--table-border, rgba(0,0,0,0.12))',
               }}
             >
-              Action
+              {t('Action')}
             </th>
             <th
               style={{
@@ -119,9 +123,11 @@ export default observer((props: { search: string }) => {
                 borderBottom: '2px solid var(--table-border, rgba(0,0,0,0.12))',
               }}
             >
-              Hotkey(s)
+              {t('Hotkey(s)')}
             </th>
-            <th className="shortcut-run-cell whitespace-nowrap">Run action</th>
+            <th className="shortcut-run-cell whitespace-nowrap">
+              {t('Run action')}
+            </th>
           </tr>
         </thead>
         <tbody>{content}</tbody>

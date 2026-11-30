@@ -7,13 +7,7 @@ import HeaderDropTarget from './HeaderDropTarget'
 import { useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
-import { getNoun } from 'libs'
-
-const countFormatter = new Intl.NumberFormat('en-US')
-const compactCountFormatter = new Intl.NumberFormat('en-US', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-})
+import { getTranslation } from 'libs/translation'
 
 export default observer((props: WinProps) => {
   const { win } = props
@@ -28,9 +22,13 @@ export default observer((props: WinProps) => {
   // Only subscribe to the count while the overlay is mounted; the normal
   // title already observes it independently.
   const count = dragStore.dragging ? win.tabs.length : 0
-  const noun = getNoun('tab', count)
-  const fullCount = `${countFormatter.format(count)} ${noun}`
-  const compactCount = `${compactCountFormatter.format(count).toLowerCase()} ${noun}`
+  const messages = { one: '{count} tab', other: '{count} tabs' }
+  const translation = dragStore.dragging ? getTranslation() : null
+  const fullCount = translation?.plural(count, messages) ?? ''
+  const compactCount =
+    translation?.plural(count, messages, {
+      count: translation.formatCompactNumber(count),
+    }) ?? ''
   const overlayStyle = {
     '--window-header-full-count-width': `calc(${Math.max(8, fullCount.length)}ch + 1rem)`,
     '--window-header-compact-count-width': `calc(${Math.max(8, compactCount.length)}ch + 1rem)`,

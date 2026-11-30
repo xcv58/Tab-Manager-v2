@@ -10,6 +10,8 @@ import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
 import { SearchIcon } from 'icons/actionIcons'
 import { ExpandMoreIcon, KeyboardArrowLeftIcon } from 'icons/materialIcons'
 import type { PaletteCommand } from 'stores/ActionStore'
+import { isImeKey } from 'libs/ime'
+import { plural, t } from 'libs/translation'
 
 const actionOrder = [
   'new-window-selection',
@@ -77,10 +79,14 @@ export default observer(function SelectionToolbar() {
           {
             ...command,
             label:
-              actionLabels[id] ||
-              (id === 'close-selection'
-                ? `Close ${count} ${count === 1 ? 'tab' : 'tabs'}`
-                : command.label),
+              id === 'close-selection'
+                ? plural(count, {
+                    one: 'Close {count} tab',
+                    other: 'Close {count} tabs',
+                  })
+                : actionLabels[id]
+                  ? t(actionLabels[id])
+                  : command.label,
             aliases: `${command.label} ${command.aliases || ''}`,
             section: command.danger
               ? 'Close'
@@ -203,11 +209,14 @@ export default observer(function SelectionToolbar() {
   }, [query, step])
   if (!count && !(expanded && (actionStore.busy || actionStore.error)))
     return null
-  const inputLabel = actionStore.choosingDestination
-    ? 'Search selection destinations'
-    : actionStore.formatAction
-      ? 'Search selection formats'
-      : 'Search selected-tab actions'
+  const inputLabel = t(
+    actionStore.choosingDestination
+      ? 'Search selection destinations'
+      : actionStore.formatAction
+        ? 'Search selection formats'
+        : 'Search selected-tab actions',
+  )
+  const selectedCount = t('{count} selected', { count })
   return (
     <div
       {...rootProps}
@@ -218,9 +227,13 @@ export default observer(function SelectionToolbar() {
       data-selection-palette
       className="selection-toolbar-content"
       role="group"
-      aria-label="Selected tab actions"
+      aria-label={t('Selected tab actions')}
       style={{ color: theme.palette.text.primary }}
       onKeyDown={(event) => {
+        if (isImeKey(event.nativeEvent)) {
+          escapeStartedHere.current = false
+          return
+        }
         if (event.key === 'Escape') {
           escapeStartedHere.current = true
           event.preventDefault()
@@ -229,6 +242,7 @@ export default observer(function SelectionToolbar() {
           event.stopPropagation()
       }}
       onKeyUp={(event) => {
+        if (isImeKey(event.nativeEvent)) return
         if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
         if (event.key === 'Escape') {
           event.preventDefault()
@@ -259,10 +273,15 @@ export default observer(function SelectionToolbar() {
         <IconButton
           ref={handleRef}
           data-selection-palette-handle
-          aria-label={`Expand actions for ${count} selected ${count === 1 ? 'tab' : 'tabs'}`}
+          aria-label={plural(count, {
+            one: 'Expand actions for {count} selected tab',
+            other: 'Expand actions for {count} selected tabs',
+          })}
           aria-expanded={false}
           aria-controls={panelId}
-          title={`Selection actions (${TOOLBAR_FOCUS_SHORTCUT_LABEL})`}
+          title={t('Selection actions ({shortcut})', {
+            shortcut: TOOLBAR_FOCUS_SHORTCUT_LABEL,
+          })}
           onClick={actionStore.focusToolbar}
           style={{
             width: '100%',
@@ -275,7 +294,7 @@ export default observer(function SelectionToolbar() {
           }}
         >
           <span className="selection-toolbar-count" role="status">
-            {count} selected
+            {selectedCount}
           </span>
           <ExpandMoreIcon
             fontSize={20}
@@ -299,13 +318,13 @@ export default observer(function SelectionToolbar() {
                 aria-label={inputLabel}
                 aria-controls={listboxProps.id}
                 aria-describedby={`${panelId}-count`}
-                placeholder={
+                placeholder={t(
                   choosingStep
                     ? actionStore.choosingDestination
                       ? 'Find a destination…'
                       : 'Find a format…'
-                    : 'Find an action…'
-                }
+                    : 'Find an action…',
+                )}
                 readOnly={actionStore.busy}
                 onKeyDown={(event) => {
                   if (event.key !== 'Escape') inputProps.onKeyDown(event)
@@ -316,10 +335,13 @@ export default observer(function SelectionToolbar() {
                 role="status"
                 className="selection-toolbar-count"
               >
-                {count} selected
+                {selectedCount}
               </span>
               <IconButton
-                aria-label={`Collapse actions for ${count} selected ${count === 1 ? 'tab' : 'tabs'}`}
+                aria-label={plural(count, {
+                  one: 'Collapse actions for {count} selected tab',
+                  other: 'Collapse actions for {count} selected tabs',
+                })}
                 aria-expanded
                 aria-controls={panelId}
                 disabled={actionStore.busy}
@@ -336,12 +358,12 @@ export default observer(function SelectionToolbar() {
                 disabled={actionStore.busy}
                 onClick={actionStore.back}
               >
-                <KeyboardArrowLeftIcon fontSize={16} /> Back to actions
+                <KeyboardArrowLeftIcon fontSize={16} /> {t('Back to actions')}
               </button>
             )}
             {actionStore.choosingDestination && (
               <div className="selection-palette-position">
-                <span>Window position</span>
+                <span>{t('Window position')}</span>
                 {(['beginning', 'end'] as const).map((edge) => (
                   <button
                     key={edge}
@@ -357,7 +379,7 @@ export default observer(function SelectionToolbar() {
                           : undefined,
                     }}
                   >
-                    {edge === 'beginning' ? 'Beginning' : 'End'}
+                    {t(edge === 'beginning' ? 'Beginning' : 'End')}
                   </button>
                 ))}
               </div>
@@ -366,13 +388,13 @@ export default observer(function SelectionToolbar() {
               {...listboxProps}
               ref={listRef}
               className="selection-palette-list"
-              aria-label={
+              aria-label={t(
                 choosingStep
                   ? actionStore.choosingDestination
                     ? 'Selection destinations'
                     : 'Selection formats'
-                  : 'Selection actions'
-              }
+                  : 'Selection actions',
+              )}
               aria-busy={actionStore.busy}
             >
               {items.map((command, index) => (
@@ -422,7 +444,7 @@ export default observer(function SelectionToolbar() {
                         className="selection-palette-detail"
                         style={{ color: theme.palette.text.secondary }}
                       >
-                        {command.disabledReason}
+                        {t(command.disabledReason)}
                       </span>
                     )}
                   </span>
@@ -435,23 +457,24 @@ export default observer(function SelectionToolbar() {
               ))}
               {!items.length && (
                 <li role="status" className="selection-palette-empty">
-                  No matching{' '}
-                  {choosingStep
-                    ? actionStore.choosingDestination
-                      ? 'destinations'
-                      : 'formats'
-                    : 'actions'}
+                  {t(
+                    choosingStep
+                      ? actionStore.choosingDestination
+                        ? 'No matching destinations'
+                        : 'No matching formats'
+                      : 'No matching actions',
+                  )}
                 </li>
               )}
             </ul>
             {actionStore.feedback && (
               <p role="status" className="selection-palette-feedback">
-                {actionStore.feedback}
+                {t(actionStore.feedback)}
               </p>
             )}
             {actionStore.error && (
               <div className="selection-palette-error">
-                <p role="alert">{actionStore.error}</p>
+                <p role="alert">{t(actionStore.error)}</p>
                 <div className="flex gap-2 mt-2">
                   {actionStore.failedMove && (
                     <button
@@ -465,9 +488,11 @@ export default observer(function SelectionToolbar() {
                           : actionStore.chooseAnotherMoveDestination
                       }
                     >
-                      {actionStore.moveDestinationAvailable
-                        ? 'Retry'
-                        : 'Choose another destination'}
+                      {t(
+                        actionStore.moveDestinationAvailable
+                          ? 'Retry'
+                          : 'Choose another destination',
+                      )}
                     </button>
                   )}
                   <button
@@ -476,7 +501,7 @@ export default observer(function SelectionToolbar() {
                     disabled={actionStore.busy}
                     onClick={() => collapse(true)}
                   >
-                    Cancel
+                    {t('Cancel')}
                   </button>
                 </div>
               </div>
@@ -489,9 +514,9 @@ export default observer(function SelectionToolbar() {
               }}
             >
               <span>
-                {actionStore.busy ? 'Working…' : '↑ ↓ navigate · Enter run'}
+                {t(actionStore.busy ? 'Working…' : '↑ ↓ navigate · Enter run')}
               </span>
-              <span>Esc {choosingStep ? 'back' : 'collapse'}</span>
+              <span>{t(choosingStep ? 'Esc back' : 'Esc collapse')}</span>
             </div>
           </>
         )}

@@ -11,6 +11,7 @@ import { useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { browser } from 'libs'
 import { websiteIcons } from 'libs/websiteIcons'
+import { plural, t } from 'libs/translation'
 import { drawActionIcon, formatActionTabCountLabel } from 'libs/verify'
 import tabManagerIcon from 'img/icon-128.png'
 import tabManagerDarkIcon from 'img/icon-128-dark.png'
@@ -43,6 +44,7 @@ export default observer(function SettingsPopupPreview({
     autoFitColumns: userStore.autoFitColumns,
     windowOrder: userStore.windowOrder,
     uiPreset: userStore.uiPreset,
+    language: userStore.language,
     increaseContrast: userStore.increaseContrast,
     showUrl: userStore.showUrl,
     showTabIcon: userStore.showTabIcon,
@@ -138,7 +140,7 @@ export default observer(function SettingsPopupPreview({
   }, [browserDark, label])
   return (
     <div data-testid="settings-popup-preview">
-      <Example label="browser and popup">
+      <Example label="Preview · browser and popup">
         <div
           className="settings-browser-preview"
           data-browser-theme={browserDark ? 'dark' : 'light'}
@@ -149,7 +151,7 @@ export default observer(function SettingsPopupPreview({
               <i />
               <i />
             </span>
-            <span>Project notes</span>
+            <span>{t('Project notes')}</span>
           </div>
           <div className="settings-browser-addressbar">
             <span className="settings-browser-address" aria-hidden="true">
@@ -161,8 +163,11 @@ export default observer(function SettingsPopupPreview({
               role="img"
               aria-label={
                 label === null
-                  ? 'Extension icon without tab count'
-                  : `Extension icon: ${count} sample tabs`
+                  ? t('Extension icon without tab count')
+                  : plural(count, {
+                      one: 'Extension icon: {count} sample tab',
+                      other: 'Extension icon: {count} sample tabs',
+                    })
               }
               data-testid="settings-preview-icon-count"
               data-count={label}
@@ -176,7 +181,7 @@ export default observer(function SettingsPopupPreview({
             >
               <iframe
                 ref={frameRef}
-                title="Sample Tab Manager popup"
+                title={t('Sample Tab Manager popup')}
                 tabIndex={0}
                 src={`${browser.runtime.getURL('settings-preview.html')}?not_popup=1${websiteIcons ? '&website_icons=1' : ''}`}
                 onLoad={sendPreferences}
@@ -192,11 +197,11 @@ export default observer(function SettingsPopupPreview({
         </div>
       </Example>
       <p className="settings-preview-hint">
-        {userStore.litePopupMode ? 'Lite popup' : 'Full popup'} · Fictional
-        sample tabs.{' '}
-        {userStore.litePopupMode
-          ? 'Lite controls stay visible.'
-          : 'Hover or focus the popup’s lower-right corner to try its toolbar.'}
+        {t(
+          userStore.litePopupMode
+            ? 'Lite popup · Fictional sample tabs. Lite controls stay visible.'
+            : 'Full popup · Fictional sample tabs. Hover or focus the popup’s lower-right corner to try its toolbar.',
+        )}
       </p>
       <button
         type="button"
@@ -209,7 +214,7 @@ export default observer(function SettingsPopupPreview({
           )
         }
       >
-        Show sample shortcut hint
+        {t('Show sample shortcut hint')}
       </button>
     </div>
   )
