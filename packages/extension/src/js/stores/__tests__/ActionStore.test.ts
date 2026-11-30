@@ -319,11 +319,12 @@ describe('ActionStore palette', () => {
         ])
         await actions.execute(formats[0])
 
+        const expectedCall = [[tab], format]
         expect(store.copyTabs.mock.calls).toEqual(
-          operation === 'copy' ? [[tab, format]] : [],
+          operation === 'copy' ? [expectedCall] : [],
         )
         expect(store.exportTabs.mock.calls).toEqual(
-          operation === 'export' ? [[tab, format]] : [],
+          operation === 'export' ? [expectedCall] : [],
         )
       } finally {
         loadLanguage('en', 'en-US')
