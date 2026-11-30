@@ -121,6 +121,7 @@ test('searches actions, keeps native editing local and routes modifier actions f
     name: 'Copy as…',
     exact: true,
   })
+  await query().press('Shift+ArrowUp')
   await expect(copyFormats).toHaveAttribute('aria-selected', 'false')
   await query().press('Enter')
   await expect(query()).toHaveAccessibleName('Search selected-tab actions')

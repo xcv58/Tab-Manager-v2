@@ -227,6 +227,11 @@ export function useCombobox<T>({
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       if (isImeKey(e.nativeEvent)) return
+      if (
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+        (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey)
+      )
+        return
       if (e.key === 'ArrowDown') {
         e.preventDefault()
         if (!isOpen && onOpenChange) {

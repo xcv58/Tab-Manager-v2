@@ -126,6 +126,29 @@ it('starts upward navigation at the last enabled item when nothing is selected',
   )
 })
 
+it('leaves modified vertical arrows to the browser without choosing a result', () => {
+  const onSelect = jest.fn()
+  render(
+    <ResultCombobox
+      items={[{ id: 'Alpha' }]}
+      onSelect={onSelect}
+      onItemFocus={jest.fn()}
+      resultNavigation={false}
+      autoHighlight={false}
+    />,
+  )
+
+  const search = screen.getByRole('combobox')
+  for (const key of ['ArrowUp', 'ArrowDown']) {
+    for (const modifier of ['shiftKey', 'altKey', 'ctrlKey', 'metaKey']) {
+      expect(fireEvent.keyDown(search, { key, [modifier]: true })).toBe(true)
+      expect(search).not.toHaveAttribute('aria-activedescendant')
+    }
+  }
+  fireEvent.keyDown(search, { key: 'Enter' })
+  expect(onSelect).not.toHaveBeenCalled()
+})
+
 describe('result-owned keyboard focus', () => {
   const items: Result[] = [
     { id: 'Alpha' },
