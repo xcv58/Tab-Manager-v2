@@ -99,7 +99,6 @@ test('focus shortcut returns to the caller and Clear leaves a usable base contro
   await expect(search).toBeFocused()
   await focusActions()
   await query().fill('clear')
-  await query().press('ArrowDown')
   await query().press('Enter')
   await expect(panel()).toBeHidden()
   await expect(
@@ -112,6 +111,21 @@ test('focus shortcut returns to the caller and Clear leaves a usable base contro
 test('searches actions, keeps native editing local and routes modifier actions from format steps', async () => {
   await select(0)
   await focusActions()
+  await expect(query()).not.toHaveAttribute('aria-activedescendant', /.+/)
+  await query().fill('copy')
+  const copyLinks = panel().getByRole('option', { name: /^Copy links/ })
+  await expect(copyLinks).toHaveAttribute('aria-selected', 'true')
+  await panel()
+    .getByRole('option', { name: /^Copy titles/ })
+    .first()
+    .hover()
+  await query().press('Shift+ArrowDown')
+  await expect(copyLinks).toHaveAttribute('aria-selected', 'true')
+  await query().press('Enter')
+  await expect(
+    page.getByText('Copied URL of 1 tab', { exact: true }),
+  ).toBeVisible()
+  await query().fill('')
   await query().pressSequentially('reload')
   await expect(query()).toHaveValue('reload')
   await expect(panel().getByRole('option', { name: /^Reload/ })).toBeVisible()
@@ -121,12 +135,11 @@ test('searches actions, keeps native editing local and routes modifier actions f
     name: 'Copy as…',
     exact: true,
   })
-  await query().press('Shift+ArrowUp')
-  await expect(copyFormats).toHaveAttribute('aria-selected', 'false')
+  await expect(copyFormats).toHaveAttribute('aria-selected', 'true')
   await query().press('Enter')
-  await expect(query()).toHaveAccessibleName('Search selected-tab actions')
-  await copyFormats.click()
   await expect(query()).toHaveAccessibleName('Search selection formats')
+  await query().fill('csv')
+  await expect(query()).not.toHaveAttribute('aria-activedescendant', /.+/)
   // Install a browser API probe in this isolated test extension only.
   await page.evaluate(() => {
     const original = chrome.tabs.reload
@@ -161,7 +174,6 @@ test('Escape backs out of formats before collapsing and modal palette returns to
   await select(0)
   await focusActions()
   await query().fill('export')
-  await query().press('ArrowDown')
   await query().press('Enter')
   await expect(panel().getByRole('option')).toHaveCount(4)
   await query().press('Escape')
@@ -294,7 +306,6 @@ for (const recovery of [
     await select(0)
     await focusActions()
     await query().fill('move to window or group')
-    await query().press('ArrowDown')
     await query().press('Enter')
     await expect(query()).toHaveAccessibleName('Search selection destinations')
     await page.evaluate(() => {

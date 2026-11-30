@@ -578,8 +578,7 @@ test.describe('The Extension page should', () => {
       name: 'Open Settings Ctrl ,',
       exact: true,
     })
-    await openSettings.hover()
-    await expect(openSettings).toHaveAttribute('aria-selected', 'false')
+    await expect(openSettings).toHaveAttribute('aria-selected', 'true')
     await openSettings.click()
 
     await expect(palette).toBeHidden()

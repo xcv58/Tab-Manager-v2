@@ -80,7 +80,7 @@ const PaletteDialog = observer(function PaletteDialog() {
       onSelect: actionStore.execute,
       isItemDisabled: isDisabled,
       isOpen: actionStore.paletteOpen,
-      autoHighlight: false,
+      autoHighlight: !choosingStep && Boolean(query),
       highlightOnHover: false,
       highlightResetKey: `${step}:${items.map((command) => command.id).join(',')}`,
     })

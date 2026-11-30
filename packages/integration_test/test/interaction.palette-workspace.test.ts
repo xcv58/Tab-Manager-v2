@@ -604,6 +604,7 @@ test('palette shares context availability and lite popup retains quick tab detai
     await page.keyboard.press('Alt+k')
     const palette = page.getByTestId('command-palette')
     const query = palette.getByRole('combobox', { name: 'Search commands' })
+    await expect(query).not.toHaveAttribute('aria-activedescendant', /.+/)
     await query.fill('Open Settings')
     await query.dispatchEvent('compositionstart', { data: 'に' })
     await query.dispatchEvent('keydown', {
@@ -614,11 +615,8 @@ test('palette shares context availability and lite popup retains quick tab detai
     await query.dispatchEvent('keyup', { key: 'Escape', isComposing: false })
     await expect(palette).toBeVisible()
     const openSettings = palette.getByRole('option', { name: /Open Settings/ })
-    await query.press('Shift+ArrowUp')
-    await expect(openSettings).toHaveAttribute('aria-selected', 'false')
+    await expect(openSettings).toHaveAttribute('aria-selected', 'true')
     await query.press('Enter')
-    await expect(palette).toBeVisible()
-    await openSettings.click()
     await expect(
       page.getByRole('dialog', { name: 'Settings', exact: true }),
     ).toBeVisible()
@@ -636,7 +634,6 @@ test('palette shares context availability and lite popup retains quick tab detai
       palette.getByRole('option', { name: /Toggle selection in this group/ }),
     ).toBeVisible()
     await query.fill('edit group')
-    await query.press('ArrowDown')
     await query.press('Enter')
     const editor = page.getByTestId('tab-group-editor-' + setup.groupId)
     await expect(editor).toBeVisible()
