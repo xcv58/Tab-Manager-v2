@@ -8,6 +8,7 @@ import DropIndicator from 'components/DropIndicator'
 import { useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { TabProps } from 'components/types'
+import { plural } from 'libs/translation'
 
 type DropPosition = 'before' | 'after' | 'into'
 
@@ -72,10 +73,10 @@ export default observer((props: TabProps) => {
           ...('blockedHint' in plan
             ? plan
             : {
-                label:
-                  plan.branch.length === 1
-                    ? 'Nest 1 tab'
-                    : `Nest branch · ${plan.branch.length} tabs`,
+                label: plural(plan.branch.length, {
+                  one: 'Nest {count} tab',
+                  other: 'Nest branch · {count} tabs',
+                }),
               }),
         })
       }

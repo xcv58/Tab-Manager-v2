@@ -345,10 +345,18 @@
   },
   "Expand this window": "展开此窗口",
   "Collapse this window": "折叠此窗口",
-  "Deselect all {count} matching tabs": "取消选中全部 {count} 个匹配的标签页",
-  "Deselect all {count} tabs": "取消选中全部 {count} 个标签页",
-  "Select all {count} matching tabs": "选择全部 {count} 个匹配的标签页",
-  "Select all {count} tabs": "选择全部 {count} 个标签页",
+  "Deselect all {count} matching tabs": {
+    "other": "取消选中全部 {count} 个匹配的标签页"
+  },
+  "Deselect all {count} tabs": {
+    "other": "取消选中全部 {count} 个标签页"
+  },
+  "Select all {count} matching tabs": {
+    "other": "选择全部 {count} 个匹配的标签页"
+  },
+  "Select all {count} tabs": {
+    "other": "选择全部 {count} 个标签页"
+  },
   "Current: {theme}": "当前主题：{theme}",
   "Tab groups are unavailable in this browser": "此浏览器不支持标签页组",
   "Focus a grouped tab or group first": "请先将焦点移到组或组内的标签页",
@@ -676,5 +684,29 @@
   "Choose another group to move beside": "请选择另一个组作为移动参照",
   "Could not move tabs. Please try again.": "无法移动标签页，请重试。",
   "Open example details": "打开示例详情",
-  "The demo could not load. Use Start over to reset it.": "无法加载演示，请选择“重新开始”进行重置。"
+  "The demo could not load. Use Start over to reset it.": "无法加载演示，请选择“重新开始”进行重置。",
+  "Show Tree Style Tab trees": "显示 Tree Style Tab 的标签页层级",
+  "Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.": "像 Tree Style Tab 侧边栏一样缩进标签页，并隐藏已折叠的分支。需要安装 Tree Style Tab 扩展。",
+  "Connected.": "已连接。",
+  "Connecting…": "正在连接…",
+  "Not connected: install or enable Tree Style Tab, and make sure its API is enabled.": "未连接。请安装或启用 Tree Style Tab，并确认已启用其 API。",
+  "tst tree style tab indent hierarchy nested children parent collapse": "tst tree style tab 树状 层级 缩进 分支 父标签页 子标签页 折叠",
+  "Expand tree": "展开标签页树",
+  "Collapse tree": "折叠标签页树",
+  "Tree Style Tab is unavailable": "Tree Style Tab 不可用",
+  "Drag a tab or branch to nest it": "拖动标签页或分支，将其设为子级",
+  "Tree Style Tab has not loaded these tabs": "Tree Style Tab 尚未加载这些标签页",
+  "Select one tab or branch to nest": "请选择一个标签页或一个分支作为子级",
+  "Pinned tabs cannot be part of a tree drop": "固定的标签页不能参与树形拖放",
+  "Choose a tab outside the dragged tree": "请选择不在拖动分支内的标签页",
+  "Nest tabs within the same window": "只能在同一个窗口内设置标签页层级",
+  "Nest tabs within the same Firefox tab group": "只能在同一个 Firefox 标签页组内设置层级",
+  "Tree Style Tab could not read the branch": "Tree Style Tab 无法读取分支",
+  "The branch changed. Try the drop again": "分支已更改。请重新拖放",
+  "Tabs changed windows or were closed. Try the drop again": "标签页已切换到其他窗口或已关闭。请重新拖放",
+  "Tree Style Tab could not attach the branch": "Tree Style Tab 无法将分支设为子级",
+  "Could not check the drag destination. Try the drop again": "无法检查拖放目标。请重新拖放",
+  "Nest branch · {count} tabs": {
+    "other": "将 {count} 个标签页设为子级"
+  }
 }

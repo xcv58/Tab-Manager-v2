@@ -512,18 +512,19 @@ const SettingsSwitchOption = ({
   )
 }
 
-const TREE_STYLE_TAB_DESCRIPTION =
-  'Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.'
-
 const getTreeStyleTabDescription = (enabled: boolean, status?: string) => {
-  if (!enabled) return TREE_STYLE_TAB_DESCRIPTION
-  if (status === 'connected') {
-    return `${TREE_STYLE_TAB_DESCRIPTION} Connected.`
-  }
-  if (status === 'unavailable') {
-    return `${TREE_STYLE_TAB_DESCRIPTION} Not connected: install or enable Tree Style Tab, and make sure its API is enabled.`
-  }
-  return `${TREE_STYLE_TAB_DESCRIPTION} Connecting…`
+  const description = t(
+    'Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.',
+  )
+  if (!enabled) return description
+  const connectionStatus = t(
+    status === 'connected'
+      ? 'Connected.'
+      : status === 'unavailable'
+        ? 'Not connected: install or enable Tree Style Tab, and make sure its API is enabled.'
+        : 'Connecting…',
+  )
+  return `${description} ${connectionStatus}`
 }
 
 /* -------------------------------------------------------------------------- */

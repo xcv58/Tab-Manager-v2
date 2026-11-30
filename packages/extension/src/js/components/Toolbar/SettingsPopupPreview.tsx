@@ -11,7 +11,7 @@ import { useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { browser } from 'libs'
 import { websiteIcons } from 'libs/websiteIcons'
-import { plural, t } from 'libs/translation'
+import { getTranslation, plural, t } from 'libs/translation'
 import { drawActionIcon, formatActionTabCountLabel } from 'libs/verify'
 import tabManagerIcon from 'img/icon-128.png'
 import tabManagerDarkIcon from 'img/icon-128-dark.png'
@@ -44,7 +44,7 @@ export default observer(function SettingsPopupPreview({
     autoFitColumns: userStore.autoFitColumns,
     windowOrder: userStore.windowOrder,
     uiPreset: userStore.uiPreset,
-    language: userStore.language,
+    language: getTranslation().language,
     increaseContrast: userStore.increaseContrast,
     showUrl: userStore.showUrl,
     showTabIcon: userStore.showTabIcon,

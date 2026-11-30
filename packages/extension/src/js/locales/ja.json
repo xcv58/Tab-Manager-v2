@@ -17,10 +17,10 @@
   "Refresh to search open tabs": "開いているタブを検索するには、一覧を更新してください",
   "No matching tabs": "該当するタブがありません",
   "More actions": "その他の操作",
-  "Open full Tab Manager": "Tab Manager を全画面表示で開く",
+  "Open full Tab Manager": "Tab Manager の通常表示を開く",
   "Command palette": "コマンドパレット",
-  "Keyboard shortcuts in full view": "全画面表示でキーボードショートカットを開く",
-  "Settings in full view": "全画面表示で設定を開く",
+  "Keyboard shortcuts in full view": "通常表示でキーボードショートカットを開く",
+  "Settings in full view": "通常表示で設定を開く",
   "Search tabs": "タブを検索",
   "Open Settings": "設定を開く",
   "Application": "アプリ",
@@ -107,7 +107,7 @@
   "Preserve search": "検索語を保持",
   "Focus search on open": "起動時に検索欄にフォーカス",
   "Include browser history in results": "閲覧履歴も検索",
-  "Show result menu in full-page view": "全画面表示で検索結果の一覧を表示",
+  "Show result menu in full-page view": "ブラウザーのタブで検索結果の一覧を表示",
   "Keep non-matching tabs visible": "検索に一致しないタブも表示",
   "Popup & controls": "ポップアップと操作",
   "Toolbar": "ツールバー",
@@ -345,10 +345,18 @@
   },
   "Expand this window": "このウィンドウを展開",
   "Collapse this window": "このウィンドウを折りたたむ",
-  "Deselect all {count} matching tabs": "一致するタブ {count} 件の選択を解除",
-  "Deselect all {count} tabs": "すべてのタブ {count} 件の選択を解除",
-  "Select all {count} matching tabs": "一致するタブ {count} 件をすべて選択",
-  "Select all {count} tabs": "すべてのタブ {count} 件を選択",
+  "Deselect all {count} matching tabs": {
+    "other": "一致するタブ {count} 件の選択を解除"
+  },
+  "Deselect all {count} tabs": {
+    "other": "すべてのタブ {count} 件の選択を解除"
+  },
+  "Select all {count} matching tabs": {
+    "other": "一致するタブ {count} 件をすべて選択"
+  },
+  "Select all {count} tabs": {
+    "other": "すべてのタブ {count} 件を選択"
+  },
   "Current: {theme}": "現在のテーマ: {theme}",
   "Tab groups are unavailable in this browser": "このブラウザーではタブグループを使えません",
   "Focus a grouped tab or group first": "先にグループか、その中のタブにフォーカスしてください",
@@ -676,5 +684,29 @@
   "Choose another group to move beside": "移動先には別のグループを選んでください",
   "Could not move tabs. Please try again.": "タブを移動できませんでした。もう一度お試しください。",
   "Open example details": "サンプルの詳細を表示",
-  "The demo could not load. Use Start over to reset it.": "デモを読み込めませんでした。「最初からやり直す」でリセットしてください。"
+  "The demo could not load. Use Start over to reset it.": "デモを読み込めませんでした。「最初からやり直す」でリセットしてください。",
+  "Show Tree Style Tab trees": "Tree Style Tab のツリーを表示",
+  "Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.": "Tree Style Tab のサイドバーと同じようにタブを字下げし、折りたたんだ枝を非表示にします。Tree Style Tab アドオンが必要です。",
+  "Connected.": "接続済みです。",
+  "Connecting…": "接続中…",
+  "Not connected: install or enable Tree Style Tab, and make sure its API is enabled.": "未接続です。Tree Style Tab をインストールまたは有効にし、API が有効になっていることを確認してください。",
+  "tst tree style tab indent hierarchy nested children parent collapse": "tst tree style tab ツリー 階層 インデント 親タブ 子タブ 枝 折りたたみ",
+  "Expand tree": "タブツリーを展開",
+  "Collapse tree": "タブツリーを折りたたむ",
+  "Tree Style Tab is unavailable": "Tree Style Tab を利用できません",
+  "Drag a tab or branch to nest it": "タブや枝をドラッグして子にします",
+  "Tree Style Tab has not loaded these tabs": "Tree Style Tab がこれらのタブをまだ読み込んでいません",
+  "Select one tab or branch to nest": "子にするタブまたは枝を 1 つ選択してください",
+  "Pinned tabs cannot be part of a tree drop": "固定したタブはツリーの移動先や移動元にできません",
+  "Choose a tab outside the dragged tree": "ドラッグ中のツリーの外にあるタブを選択してください",
+  "Nest tabs within the same window": "同じウィンドウ内のタブだけを子にできます",
+  "Nest tabs within the same Firefox tab group": "Firefox の同じタブグループ内でのみ子にできます",
+  "Tree Style Tab could not read the branch": "Tree Style Tab が枝を読み込めませんでした",
+  "The branch changed. Try the drop again": "枝の構成が変わりました。もう一度ドロップしてください",
+  "Tabs changed windows or were closed. Try the drop again": "タブが別のウィンドウに移動したか閉じられました。もう一度ドロップしてください",
+  "Tree Style Tab could not attach the branch": "Tree Style Tab が枝を子にできませんでした",
+  "Could not check the drag destination. Try the drop again": "ドロップ先を確認できませんでした。もう一度ドロップしてください",
+  "Nest branch · {count} tabs": {
+    "other": "タブ {count} 件を子にする"
+  }
 }

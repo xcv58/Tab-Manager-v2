@@ -107,7 +107,7 @@
   "Preserve search": "검색어 유지",
   "Focus search on open": "열 때 검색창에 포커스",
   "Include browser history in results": "검색에 방문 기록 포함",
-  "Show result menu in full-page view": "전체 화면 보기에서 검색결과 목록 표시",
+  "Show result menu in full-page view": "브라우저 탭에서 검색 결과 목록 표시",
   "Keep non-matching tabs visible": "일치하지 않는 탭도 계속 표시",
   "Popup & controls": "팝업 및 컨트롤",
   "Toolbar": "툴바",
@@ -345,10 +345,18 @@
   },
   "Expand this window": "이 창 펼치기",
   "Collapse this window": "이 창 접기",
-  "Deselect all {count} matching tabs": "일치하는 탭 {count}개 선택 해제",
-  "Deselect all {count} tabs": "모든 탭 {count}개 선택 해제",
-  "Select all {count} matching tabs": "일치하는 탭 {count}개 모두 선택",
-  "Select all {count} tabs": "모든 탭 {count}개 선택",
+  "Deselect all {count} matching tabs": {
+    "other": "일치하는 탭 {count}개 선택 해제"
+  },
+  "Deselect all {count} tabs": {
+    "other": "모든 탭 {count}개 선택 해제"
+  },
+  "Select all {count} matching tabs": {
+    "other": "일치하는 탭 {count}개 모두 선택"
+  },
+  "Select all {count} tabs": {
+    "other": "모든 탭 {count}개 선택"
+  },
   "Current: {theme}": "현재 테마: {theme}",
   "Tab groups are unavailable in this browser": "이 브라우저에서는 탭 그룹을 사용할 수 없습니다",
   "Focus a grouped tab or group first": "먼저 그룹이나 그룹에 속한 탭에 포커스를 두세요",
@@ -676,5 +684,29 @@
   "Choose another group to move beside": "다른 그룹 옆으로 이동할 수 있도록 대상을 선택하세요",
   "Could not move tabs. Please try again.": "탭을 이동하지 못했습니다. 다시 시도하세요.",
   "Open example details": "예시 세부정보 열기",
-  "The demo could not load. Use Start over to reset it.": "데모를 불러오지 못했습니다. 처음부터 다시 시작을 선택해 초기화하세요."
+  "The demo could not load. Use Start over to reset it.": "데모를 불러오지 못했습니다. 처음부터 다시 시작을 선택해 초기화하세요.",
+  "Show Tree Style Tab trees": "Tree Style Tab의 탭 트리 표시",
+  "Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.": "Tree Style Tab 사이드바처럼 탭을 들여쓰고 접힌 가지를 숨깁니다. Tree Style Tab 부가 기능이 필요합니다.",
+  "Connected.": "연결됨.",
+  "Connecting…": "연결 중…",
+  "Not connected: install or enable Tree Style Tab, and make sure its API is enabled.": "연결되지 않았습니다. Tree Style Tab을 설치하거나 활성화하고 API가 켜져 있는지 확인하세요.",
+  "tst tree style tab indent hierarchy nested children parent collapse": "tst tree style tab 트리 계층 들여쓰기 상위 탭 하위 탭 가지 접기",
+  "Expand tree": "탭 트리 펼치기",
+  "Collapse tree": "탭 트리 접기",
+  "Tree Style Tab is unavailable": "Tree Style Tab을 사용할 수 없습니다",
+  "Drag a tab or branch to nest it": "하위로 옮길 탭이나 가지를 드래그하세요",
+  "Tree Style Tab has not loaded these tabs": "Tree Style Tab에서 아직 이 탭을 불러오지 않았습니다",
+  "Select one tab or branch to nest": "하위로 옮길 탭이나 가지를 하나만 선택하세요",
+  "Pinned tabs cannot be part of a tree drop": "고정된 탭은 트리 이동에 사용할 수 없습니다",
+  "Choose a tab outside the dragged tree": "드래그 중인 트리 바깥의 탭을 선택하세요",
+  "Nest tabs within the same window": "같은 창 안에서만 탭을 하위로 옮길 수 있습니다",
+  "Nest tabs within the same Firefox tab group": "같은 Firefox 탭 그룹 안에서만 하위로 옮길 수 있습니다",
+  "Tree Style Tab could not read the branch": "Tree Style Tab에서 가지를 읽을 수 없습니다",
+  "The branch changed. Try the drop again": "가지가 변경되었습니다. 다시 놓아 보세요",
+  "Tabs changed windows or were closed. Try the drop again": "탭이 다른 창으로 이동했거나 닫혔습니다. 다시 놓아 보세요",
+  "Tree Style Tab could not attach the branch": "Tree Style Tab에서 가지를 하위로 옮기지 못했습니다",
+  "Could not check the drag destination. Try the drop again": "놓을 위치를 확인할 수 없습니다. 다시 놓아 보세요",
+  "Nest branch · {count} tabs": {
+    "other": "탭 {count}개를 하위로 이동"
+  }
 }

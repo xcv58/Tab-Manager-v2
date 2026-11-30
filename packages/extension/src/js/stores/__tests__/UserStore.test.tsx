@@ -39,7 +39,7 @@ describe('UserStore', () => {
     const userStore = new UserStore({
       searchStore: { init: initSearch },
     } as any)
-    await userStore.initPromise
+    await flush()
     initSearch.mockClear()
     userStore.loaded = false
     jest

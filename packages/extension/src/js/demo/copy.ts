@@ -50,7 +50,7 @@ const shellCopy: Record<DemoLanguage, Record<string, string>> = {
     'Search titles, URLs, groups, and sample history. Select, pin, move, sort, reload, or close tabs; edit groups; clean duplicates; try commands, shortcuts, themes, and settings.':
       '搜索标题、网址、标签页组和示例历史记录。选择、固定、移动、排序、重新加载或关闭标签页；编辑标签页组；清理重复项；体验命令、快捷键、主题和设置。',
     'Move selected tabs to a window’s beginning or end with Window actions or header drop targets. Use a destination tab’s menu to move before or after it. Press ? for arrow and Vim shortcuts.':
-      '通过 Window actions 或窗口标题栏的拖放目标，将所选标签页移到窗口开头或末尾。使用目标标签页的菜单将其移到该标签页之前或之后。按 ? 查看方向键和 Vim 快捷键。',
+      '使用窗口的操作菜单，或拖到窗口标题栏的目标区域，将所选标签页移到窗口开头或末尾。使用目标标签页的菜单将其移到该标签页之前或之后。按 ? 查看方向键和 Vim 快捷键。',
     'Activation, reloads, focus, and history are simulated. Copy actions copy sample URLs.':
       '激活、重新加载、焦点和历史记录均为模拟。复制操作会复制示例网址。',
     'Simulated scale, not a browser memory benchmark.':
@@ -102,7 +102,7 @@ const shellCopy: Record<DemoLanguage, Record<string, string>> = {
     'Search titles, URLs, groups, and sample history. Select, pin, move, sort, reload, or close tabs; edit groups; clean duplicates; try commands, shortcuts, themes, and settings.':
       '搜尋標題、網址、分頁群組和範例歷史紀錄。選取、固定、移動、排序、重新載入或關閉分頁；編輯分頁群組；清理重複項目；體驗指令、快速鍵、主題和設定。',
     'Move selected tabs to a window’s beginning or end with Window actions or header drop targets. Use a destination tab’s menu to move before or after it. Press ? for arrow and Vim shortcuts.':
-      '透過 Window actions 或視窗標題列的拖放目標，將所選分頁移到視窗開頭或結尾。使用目標分頁的選單將其移到該分頁之前或之後。按 ? 查看方向鍵和 Vim 快速鍵。',
+      '使用視窗的操作選單，或拖曳到視窗標題列的放置區域，將所選分頁移到視窗開頭或結尾。使用目標分頁的選單將其移到該分頁之前或之後。按 ? 查看方向鍵和 Vim 快速鍵。',
     'Activation, reloads, focus, and history are simulated. Copy actions copy sample URLs.':
       '啟用、重新載入、焦點和歷史紀錄均為模擬。複製操作會複製範例網址。',
     'Simulated scale, not a browser memory benchmark.':
@@ -122,14 +122,14 @@ const scenarioCopy: Record<
       label: '日常工作区',
       title: '日常使用的工作区',
       description: '三个窗口，包含标签页组、固定标签页和少量重复项。',
-      hint: '选择标签页，然后使用 Window actions 将其移到窗口开头或末尾，或拖到窗口标题栏。在工作区内按 ? 查看快捷键。',
+      hint: '选中标签页后，使用窗口的操作菜单将它们移到窗口开头或末尾，也可以直接拖到窗口标题栏。在工作区内按 ? 查看快捷键。',
     },
     'safari-icons': {
       label: 'Safari 图标预览',
       title: '网站图标与默认图标',
       description:
         '用示例数据预览 Safari 标签页图标。其他操作使用普通网站演示。',
-      hint: '打开 Settings → Tab details → Show tab icons，然后选择 Allow website access 预览示例图标。权限为模拟，不会访问网站或请求浏览器权限。',
+      hint: '在设置的标签页详情区域开启图标显示，再使用网站访问权限按钮预览示例图标。权限为模拟，不会访问网站或请求浏览器权限。',
     },
     duplicates: {
       label: '清理重复项',
@@ -210,13 +210,13 @@ const scenarioCopy: Record<
       label: '日常工作區',
       title: '日常使用的工作區',
       description: '三個視窗，包含分頁群組、固定分頁和少量重複項目。',
-      hint: '選取分頁，然後使用 Window actions 將其移到視窗開頭或結尾，或拖到視窗標題列。在工作區內按 ? 查看快速鍵。',
+      hint: '選取分頁後，使用視窗的操作選單將它們移到視窗開頭或結尾，也可以直接拖曳到視窗標題列。在工作區內按 ? 查看快速鍵。',
     },
     'safari-icons': {
       label: 'Safari 圖示預覽',
       title: '網站圖示與預設圖示',
       description: '用範例資料預覽 Safari 分頁圖示。其他操作使用一般網站示範。',
-      hint: '開啟 Settings → Tab details → Show tab icons，然後選擇 Allow website access 預覽範例圖示。權限為模擬，不會存取網站或要求瀏覽器權限。',
+      hint: '在設定的分頁詳細資料區段開啟圖示顯示，再使用網站存取權按鈕預覽範例圖示。權限為模擬，不會存取網站或要求瀏覽器權限。',
     },
     duplicates: {
       label: '清理重複項目',

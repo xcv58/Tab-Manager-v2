@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite'
 import { useStore } from 'components/hooks/useStore'
 import { ChevronRightIcon, ExpandMoreIcon } from 'icons/materialIcons'
 import { TabProps } from 'components/types'
+import { t } from 'libs/translation'
 
 // Pixels per Tree Style Tab level. Deep trees are capped so narrow columns
 // keep room for the title.
@@ -21,7 +22,7 @@ export default observer(({ tab, disableSequentialFocus }: TabProps) => {
   const level = Math.min(info?.indent || 0, TREE_MAX_INDENT_LEVEL)
   const hasChildren = !!info?.hasChildren
   const collapsed = !!info?.subtreeCollapsed
-  const label = collapsed ? 'Expand tree' : 'Collapse tree'
+  const label = t(collapsed ? 'Expand tree' : 'Collapse tree')
   return (
     <div
       className="flex items-center self-stretch shrink-0"

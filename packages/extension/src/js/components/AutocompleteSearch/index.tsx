@@ -52,6 +52,7 @@ const commandFilter = (options, { inputValue }) => {
 const buildGroupedTabSections = (
   tabs,
   tabGroupStore,
+  unnamedGroupTitle: string,
   minGroupMatchCount = 2,
 ) => {
   const sectionTabIds = new Set()
@@ -87,7 +88,7 @@ const buildGroupedTabSections = (
   const groupTitleCounts = new Map<string, number>()
   qualifyingGroupIds.forEach((groupId) => {
     const title = (
-      tabGroupStore.getTabGroup(groupId)?.title || 'Unnamed group'
+      tabGroupStore.getTabGroup(groupId)?.title || unnamedGroupTitle
     ).toLowerCase()
     groupTitleCounts.set(title, (groupTitleCounts.get(title) || 0) + 1)
   })
@@ -101,6 +102,7 @@ const buildGroupedTabSections = (
 
     emittedGroupIds.add(tab.groupId)
     const tabGroup = tabGroupStore.getTabGroup(tab.groupId)
+    const title = tabGroup?.title || unnamedGroupTitle
     const matchedTabs = groupedTabs.get(tab.groupId) || []
     matchedTabs.forEach((groupTab) => {
       sectionTabIds.add(groupTab.id)
@@ -110,12 +112,9 @@ const buildGroupedTabSections = (
         isDivider: true,
         dividerType: 'group',
         groupId: tab.groupId,
-        title: tabGroup?.title || 'Unnamed group',
-        unnamed: !tabGroup?.title,
+        title,
         windowTitle:
-          groupTitleCounts.get(
-            (tabGroup?.title || 'Unnamed group').toLowerCase(),
-          ) > 1
+          groupTitleCounts.get(title.toLowerCase()) > 1
             ? getWindowLabel(tab.win)
             : undefined,
         color: tabGroup?.color,
@@ -135,6 +134,7 @@ const getFilterOptions = (
   searchMatchModeRef,
   searchStore,
   hasStaleWindowSnapshot: boolean,
+  unnamedGroupTitle: string,
 ) => {
   if (isCommand) {
     return (options, state) => {
@@ -155,6 +155,7 @@ const getFilterOptions = (
       const { items: groupedTabs, sectionTabIds } = buildGroupedTabSections(
         tabs,
         tabGroupStore,
+        unnamedGroupTitle,
         1,
       )
       groupedSectionTabIdsRef.current = sectionTabIds
@@ -185,6 +186,7 @@ const getFilterOptions = (
     const { items: groupedTabs, sectionTabIds } = buildGroupedTabSections(
       matchedTabs,
       tabGroupStore,
+      unnamedGroupTitle,
       1,
     )
     groupedSectionTabIdsRef.current = sectionTabIds
@@ -212,7 +214,6 @@ const getFilterOptions = (
 type DividerOption = {
   isDivider: boolean
   dividerType: 'history' | 'group'
-  unnamed?: boolean
   title: string
   groupId?: number
   color?: chrome.tabGroups.ColorEnum
@@ -252,7 +253,6 @@ const renderTabOption = (
 ) => {
   if (tab.isDivider) {
     if (tab.dividerType === 'group') {
-      const groupTitle = tab.unnamed ? t('Unnamed group') : tab.title
       const groupColor = getChromeTabGroupColor(tab.color)
       return (
         <div
@@ -263,7 +263,7 @@ const renderTabOption = (
           <div className="flex items-center min-w-0 gap-2 flex-1">
             <div
               className="inline-flex min-w-0 items-center rounded-md px-2 py-0.5 text-xs font-semibold"
-              title={groupTitle}
+              title={tab.title}
               style={{
                 backgroundColor: groupColor.line,
                 color: groupColor.chipText,
@@ -275,7 +275,7 @@ const renderTabOption = (
               <span className="truncate">
                 <HighlightNode
                   query={query}
-                  text={groupTitle}
+                  text={tab.title}
                   mode={matchMode}
                   inline
                 />
@@ -532,6 +532,7 @@ const AutocompleteSearch = observer((props: Props) => {
 
   const groupedSectionTabIdsRef = useRef(new Set())
   const searchMatchModeRef = useRef<SearchMatchMode>('none')
+  const unnamedGroupTitle = t('Unnamed group')
   const filterOptions = useMemo(
     () =>
       getFilterOptions(
@@ -541,8 +542,15 @@ const AutocompleteSearch = observer((props: Props) => {
         searchMatchModeRef,
         searchStore,
         hasStaleWindowSnapshot,
+        unnamedGroupTitle,
       ),
-    [isCommand, tabGroupStore, searchStore, hasStaleWindowSnapshot],
+    [
+      isCommand,
+      tabGroupStore,
+      searchStore,
+      hasStaleWindowSnapshot,
+      unnamedGroupTitle,
+    ],
   )
 
   const filteredOptions = useMemo(() => {

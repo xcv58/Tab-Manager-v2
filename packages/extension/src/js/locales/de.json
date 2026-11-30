@@ -357,10 +357,22 @@
   },
   "Expand this window": "Dieses Fenster ausklappen",
   "Collapse this window": "Dieses Fenster einklappen",
-  "Deselect all {count} matching tabs": "Auswahl aller passenden Tabs aufheben ({count})",
-  "Deselect all {count} tabs": "Auswahl aller Tabs aufheben ({count})",
-  "Select all {count} matching tabs": "Alle passenden Tabs auswählen ({count})",
-  "Select all {count} tabs": "Alle Tabs auswählen ({count})",
+  "Deselect all {count} matching tabs": {
+    "one": "{count} passenden Tab abwählen",
+    "other": "Auswahl aller passenden Tabs aufheben ({count})"
+  },
+  "Deselect all {count} tabs": {
+    "one": "{count} Tab abwählen",
+    "other": "Auswahl aller Tabs aufheben ({count})"
+  },
+  "Select all {count} matching tabs": {
+    "one": "{count} passenden Tab auswählen",
+    "other": "Alle passenden Tabs auswählen ({count})"
+  },
+  "Select all {count} tabs": {
+    "one": "{count} Tab auswählen",
+    "other": "Alle Tabs auswählen ({count})"
+  },
   "Current: {theme}": "Aktuelles Design: {theme}",
   "Tab groups are unavailable in this browser": "Tab-Gruppen sind in diesem Browser nicht verfügbar",
   "Focus a grouped tab or group first": "Fokussiere zuerst eine Gruppe oder einen ihrer Tabs",
@@ -702,5 +714,30 @@
   "Choose another group to move beside": "Wähle eine andere Gruppe als Ziel für das Verschieben",
   "Could not move tabs. Please try again.": "Die Tabs konnten nicht verschoben werden. Versuche es erneut.",
   "Open example details": "Beispieldetails öffnen",
-  "The demo could not load. Use Start over to reset it.": "Die Demo konnte nicht geladen werden. Wähle „Neu starten“, um sie zurückzusetzen."
+  "The demo could not load. Use Start over to reset it.": "Die Demo konnte nicht geladen werden. Wähle „Neu starten“, um sie zurückzusetzen.",
+  "Show Tree Style Tab trees": "Tab-Bäume von Tree Style Tab anzeigen",
+  "Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.": "Rückt Tabs wie in der Seitenleiste von Tree Style Tab ein und blendet eingeklappte Zweige aus. Erfordert das Add-on Tree Style Tab.",
+  "Connected.": "Verbunden.",
+  "Connecting…": "Verbindung wird hergestellt …",
+  "Not connected: install or enable Tree Style Tab, and make sure its API is enabled.": "Keine Verbindung. Installiere oder aktiviere Tree Style Tab und prüfe, ob seine API aktiviert ist.",
+  "tst tree style tab indent hierarchy nested children parent collapse": "tst tree style tab baum einrückung hierarchie untertabs übergeordnete tabs zweige einklappen",
+  "Expand tree": "Tab-Baum ausklappen",
+  "Collapse tree": "Tab-Baum einklappen",
+  "Tree Style Tab is unavailable": "Tree Style Tab ist nicht verfügbar",
+  "Drag a tab or branch to nest it": "Ziehe einen Tab oder Zweig, um ihn unterzuordnen",
+  "Tree Style Tab has not loaded these tabs": "Tree Style Tab hat diese Tabs noch nicht geladen",
+  "Select one tab or branch to nest": "Wähle einen Tab oder Zweig zum Unterordnen aus",
+  "Pinned tabs cannot be part of a tree drop": "Angeheftete Tabs können beim Unterordnen nicht verwendet werden",
+  "Choose a tab outside the dragged tree": "Wähle einen Tab außerhalb des gezogenen Zweigs",
+  "Nest tabs within the same window": "Ordne Tabs nur innerhalb desselben Fensters unter",
+  "Nest tabs within the same Firefox tab group": "Ordne Tabs nur innerhalb derselben Firefox-Tabgruppe unter",
+  "Tree Style Tab could not read the branch": "Tree Style Tab konnte den Zweig nicht lesen",
+  "The branch changed. Try the drop again": "Der Zweig hat sich geändert. Versuche es erneut",
+  "Tabs changed windows or were closed. Try the drop again": "Tabs wurden geschlossen oder in ein anderes Fenster verschoben. Versuche es erneut",
+  "Tree Style Tab could not attach the branch": "Tree Style Tab konnte den Zweig nicht unterordnen",
+  "Could not check the drag destination. Try the drop again": "Das Ziel konnte nicht geprüft werden. Versuche es erneut",
+  "Nest branch · {count} tabs": {
+    "one": "{count} Tab unterordnen",
+    "other": "Zweig mit {count} Tabs unterordnen"
+  }
 }

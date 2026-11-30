@@ -144,15 +144,27 @@ export default observer(function ToolbarActionsMenu({
                 onClick={run(() => searchStore.toggleSelectAll())}
               >
                 {iconSpace}
-                {t(
+                {plural(
+                  matchCount,
                   searchStore.allTabSelected
                     ? matching
-                      ? 'Deselect all {count} matching tabs'
-                      : 'Deselect all {count} tabs'
+                      ? {
+                          one: 'Deselect all {count} matching tab',
+                          other: 'Deselect all {count} matching tabs',
+                        }
+                      : {
+                          one: 'Deselect all {count} tab',
+                          other: 'Deselect all {count} tabs',
+                        }
                     : matching
-                      ? 'Select all {count} matching tabs'
-                      : 'Select all {count} tabs',
-                  { count: matchCount },
+                      ? {
+                          one: 'Select all {count} matching tab',
+                          other: 'Select all {count} matching tabs',
+                        }
+                      : {
+                          one: 'Select all {count} tab',
+                          other: 'Select all {count} tabs',
+                        },
                 )}
               </MenuItem>
               <MenuDivider />

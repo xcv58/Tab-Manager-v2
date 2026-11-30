@@ -1,6 +1,7 @@
 import React from 'react'
 import { CloseIcon } from 'icons/materialIcons'
 import ControlIconButton from 'components/ControlIconButton'
+import { useTranslation } from 'components/hooks/useTranslation'
 
 export interface CloseButtonProps {
   /**
@@ -27,19 +28,20 @@ export interface CloseButtonProps {
 }
 
 const CloseButton: React.FC<CloseButtonProps> = (props) => {
+  const { t } = useTranslation()
   const {
     onClick,
     disabled,
     size = 'default',
     tone = 'danger',
-    'aria-label': ariaLabel = 'Close',
+    'aria-label': ariaLabel,
     tabIndex,
   } = props
   return (
     <ControlIconButton
       onClick={onClick}
       disabled={disabled}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t('Close')}
       tabIndex={tabIndex}
       tone={tone}
       controlSize={size === 'compact' ? 'compact' : 'medium'}

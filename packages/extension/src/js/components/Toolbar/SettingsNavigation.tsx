@@ -123,13 +123,16 @@ export default function SettingsNavigation({
   }>[]
   stateRef: React.MutableRefObject<SettingsNavigationState>
 }) {
-  const { t, plural } = useTranslation()
+  const { language, t, plural } = useTranslation()
   const searchRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const previousQuery = useRef('')
   const savedScroll = useRef(stateRef.current.scrollTop)
-  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState({ language, query: '' })
+  const query = search.language === language ? search.query : ''
+  if (search.language !== language) setSearch({ language, query: '' })
+  const setQuery = (query: string) => setSearch({ language, query })
   const [moreBelow, setMoreBelow] = useState(false)
   const normalizedQuery = normalizeSearchText(query.trim().normalize('NFKC'))
   let count = 0

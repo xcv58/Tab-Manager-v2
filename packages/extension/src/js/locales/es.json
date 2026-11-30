@@ -357,10 +357,22 @@
   },
   "Expand this window": "Expandir esta ventana",
   "Collapse this window": "Contraer esta ventana",
-  "Deselect all {count} matching tabs": "Quitar la selección de todas las coincidencias ({count})",
-  "Deselect all {count} tabs": "Quitar la selección de todas las pestañas ({count})",
-  "Select all {count} matching tabs": "Seleccionar todas las coincidencias ({count})",
-  "Select all {count} tabs": "Seleccionar todas las pestañas ({count})",
+  "Deselect all {count} matching tabs": {
+    "one": "Deseleccionar {count} pestaña que coincide",
+    "other": "Quitar la selección de todas las coincidencias ({count})"
+  },
+  "Deselect all {count} tabs": {
+    "one": "Deseleccionar {count} pestaña",
+    "other": "Quitar la selección de todas las pestañas ({count})"
+  },
+  "Select all {count} matching tabs": {
+    "one": "Seleccionar {count} pestaña que coincide",
+    "other": "Seleccionar todas las coincidencias ({count})"
+  },
+  "Select all {count} tabs": {
+    "one": "Seleccionar {count} pestaña",
+    "other": "Seleccionar todas las pestañas ({count})"
+  },
   "Current: {theme}": "Tema actual: {theme}",
   "Tab groups are unavailable in this browser": "Este navegador no admite grupos de pestañas",
   "Focus a grouped tab or group first": "Lleva el foco a un grupo o a una de sus pestañas",
@@ -702,5 +714,30 @@
   "Choose another group to move beside": "Elige otro grupo junto al que mover la selección",
   "Could not move tabs. Please try again.": "No se pudieron mover las pestañas. Inténtalo de nuevo.",
   "Open example details": "Abrir los detalles de ejemplo",
-  "The demo could not load. Use Start over to reset it.": "No se pudo cargar la demostración. Selecciona Empezar de nuevo para restablecerla."
+  "The demo could not load. Use Start over to reset it.": "No se pudo cargar la demostración. Selecciona Empezar de nuevo para restablecerla.",
+  "Show Tree Style Tab trees": "Mostrar la jerarquía de Tree Style Tab",
+  "Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.": "Aplica sangría a las pestañas como en la barra lateral de Tree Style Tab y oculta las ramas contraídas. Requiere el complemento Tree Style Tab.",
+  "Connected.": "Conectado.",
+  "Connecting…": "Conectando…",
+  "Not connected: install or enable Tree Style Tab, and make sure its API is enabled.": "Sin conexión. Instala o activa Tree Style Tab y comprueba que su API esté habilitada.",
+  "tst tree style tab indent hierarchy nested children parent collapse": "tst tree style tab árbol sangría jerarquía anidar pestañas secundarias rama contraer",
+  "Expand tree": "Expandir árbol de pestañas",
+  "Collapse tree": "Contraer árbol de pestañas",
+  "Tree Style Tab is unavailable": "Tree Style Tab no está disponible",
+  "Drag a tab or branch to nest it": "Arrastra una pestaña o una rama para anidarla",
+  "Tree Style Tab has not loaded these tabs": "Tree Style Tab aún no ha cargado estas pestañas",
+  "Select one tab or branch to nest": "Selecciona una sola pestaña o rama para anidarla",
+  "Pinned tabs cannot be part of a tree drop": "Las pestañas fijadas no se pueden usar para anidar",
+  "Choose a tab outside the dragged tree": "Elige una pestaña fuera de la rama que estás arrastrando",
+  "Nest tabs within the same window": "Anida las pestañas dentro de la misma ventana",
+  "Nest tabs within the same Firefox tab group": "Anida las pestañas dentro del mismo grupo de Firefox",
+  "Tree Style Tab could not read the branch": "Tree Style Tab no pudo leer la rama",
+  "The branch changed. Try the drop again": "La rama cambió. Vuelve a intentar soltarla",
+  "Tabs changed windows or were closed. Try the drop again": "Algunas pestañas cambiaron de ventana o se cerraron. Vuelve a intentarlo",
+  "Tree Style Tab could not attach the branch": "Tree Style Tab no pudo anidar la rama",
+  "Could not check the drag destination. Try the drop again": "No se pudo comprobar el destino. Vuelve a intentarlo",
+  "Nest branch · {count} tabs": {
+    "one": "Anidar {count} pestaña",
+    "other": "Anidar rama · {count} pestañas"
+  }
 }

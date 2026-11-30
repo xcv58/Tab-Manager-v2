@@ -345,10 +345,18 @@
   },
   "Expand this window": "展開這個視窗",
   "Collapse this window": "收合這個視窗",
-  "Deselect all {count} matching tabs": "取消選取全部 {count} 個符合的分頁",
-  "Deselect all {count} tabs": "取消選取全部 {count} 個分頁",
-  "Select all {count} matching tabs": "選取全部 {count} 個符合的分頁",
-  "Select all {count} tabs": "選取全部 {count} 個分頁",
+  "Deselect all {count} matching tabs": {
+    "other": "取消選取全部 {count} 個符合的分頁"
+  },
+  "Deselect all {count} tabs": {
+    "other": "取消選取全部 {count} 個分頁"
+  },
+  "Select all {count} matching tabs": {
+    "other": "選取全部 {count} 個符合的分頁"
+  },
+  "Select all {count} tabs": {
+    "other": "選取全部 {count} 個分頁"
+  },
   "Current: {theme}": "目前的主題：{theme}",
   "Tab groups are unavailable in this browser": "這個瀏覽器不支援分頁群組",
   "Focus a grouped tab or group first": "請先將焦點移至群組或群組內的分頁",
@@ -676,5 +684,29 @@
   "Choose another group to move beside": "請選擇另一個群組作為移動目的地",
   "Could not move tabs. Please try again.": "無法移動分頁，請再試一次。",
   "Open example details": "開啟範例詳細資料",
-  "The demo could not load. Use Start over to reset it.": "無法載入示範，請選擇「重新開始」重設。"
+  "The demo could not load. Use Start over to reset it.": "無法載入示範，請選擇「重新開始」重設。",
+  "Show Tree Style Tab trees": "顯示 Tree Style Tab 的分頁樹",
+  "Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.": "像 Tree Style Tab 側邊欄一樣縮排分頁，並隱藏已收合的分支。需要安裝 Tree Style Tab 擴充套件。",
+  "Connected.": "已連線。",
+  "Connecting…": "正在連線⋯",
+  "Not connected: install or enable Tree Style Tab, and make sure its API is enabled.": "尚未連線。請安裝或啟用 Tree Style Tab，並確認其 API 已啟用。",
+  "tst tree style tab indent hierarchy nested children parent collapse": "tst tree style tab 分頁樹 階層 縮排 分支 上層分頁 下層分頁 收合",
+  "Expand tree": "展開分頁樹",
+  "Collapse tree": "收合分頁樹",
+  "Tree Style Tab is unavailable": "Tree Style Tab 無法使用",
+  "Drag a tab or branch to nest it": "拖曳分頁或分支，將它設為下層",
+  "Tree Style Tab has not loaded these tabs": "Tree Style Tab 尚未載入這些分頁",
+  "Select one tab or branch to nest": "請選取一個要設為下層的分頁或分支",
+  "Pinned tabs cannot be part of a tree drop": "固定的分頁無法參與分頁樹拖放",
+  "Choose a tab outside the dragged tree": "請選取拖曳分支以外的分頁",
+  "Nest tabs within the same window": "只能在同一個視窗內設定分頁階層",
+  "Nest tabs within the same Firefox tab group": "只能在同一個 Firefox 分頁群組內設定階層",
+  "Tree Style Tab could not read the branch": "Tree Style Tab 無法讀取分支",
+  "The branch changed. Try the drop again": "分支已變更。請重新拖放",
+  "Tabs changed windows or were closed. Try the drop again": "分頁已移至其他視窗或已關閉。請重新拖放",
+  "Tree Style Tab could not attach the branch": "Tree Style Tab 無法將分支設為下層",
+  "Could not check the drag destination. Try the drop again": "無法檢查拖放目標。請重新拖放",
+  "Nest branch · {count} tabs": {
+    "other": "將 {count} 個分頁設為下層"
+  }
 }
