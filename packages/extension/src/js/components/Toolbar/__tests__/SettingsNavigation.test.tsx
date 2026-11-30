@@ -1,8 +1,9 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import SettingsNavigation, {
   type SettingsNavigationState,
 } from '../SettingsNavigation'
+import { loadLanguage } from 'libs/translation'
 
 const Control = ({ title }: { title: string }) => (
   <label>
@@ -89,4 +90,46 @@ test('search matches aliases, leaves real controls editable and restores scroll'
   expect(
     screen.queryByRole('combobox', { name: 'Jump to section' }),
   ).not.toBeInTheDocument()
+})
+
+test('returns focus to search when a language change filters out the focused control', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      Language: 'Idioma',
+      'Search settings': 'Buscar en la configuración',
+      'browser language languages locale translation': 'idioma traducción',
+    }),
+  })
+
+  try {
+    const stateRef = { current: { scrollTop: 0 } }
+    render(
+      <SettingsNavigation stateRef={stateRef} uiPreset="modern">
+        {[
+          <Panel key="appearance" sectionId="appearance" title="Appearance">
+            <Control title="Language" />
+          </Panel>,
+        ]}
+      </SettingsNavigation>,
+    )
+    const search = screen.getByRole('textbox', { name: 'Search settings' })
+    fireEvent.change(search, { target: { value: 'Language' } })
+    const language = screen.getByRole('textbox', { name: 'Language' })
+    act(() => language.focus())
+
+    await act(async () => {
+      await loadLanguage('es', 'en-US')
+    })
+
+    expect(language).not.toBeInTheDocument()
+    expect(search).toHaveValue('Language')
+    expect(search).toHaveFocus()
+  } finally {
+    act(() => {
+      loadLanguage('en', 'en-US')
+    })
+    globalThis.fetch = originalFetch
+  }
 })

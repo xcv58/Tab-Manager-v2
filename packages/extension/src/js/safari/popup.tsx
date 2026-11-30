@@ -1,8 +1,10 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
+import { reaction } from 'mobx'
 import { useTranslation } from 'components/hooks/useTranslation'
 import LanguageLoadingStatus from 'components/LanguageLoadingStatus'
-import { loadLanguage } from 'libs/translation'
+import { getTranslation, loadLanguage } from 'libs/translation'
+import type Store from 'stores'
 import '../../css/popup.css'
 import '@pigment-css/react/styles.css'
 
@@ -67,11 +69,26 @@ void Promise.resolve()
   .then((App) => {
     // Keep store initialization inside the same guarded startup sequence.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { store } = require('components/hooks/useStore')
+    const { store } = require('components/hooks/useStore') as { store: Store }
     // popupFocus imports the browser adapter too; keep its initialization guarded.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { installSafariPopupFocus } = require('./popupFocus')
     installSafariPopupFocus(store)
+    const { searchStore, userStore, windowStore } = store
+    reaction(
+      () => getTranslation().language,
+      () => {
+        // Safari's generated titles are part of the live search index.
+        if (
+          !searchStore.queryActive ||
+          !windowStore.tabs.some((tab) => tab.titleUnavailable)
+        )
+          return
+        if (!userStore.showUnmatchedTab)
+          windowStore.repackLayout('search-change')
+        searchStore.clearFilteredFocusedTab()
+      },
+    )
     root.render(
       <SafariBoundary>
         <App />

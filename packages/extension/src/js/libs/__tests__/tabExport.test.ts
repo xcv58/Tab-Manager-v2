@@ -1,9 +1,11 @@
 import { Buffer } from 'node:buffer'
 import {
+  createTabExportRecords,
   downloadTabExport,
   formatTabExport,
   type TabExportRecord,
 } from '../tabExport'
+import { loadLanguage } from '../translation'
 
 const record: TabExportRecord = {
   title: '&copy; &amp; &#35; reference [notes]',
@@ -37,6 +39,34 @@ test('Markdown escaping leaves the original values in plain text and JSON', () =
     url: record.url,
   })
   expect(record.url).toContain('&copy;')
+})
+
+test('uses the displayed placeholder only for an unavailable tab title', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ 'Untitled tab': 'Pestaña sin título' }),
+  })
+
+  try {
+    await loadLanguage('es', 'en-US')
+    const tab = { id: 1, index: 0, title: 'Untitled tab', url: '', windowId: 1 }
+    const records = createTabExportRecords(
+      [
+        { ...tab, titleUnavailable: true },
+        { ...tab, id: 2, index: 1, titleUnavailable: false },
+      ],
+      [],
+      new Map(),
+    )
+    expect(records.map(({ title }) => title)).toEqual([
+      'Pestaña sin título',
+      'Untitled tab',
+    ])
+  } finally {
+    await loadLanguage('en', 'en-US')
+    globalThis.fetch = originalFetch
+  }
 })
 
 describe('file downloads', () => {

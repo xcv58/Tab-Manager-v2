@@ -3,7 +3,6 @@ import {
   matchSorter,
   type MatchSorterOptions,
 } from 'match-sorter'
-import { normalizeSearchText } from './searchMatching'
 
 const normalizeWidth = (text: string) => text.normalize('NFKC')
 /** Match every word independently, so query order does not change results. */
@@ -38,11 +37,12 @@ export const matchCommandItems = <T>(
 }
 
 const normalizeLabel = (text: string) =>
-  normalizeSearchText(normalizeWidth(text))
+  text
+    .normalize('NFC')
+    .toLowerCase()
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
     .trim()
-    .replace(/\s+/g, ' ')
 
 export const matchPaletteCommands = <T extends { label: string }>(
   items: T[],

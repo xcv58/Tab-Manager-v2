@@ -1,3 +1,5 @@
+import { getTabLabel } from './windowLabel'
+
 export type TabCopyFormat =
   | 'url'
   | 'title'
@@ -11,6 +13,7 @@ export type TabFileFormat = 'csv' | 'tsv' | 'json' | 'markdown'
 type ExportTab = {
   id: number
   title: string
+  titleUnavailable?: boolean
   url: string
   windowId: number
   index: number
@@ -58,7 +61,7 @@ export const createTabExportRecords = (
     .map((tab) => {
       const group = groups.get(tab.groupId)
       return {
-        title: tab.title || '',
+        title: getTabLabel(tab) || '',
         url: tab.url || '',
         window_id: tab.windowId,
         window_context: windowTitles.get(tab.windowId) || 'Window',

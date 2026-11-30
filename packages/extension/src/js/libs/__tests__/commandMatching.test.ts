@@ -84,3 +84,27 @@ it('leaves identical labels unselected', () => {
     autoHighlight: false,
   })
 })
+
+it.each([
+  ['Resume', 'Résumé'],
+  ['QA1', 'QA①'],
+])('suggests %s and %s separately', (plain, styled) => {
+  const suggestion = { label: styled }
+  const exact = { label: plain }
+  expect(matchPaletteCommands([suggestion], plain, ['label'])).toEqual({
+    items: [suggestion],
+    autoHighlight: false,
+  })
+  expect(matchPaletteCommands([suggestion, exact], plain, ['label'])).toEqual({
+    items: [exact],
+    autoHighlight: true,
+  })
+  expect(
+    matchPaletteCommands([suggestion, exact], styled.normalize('NFD'), [
+      'label',
+    ]),
+  ).toEqual({
+    items: [suggestion],
+    autoHighlight: true,
+  })
+})

@@ -242,7 +242,9 @@ export function useCombobox<T>({
       } else if (e.key === 'ArrowUp') {
         e.preventDefault()
         if (isOpen) {
-          highlightItem(highlightedIndex - 1)
+          highlightItem(
+            highlightedIndex >= 0 ? highlightedIndex - 1 : lastEnabledIndex(),
+          )
         } else if (onOpenChange) {
           onOpenChange(true)
           const nextIndex =

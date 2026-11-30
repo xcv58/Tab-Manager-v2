@@ -66,11 +66,13 @@ const ResultCombobox = ({
   onSelect,
   onItemFocus,
   resultNavigation = true,
+  autoHighlight = true,
 }: {
   items: Result[]
   onSelect: (item: Result) => void
   onItemFocus: (item: Result | null) => void
   resultNavigation?: boolean
+  autoHighlight?: boolean
 }) => {
   const combo = useCombobox({
     items,
@@ -79,6 +81,7 @@ const ResultCombobox = ({
     onSelect,
     onItemFocus,
     isOpen: true,
+    autoHighlight,
     resultNavigation,
     getItemKey: (item) => item.id,
     isItemDisabled: (item) => !!item.disabled,
@@ -98,6 +101,30 @@ const ResultCombobox = ({
     </div>
   )
 }
+
+it('starts upward navigation at the last enabled item when nothing is selected', () => {
+  HTMLElement.prototype.scrollIntoView = jest.fn()
+  const first = { id: 'Alpha' }
+  const lastEnabled = { id: 'Beta' }
+  const disabled = { id: 'Gamma', disabled: true }
+  render(
+    <ResultCombobox
+      items={[first, lastEnabled, disabled]}
+      onSelect={jest.fn()}
+      onItemFocus={jest.fn()}
+      resultNavigation={false}
+      autoHighlight={false}
+    />,
+  )
+
+  const search = screen.getByRole('combobox')
+  expect(search).not.toHaveAttribute('aria-activedescendant')
+  fireEvent.keyDown(search, { key: 'ArrowUp' })
+  expect(search).toHaveAttribute(
+    'aria-activedescendant',
+    screen.getAllByRole('option')[1].id,
+  )
+})
 
 describe('result-owned keyboard focus', () => {
   const items: Result[] = [

@@ -866,7 +866,11 @@ export default class ActionStore {
               .filter(Boolean)
               .join(' · '),
             section: 'Groups · Add to group',
-            aliases: [parentTitle, group.collapsed && t('Collapsed')]
+            aliases: [
+              parentTitle,
+              t(group.color),
+              group.collapsed && t('Collapsed'),
+            ]
               .filter(Boolean)
               .join(' '),
             disabledReason: moveReason || dragStore.getGroupMoveHint(group.id),

@@ -127,6 +127,7 @@ export default function SettingsNavigation({
   const searchRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  const focusedSetting = useRef<HTMLElement | null>(null)
   const previousQuery = useRef('')
   const previousLanguage = useRef(language)
   const savedScroll = useRef(stateRef.current.scrollTop)
@@ -225,8 +226,16 @@ export default function SettingsNavigation({
     }
     if (languageChanged) {
       previousLanguage.current = language
-      if (document.activeElement instanceof HTMLElement)
-        keepFocusVisible(document.activeElement)
+      const target = document.activeElement
+      if (
+        target === document.body &&
+        focusedSetting.current?.isConnected === false
+      ) {
+        focusedSetting.current = null
+        searchRef.current?.focus({ preventScroll: true })
+      } else if (target instanceof HTMLElement) {
+        keepFocusVisible(target)
+      }
     }
     if (queryChanged || languageChanged) measureViewport()
   }, [language, normalizedQuery, keepFocusVisible, measureViewport, stateRef])
@@ -276,9 +285,18 @@ export default function SettingsNavigation({
           aria-label={t('Settings sections')}
           tabIndex={0}
           onScroll={rememberScroll}
-          onFocusCapture={(event) =>
-            keepFocusVisible(event.target as HTMLElement)
-          }
+          onFocusCapture={(event) => {
+            const target = event.target as HTMLElement
+            focusedSetting.current = target
+            keepFocusVisible(target)
+          }}
+          onBlurCapture={(event) => {
+            if (
+              event.relatedTarget &&
+              !event.currentTarget.contains(event.relatedTarget)
+            )
+              focusedSetting.current = null
+          }}
         >
           <div ref={contentRef}>
             {panels.length ? (
