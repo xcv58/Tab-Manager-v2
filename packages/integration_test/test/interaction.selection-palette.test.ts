@@ -99,6 +99,7 @@ test('focus shortcut returns to the caller and Clear leaves a usable base contro
   await expect(search).toBeFocused()
   await focusActions()
   await query().fill('clear')
+  await query().press('ArrowDown')
   await query().press('Enter')
   await expect(panel()).toBeHidden()
   await expect(
@@ -152,6 +153,7 @@ test('Escape backs out of formats before collapsing and modal palette returns to
   await select(0)
   await focusActions()
   await query().fill('export')
+  await query().press('ArrowDown')
   await query().press('Enter')
   await expect(panel().getByRole('option')).toHaveCount(4)
   await query().press('Escape')
@@ -284,6 +286,7 @@ for (const recovery of [
     await select(0)
     await focusActions()
     await query().fill('move to window or group')
+    await query().press('ArrowDown')
     await query().press('Enter')
     await expect(query()).toHaveAccessibleName('Search selection destinations')
     await page.evaluate(() => {

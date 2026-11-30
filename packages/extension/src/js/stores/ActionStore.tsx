@@ -10,8 +10,6 @@ import {
   openOrTogglePopup,
 } from 'libs'
 import { isLitePopupMode } from 'libs/litePopup'
-import { type TabFileFormat } from 'libs/tabExport'
-import { getPaletteFormatCodes, spreadsheetNames } from 'libs/commandMatching'
 import { getTabSelectionLabel } from 'libs/tabSelectionLabel'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
@@ -79,7 +77,6 @@ export type PaletteCommand = {
   aliases?: string
   shortcut?: string
   disabledReason?: string
-  fileFormat?: TabFileFormat
   danger?: boolean
   afterClose?: boolean
   keepOpen?: boolean
@@ -648,8 +645,7 @@ export default class ActionStore {
   chooseFormat = (action: 'copy' | 'export') => {
     this.formatAction = action
     this.choosingDestination = false
-    const formats = getPaletteFormatCodes(this.query)
-    this.query = formats.length === 1 ? formats[0] : ''
+    this.query = ''
     this.feedback = ''
   }
 
@@ -816,7 +812,6 @@ export default class ActionStore {
       const exporting = this.formatAction === 'export'
       return copyFormats.map((option) => ({
         id: `${this.formatAction}-${option.format}`,
-        fileFormat: option.format,
         icon: option.icon,
         label: exporting
           ? t('Export {format}', {
@@ -871,11 +866,7 @@ export default class ActionStore {
               .filter(Boolean)
               .join(' · '),
             section: 'Groups · Add to group',
-            aliases: [
-              parentTitle,
-              t(group.color),
-              group.collapsed && t('Collapsed'),
-            ]
+            aliases: [parentTitle, group.collapsed && t('Collapsed')]
               .filter(Boolean)
               .join(' '),
             disabledReason: moveReason || dragStore.getGroupMoveHint(group.id),
@@ -999,15 +990,9 @@ export default class ActionStore {
         icon: 'copy',
         label: t('Copy {scope} as…', { scope: copyScope }),
         section: count ? 'Selected tabs' : 'Selection',
-        aliases: [
-          t(
-            'copy csv copy tsv spreadsheet copy json copy markdown clipboard table',
-          ),
-          ...spreadsheetNames().flatMap((format) => [
-            format,
-            t('Copy for {format}', { format }),
-          ]),
-        ].join(' '),
+        aliases: t(
+          'copy csv copy tsv spreadsheet copy json copy markdown clipboard table',
+        ),
         disabledReason: copyReason,
         keepOpen: true,
         run: () => this.chooseFormat('copy'),
@@ -1017,12 +1002,9 @@ export default class ActionStore {
         icon: 'export',
         label: t('Export {scope}…', { scope: copyScope }),
         section: count ? 'Selected tabs' : 'Selection',
-        aliases: [
-          t(
-            'export csv export tsv export json export markdown download file save',
-          ),
-          ...spreadsheetNames(),
-        ].join(' '),
+        aliases: t(
+          'export csv export tsv export json export markdown download file save',
+        ),
         disabledReason: copyReason,
         keepOpen: true,
         run: () => this.chooseFormat('export'),

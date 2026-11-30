@@ -580,9 +580,11 @@ test.describe('The Extension page should', () => {
         exact: true,
       }),
     ).toBeVisible()
-    await palette
-      .getByRole('combobox', { name: 'Search commands' })
-      .press('Enter')
+    const commandSearch = palette.getByRole('combobox', {
+      name: 'Search commands',
+    })
+    await commandSearch.press('ArrowDown')
+    await commandSearch.press('Enter')
 
     await expect(palette).toBeHidden()
     await expect(

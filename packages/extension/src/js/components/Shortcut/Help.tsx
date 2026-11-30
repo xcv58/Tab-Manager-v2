@@ -18,8 +18,9 @@ export default observer((props: { search: string }) => {
   const content = shortcuts
     .filter(
       ([keys, _, description]) =>
-        normalizeSearchText(t(getDescription(description))).includes(search) ||
-        matchesShortcutSearch(keys, search),
+        normalizeSearchText(
+          t(getDescription(description)).normalize('NFKC'),
+        ).includes(search) || matchesShortcutSearch(keys, search),
     )
     .map(([keys, _, description], i) => {
       const action = shortcutStore.getHelpAction?.(keys)

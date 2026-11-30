@@ -8,15 +8,6 @@ export type TabCopyFormat =
   | 'markdown'
 export type TabFileFormat = 'csv' | 'tsv' | 'json' | 'markdown'
 
-export const getTabFileFormatCodes = (query: string): TabFileFormat[] => [
-  ...new Set(
-    (query
-      .normalize('NFKC')
-      .toLowerCase()
-      .match(/\b(csv|tsv|json|markdown)\b/g) ?? []) as TabFileFormat[],
-  ),
-]
-
 type ExportTab = {
   id: number
   title: string

@@ -56,30 +56,31 @@ it('prioritizes an exact command label containing format and operation words', (
   ).toEqual({ items: [edit], autoHighlight: true })
 })
 
-it.each([
-  'save to clipboard as CSV',
-  'download group notes CSV',
-  'CSV',
-  'copy CSV TSV',
-])('presents file actions without auto-selecting one for %s', (query) => {
-  const result = matchPaletteCommands(fileCommands, query, ['label', 'aliases'])
-  expect(result).toEqual({ items: fileCommands, autoHighlight: false })
-})
+it.each(['export CSV', 'copy CSV', 'CSV', ''])(
+  'lists matches without choosing a command for %s',
+  (query) => {
+    expect(
+      matchPaletteCommands(fileCommands, query, ['label', 'aliases'])
+        .autoHighlight,
+    ).toBe(false)
+  },
+)
 
-it('auto-selects a full recognized shorthand', () => {
+it('prefers an exact destination name to a group alias', () => {
+  const group = { label: 'AI tools', aliases: 'Azul' }
+  const window = { label: 'Azul' }
   expect(
-    matchPaletteCommands(fileCommands, 'export CSV', ['label', 'aliases']),
-  ).toEqual({ items: [fileCommands[1]], autoHighlight: true })
+    matchPaletteCommands([group, window], 'Azul', ['label', 'aliases']),
+  ).toEqual({
+    items: [window],
+    autoHighlight: true,
+  })
 })
 
-it('keeps deliberate selection for a fuzzy-only format result', () => {
-  const tsv = {
-    id: 'copy-tsv',
-    label: 'Copy for spreadsheets (TSV)',
-    fileFormat: 'tsv' as const,
-  }
-  expect(matchPaletteCommands([tsv], 'spread', ['label'])).toEqual({
-    items: [tsv],
+it('leaves identical labels unselected', () => {
+  const items = [{ label: 'Work' }, { label: 'Work' }]
+  expect(matchPaletteCommands(items, 'Work', ['label'])).toEqual({
+    items,
     autoHighlight: false,
   })
 })

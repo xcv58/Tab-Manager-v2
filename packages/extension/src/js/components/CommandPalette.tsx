@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
-import { matchCommandItems, matchPaletteCommands } from 'libs/commandMatching'
+import { matchPaletteCommands } from 'libs/commandMatching'
 import Dialog from 'components/ui/Dialog'
 import ControlIconButton from 'components/ControlIconButton'
 import { useCombobox } from 'components/ui/Combobox'
@@ -62,19 +62,16 @@ const PaletteDialog = observer(function PaletteDialog() {
     (command: PaletteCommand) => t(command.section),
     'detail',
   ]
-  // Keep destination types in distinct sections even when search ranks change.
-  const { items, autoHighlight } = actionStore.choosingDestination
-    ? {
-        items: ['group', 'window'].flatMap((icon) =>
-          matchCommandItems(
-            commands.filter((command) => command.icon === icon),
-            query,
-            keys,
-          ),
-        ),
-        autoHighlight: true,
-      }
-    : matchPaletteCommands(commands, query, keys)
+  const { items: matches, autoHighlight } = matchPaletteCommands(
+    commands,
+    query,
+    keys,
+  )
+  const items = actionStore.choosingDestination
+    ? ['group', 'window'].flatMap((icon) =>
+        matches.filter((command) => command.icon === icon),
+      )
+    : matches
   const step = actionStore.choosingDestination
     ? 'destinations'
     : formatAction || 'commands'

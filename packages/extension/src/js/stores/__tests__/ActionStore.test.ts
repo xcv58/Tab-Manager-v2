@@ -267,23 +267,16 @@ describe('ActionStore palette', () => {
   )
 
   it.each([
-    ['en', 'export CSV', 'export', 'csv'],
-    ['es', 'exportar CSV', 'export', 'csv'],
-    ['es', 'exportar hoja de cálculo', 'export', 'tsv'],
-    ['es', 'copiar hoja de cálculo', 'copy', 'tsv'],
-    ['es', 'copiar CSV', 'copy', 'csv'],
-    ['de', 'Tabellenblatt exportieren', 'export', 'tsv'],
-    ['ja', 'コピー ＴＳＶ', 'copy', 'tsv'],
-    ['ja', 'CSVでコピー', 'copy', 'csv'],
-    ['ko', '스프레드시트 내보내기', 'export', 'tsv'],
-    ['zh-Hans', '复制为CSV', 'copy', 'csv'],
-    ['zh-Hans', '复制为电子表格', 'copy', 'tsv'],
-    ['zh-Hans', '导出电子表格', 'export', 'tsv'],
-    ['zh-Hant', '匯出成CSV', 'export', 'csv'],
-    ['zh-Hant', '複製 試算表', 'copy', 'tsv'],
+    ['en', 'export', 'csv'],
+    ['es', 'copy', 'csv'],
+    ['de', 'export', 'tsv'],
+    ['ja', 'copy', 'tsv'],
+    ['ko', 'export', 'tsv'],
+    ['zh-Hans', 'copy', 'csv'],
+    ['zh-Hant', 'export', 'csv'],
   ] as const)(
-    'keeps the requested operation and format in %s for %s',
-    async (locale, query, operation, format) => {
+    'selects a displayed %s command and format explicitly',
+    async (locale, operation, format) => {
       const originalFetch = globalThis.fetch
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -297,29 +290,26 @@ describe('ActionStore palette', () => {
         await loadLanguage(locale, 'en-US')
         const { actions, store, tab } = setup()
         const keys = ['label', 'aliases', 'detail']
-        actions.openPalette(query)
-        const result = matchPaletteCommands(actions.commands, query, keys)
-        const [command] = result.items
-        expect(result.autoHighlight).toBe(true)
-        const [inlineCommand] = matchPaletteCommands(
-          actions.selectionCommands,
-          query,
-          keys,
-        ).items
-        expect(command?.id).toBe(
-          operation === 'copy' ? 'copy-format-selection' : 'export-selection',
+        actions.openPalette()
+        const id = `${operation}-${operation === 'copy' ? 'format-' : ''}selection`
+        const command = actions.commands.find((item) => item.id === id)!
+        expect(
+          matchPaletteCommands(actions.commands, command.label, keys),
+        ).toEqual({
+          items: [command],
+          autoHighlight: true,
+        })
+        expect(actions.selectionCommands.some((item) => item.id === id)).toBe(
+          true,
         )
-        expect(inlineCommand?.id).toBe(command.id)
         await actions.execute(command)
-        const formats = matchPaletteCommands(
-          actions.commands,
-          actions.query,
-          keys,
-        ).items
-        expect(formats.map((item) => item.id)).toEqual([
-          `${operation}-${format}`,
-        ])
-        await actions.execute(formats[0])
+        expect(actions.query).toBe('')
+        const formats = matchPaletteCommands(actions.commands, '', keys)
+        expect(formats.items).toHaveLength(4)
+        expect(formats.autoHighlight).toBe(false)
+        await actions.execute(
+          formats.items.find((item) => item.id === `${operation}-${format}`)!,
+        )
 
         const expectedCall = [[tab], format]
         expect(store.copyTabs.mock.calls).toEqual(
@@ -335,28 +325,23 @@ describe('ActionStore palette', () => {
     },
   )
 
-  it.each([
-    ['spreadsheet CSV', ['copy-csv']],
-    ['copy CSV TSV', ['copy-csv', 'copy-tsv']],
-  ] as const)(
-    'honors format codes entered inside the picker: %s',
-    (query, expected) => {
+  it.each(['copy CSV', 'CSV or Excel', 'CSV'])(
+    'leaves export format search unselected for %s',
+    (query) => {
       const { actions } = setup()
       actions.openPalette()
-      actions.chooseFormat('copy')
-      actions.setQuery(query)
-
-      const results = matchPaletteCommands(actions.commands, actions.query, [
+      actions.chooseFormat('export')
+      const results = matchPaletteCommands(actions.commands, query, [
         'label',
         'aliases',
+        'detail',
       ])
-      expect(results.items.map((command) => command.id)).toEqual(expected)
-      expect(results.autoHighlight).toBe(expected.length === 1)
+      expect(results.autoHighlight).toBe(false)
     },
   )
 
-  it.each(['copy spread', 'copy CSV TSV'])(
-    'opens an unfiltered picker for an ambiguous query: %s',
+  it.each(['copy CSV', 'copy CSV TSV'])(
+    'starts an unfiltered picker after choosing the operation: %s',
     (query) => {
       const { actions } = setup()
       actions.openPalette(query)

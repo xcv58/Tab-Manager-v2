@@ -1,7 +1,6 @@
 import { isSafari } from 'libs/browserCapabilities'
 import { action, computed, observable, makeObservable } from 'mobx'
 import { getDomain, togglePinTabs, browser } from 'libs'
-import { isSafari } from 'libs/browserCapabilities'
 import bookmarks from 'img/chrome/bookmarks.png'
 import chromeIcon from 'img/chrome/chrome.png'
 import crashes from 'img/chrome/crashes.png'

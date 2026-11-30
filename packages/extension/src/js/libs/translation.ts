@@ -12,6 +12,19 @@ type Catalog = Record<string, string | PluralForms>
 type Values = Record<string, string | number>
 type PluralMessage = { one: string; other: string }
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const isCatalog = (value: unknown): value is Catalog =>
+  isObject(value) &&
+  Object.values(value).every(
+    (message) =>
+      typeof message === 'string' ||
+      (isObject(message) &&
+        typeof message.other === 'string' &&
+        Object.values(message).every((form) => typeof form === 'string')),
+  )
+
 const createTranslation = (language: Language, catalog: Catalog = {}) => {
   let numbers: Intl.NumberFormat | undefined
   let compactNumbers: Intl.NumberFormat | undefined
@@ -114,10 +127,11 @@ export const loadLanguage = (
     .then((response) => {
       if (!response.ok)
         throw new Error(`Locale request failed (${response.status})`)
-      return response.json() as Promise<Catalog>
+      return response.json() as Promise<unknown>
     })
     .then((catalog) => {
       if (pending?.controller !== controller) return
+      if (!isCatalog(catalog)) throw new Error('Invalid locale catalog')
       const translation = createTranslation(language, catalog)
       translations.set(language, translation)
       apply(translation)

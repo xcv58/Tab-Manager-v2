@@ -225,6 +225,21 @@ export function validateRecord(record) {
           sample.tabs - Math.ceil(sample.tabs / 20) + 11
       )
         fail('runtime fixture/counts')
+      if (runtime.environment.localizedStartup) {
+        const scenario = runtime.environment.localizedStartup
+        const localized = sample.localizedStartup
+        if (
+          !localized ||
+          typeof localized.documentLanguage !== 'string' ||
+          !finite(localized.workspaceReadyMs) ||
+          localized.workspaceReadyMs === 0 ||
+          (localized.translatedReadyMs !== null &&
+            (localized.documentLanguage !== scenario.language ||
+              !finite(localized.translatedReadyMs) ||
+              localized.translatedReadyMs < localized.workspaceReadyMs))
+        )
+          fail('unfinished localized startup measurement')
+      }
       for (const query of ['Needle', 'Work'])
         for (const key of ['searchPaintMs', 'searchWorkspaceMs'])
           if (

@@ -623,7 +623,8 @@ test('palette shares context availability and lite popup retains quick tab detai
       palette.getByRole('option', { name: /Toggle selection in this group/ }),
     ).toBeVisible()
     await query.fill('edit group')
-    await page.keyboard.press('Enter')
+    await query.press('ArrowDown')
+    await query.press('Enter')
     const editor = page.getByTestId('tab-group-editor-' + setup.groupId)
     await expect(editor).toBeVisible()
     await editor.locator('input').fill('Edited Palette Work')

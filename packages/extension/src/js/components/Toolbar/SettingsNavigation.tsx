@@ -130,10 +130,7 @@ export default function SettingsNavigation({
   const previousQuery = useRef('')
   const previousLanguage = useRef(language)
   const savedScroll = useRef(stateRef.current.scrollTop)
-  const [search, setSearch] = useState({ language, query: '' })
-  const query = search.language === language ? search.query : ''
-  if (search.language !== language) setSearch({ language, query: '' })
-  const setQuery = (query: string) => setSearch({ language, query })
+  const [query, setQuery] = useState('')
   const [moreBelow, setMoreBelow] = useState(false)
   const normalizedQuery = normalizeSearchText(query.trim().normalize('NFKC'))
   let count = 0

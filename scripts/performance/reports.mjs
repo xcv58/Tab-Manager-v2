@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 import {
   json,
   summarizeRuntime,
+  statistics,
   validateRecord,
   writeText,
   writeRecord,
@@ -71,6 +72,30 @@ export function recordReport(record, baseline) {
       lines.push(
         `| ${workload.totalTabs} | ${workload.startup.count} | ${workload.startup.median.toFixed(1)} | ${workload.narrowSearch.median.toFixed(1)} | ${workload.broadSearch.median.toFixed(1)} | ${workload.startupHeap.median} |`,
       )
+    const localizedScenario = record.runtime.environment.localizedStartup
+    if (localizedScenario) {
+      lines.push(
+        '',
+        `### Cold workspace in ${localizedScenario.locale}`,
+        '',
+        '| Total tabs | Workspace ready median ms | Translated UI ready median ms |',
+        '| --- | ---: | ---: |',
+      )
+      for (const workload of summary.workloads) {
+        const samples = record.runtime.samples
+          .filter(({ tabs }) => tabs === workload.sourceTabs)
+          .map(({ localizedStartup }) => localizedStartup)
+        const workspace = statistics(
+          samples.map(({ workspaceReadyMs }) => workspaceReadyMs),
+        )
+        const translated = statistics(
+          samples.map(({ translatedReadyMs }) => translatedReadyMs),
+        )
+        lines.push(
+          `| ${workload.totalTabs} | ${workspace.median.toFixed(1)} | ${translated.count ? translated.median.toFixed(1) : 'Unsupported'} |`,
+        )
+      }
+    }
     if (summary.drag)
       lines.push(
         '',
