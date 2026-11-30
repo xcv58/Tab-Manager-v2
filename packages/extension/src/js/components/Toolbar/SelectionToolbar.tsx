@@ -139,6 +139,7 @@ export default observer(function SelectionToolbar() {
     isItemDisabled: (command) => actionStore.busy || !!command.disabledReason,
     isOpen: expanded,
     autoHighlight,
+    highlightOnHover: false,
     highlightResetKey: autoHighlight
       ? step
       : `${step}:${items.map((command) => command.id).join(',')}`,

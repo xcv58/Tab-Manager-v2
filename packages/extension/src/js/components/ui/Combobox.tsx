@@ -23,6 +23,7 @@ export interface UseComboboxProps<T> {
   isOpen: boolean
   onOpenChange?: (isOpen: boolean) => void
   autoHighlight?: boolean
+  highlightOnHover?: boolean
   /** Reset keyboard navigation when switching to a different list scope. */
   highlightResetKey?: string
   /** Let result rows own keyboard focus as well as the input. */
@@ -40,6 +41,7 @@ export function useCombobox<T>({
   isOpen,
   onOpenChange,
   autoHighlight = true,
+  highlightOnHover = true,
   highlightResetKey,
   resultNavigation = false,
   getItemKey,
@@ -379,7 +381,7 @@ export function useCombobox<T>({
         }
       },
       onMouseEnter: () => {
-        if (!disabled) {
+        if (highlightOnHover && !disabled) {
           setHighlightedIndex(index)
         }
       },

@@ -574,17 +574,13 @@ test.describe('The Extension page should', () => {
       name: 'Command palette',
       exact: true,
     })
-    await expect(
-      palette.getByRole('option', {
-        name: 'Open Settings Ctrl ,',
-        exact: true,
-      }),
-    ).toBeVisible()
-    const commandSearch = palette.getByRole('combobox', {
-      name: 'Search commands',
+    const openSettings = palette.getByRole('option', {
+      name: 'Open Settings Ctrl ,',
+      exact: true,
     })
-    await commandSearch.press('ArrowDown')
-    await commandSearch.press('Enter')
+    await openSettings.hover()
+    await expect(openSettings).toHaveAttribute('aria-selected', 'false')
+    await openSettings.click()
 
     await expect(palette).toBeHidden()
     await expect(
