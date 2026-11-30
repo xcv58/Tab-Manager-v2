@@ -5,6 +5,7 @@ import Dialog from 'components/ui/Dialog'
 import ControlIconButton from 'components/ControlIconButton'
 import { useCombobox } from 'components/ui/Combobox'
 import { useAppTheme } from 'libs/appTheme'
+import { usePaletteListScroll } from './hooks/usePaletteListScroll'
 import { useStore } from './hooks/useStore'
 import { CloseIcon, KeyboardArrowLeftIcon } from 'icons/materialIcons'
 import { SearchIcon } from 'icons/actionIcons'
@@ -24,7 +25,6 @@ const PaletteDialog = observer(function PaletteDialog() {
   const theme = useAppTheme()
   const titleId = useId()
   const contextId = useId()
-  const listRef = useRef<HTMLUListElement>(null)
   const recoveryRef = useRef<HTMLButtonElement>(null)
   const escapeStartedHere = useRef(false)
   const { failedMove, failedSync } = actionStore
@@ -63,7 +63,12 @@ const PaletteDialog = observer(function PaletteDialog() {
     (command: PaletteCommand) => t(command.section),
     'detail',
   ]
-  const matches = matchCommandItems(commands, query, keys)
+  const matches = matchCommandItems(
+    commands,
+    query,
+    keys,
+    choosingStep ? [] : ['label', 'selectionLabel', 'menuLabel'],
+  )
   const items = actionStore.choosingDestination
     ? ['group', 'window'].flatMap((icon) =>
         matches.filter((command) => command.icon === icon),
@@ -72,6 +77,7 @@ const PaletteDialog = observer(function PaletteDialog() {
   const step = actionStore.choosingDestination
     ? 'destinations'
     : formatAction || 'commands'
+  const resultKey = `${step}:${items.map((command) => command.id).join(',')}`
   const { highlightedIndex, getInputProps, getListboxProps, getItemProps } =
     useCombobox({
       items,
@@ -82,8 +88,9 @@ const PaletteDialog = observer(function PaletteDialog() {
       isOpen: actionStore.paletteOpen,
       autoHighlight: !choosingStep && Boolean(query),
       highlightOnHover: false,
-      highlightResetKey: `${step}:${items.map((command) => command.id).join(',')}`,
+      highlightResetKey: resultKey,
     })
+  const listRef = usePaletteListScroll(query, step, highlightedIndex, resultKey)
   const inputProps = getInputProps()
   const listboxProps = getListboxProps()
   const tab = focusStore.focusedTab
@@ -122,18 +129,6 @@ const PaletteDialog = observer(function PaletteDialog() {
     )
     return () => cancelAnimationFrame(frame)
   }, [actionStore.paletteOpen, actionStore.busy, recovery])
-
-  useEffect(() => {
-    if (highlightedIndex >= 0) {
-      listRef.current
-        ?.querySelector('[aria-selected="true"]')
-        ?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [highlightedIndex])
-
-  useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = 0
-  }, [actionStore.choosingDestination, formatAction, query])
 
   return (
     <Dialog

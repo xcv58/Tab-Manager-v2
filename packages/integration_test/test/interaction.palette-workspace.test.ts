@@ -238,6 +238,44 @@ test('palette preserves the mounted search list, scroll and a deep result', asyn
   }
 })
 
+test('typing keeps the highlighted command visible at the same result index', async () => {
+  const { browserContext, page, extensionURL } = await initBrowserWithExtension(
+    { headless: true },
+  )
+  try {
+    await closeCurrentWindowTabsExceptActive(page, extensionURL)
+    await page.setViewportSize({ width: 980, height: 520 })
+    await page.evaluate(async () => {
+      await chrome.storage.sync.set({ showUnmatchedTab: false, fontSize: 20 })
+      await chrome.tabs.create({
+        url: 'data:text/html,<title>Palette scroll fixture</title>',
+        active: false,
+      })
+    })
+    await page.reload()
+    await page
+      .getByRole('combobox', { name: 'Search tabs or URLs' })
+      .fill('unmatched-palette-scroll-fixture')
+    await expect(page.getByTestId('empty-workspace')).toBeVisible()
+    await page.keyboard.press('Alt+k')
+    const palette = page.getByTestId('command-palette')
+    const query = palette.getByRole('combobox', { name: 'Search commands' })
+    const highlighted = palette.locator('[role="option"][aria-selected="true"]')
+    await query.fill('win')
+    await expect(highlighted).toContainText('Sort tabs across windows')
+    await expect(highlighted).toBeInViewport({ ratio: 0.99 })
+    const activeId = (await highlighted.getAttribute('id')) ?? ''
+
+    await query.press('d')
+
+    await expect(query).toHaveValue('wind')
+    await expect(query).toHaveAttribute('aria-activedescendant', activeId)
+    await expect(highlighted).toBeInViewport({ ratio: 0.99 })
+  } finally {
+    await browserContext.close()
+  }
+})
+
 test('palette move recovery remains visible with large text in a compact window', async () => {
   const { browserContext, page, extensionURL } = await initBrowserWithExtension(
     { headless: true },
@@ -633,6 +671,10 @@ test('palette shares context availability and lite popup retains quick tab detai
     await expect(
       palette.getByRole('option', { name: /Toggle selection in this group/ }),
     ).toBeVisible()
+    await query.fill('Ungroup tabs in this group')
+    await expect(
+      palette.getByRole('option', { name: /^Ungroup tabs in this group/ }),
+    ).toHaveAttribute('aria-selected', 'true')
     await query.fill('edit group')
     await query.press('Enter')
     const editor = page.getByTestId('tab-group-editor-' + setup.groupId)

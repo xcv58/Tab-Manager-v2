@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useStore } from 'components/hooks/useStore'
+import { usePaletteListScroll } from 'components/hooks/usePaletteListScroll'
 import IconButton from 'components/ui/IconButton'
 import { useCombobox } from 'components/ui/Combobox'
 import CommandPaletteIcon from 'components/CommandPaletteIcon'
@@ -42,7 +43,6 @@ export default observer(function SelectionToolbar() {
   const expanded = actionStore.selectionPaletteOpen
   const rootRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<HTMLButtonElement>(null)
-  const listRef = useRef<HTMLUListElement>(null)
   const recoveryRef = useRef<HTMLButtonElement>(null)
   const hadFocus = useRef(false)
   const escapeStartedHere = useRef(false)
@@ -68,7 +68,7 @@ export default observer(function SelectionToolbar() {
           {
             ...command,
             label: command.selectionLabel ?? command.label,
-            aliases: `${command.label} ${command.aliases || ''}`,
+            workspaceLabel: command.label,
             section: command.danger
               ? 'Close'
               : id.startsWith('copy-') || id === 'export-selection'
@@ -77,13 +77,19 @@ export default observer(function SelectionToolbar() {
           },
         ]
       })
-  const keys = ['label', 'aliases', 'detail']
-  const matches = matchCommandItems(ordered, query, keys)
+  const keys = ['label', 'workspaceLabel', 'aliases', 'detail']
+  const matches = matchCommandItems(
+    ordered,
+    query,
+    keys,
+    choosingStep ? [] : ['label', 'workspaceLabel'],
+  )
   const items = actionStore.choosingDestination
     ? ['group', 'window'].flatMap((icon) =>
         matches.filter((command) => command.icon === icon),
       )
     : matches
+  const resultKey = `${step}:${items.map((command) => command.id).join(',')}`
   const runCommand = async (command: PaletteCommand) => {
     if (actionStore.busy) return
     rootRef.current
@@ -117,8 +123,9 @@ export default observer(function SelectionToolbar() {
     isOpen: expanded,
     autoHighlight: !choosingStep && Boolean(query.trim()),
     highlightOnHover: false,
-    highlightResetKey: `${step}:${items.map((command) => command.id).join(',')}`,
+    highlightResetKey: resultKey,
   })
+  const listRef = usePaletteListScroll(query, step, highlightedIndex, resultKey)
   const rootProps = getRootProps()
   const inputProps = getInputProps()
   const listboxProps = getListboxProps()
@@ -171,22 +178,6 @@ export default observer(function SelectionToolbar() {
     actionStore.failedMove,
     step,
   ])
-  useEffect(() => {
-    const list = listRef.current
-    const item = list?.querySelector<HTMLElement>('[aria-selected="true"]')
-    // Scroll only the command list, never the workspace under this dock.
-    if (list && item) {
-      const itemRect = item.getBoundingClientRect()
-      const listRect = list.getBoundingClientRect()
-      if (itemRect.top < listRect.top)
-        list.scrollTop -= listRect.top - itemRect.top
-      else if (itemRect.bottom > listRect.bottom)
-        list.scrollTop += itemRect.bottom - listRect.bottom
-    }
-  }, [highlightedIndex, query, step])
-  useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = 0
-  }, [query, step])
   if (!count && !(expanded && (actionStore.busy || actionStore.error)))
     return null
   const inputLabel = t(

@@ -73,6 +73,7 @@ export type PaletteCommand = {
   icon: PaletteIconName
   label: string
   selectionLabel?: string
+  menuLabel?: string
   section: string
   detail?: string
   groupColor?: string
@@ -1527,6 +1528,7 @@ export default class ActionStore {
           one: 'Close this window · {count} tab',
           other: 'Close this window · {count} tabs',
         }),
+        menuLabel: t('Close this window'),
         section: 'Focused window',
         danger: true,
         shortcut: 'Alt D',
@@ -1585,6 +1587,7 @@ export default class ActionStore {
             one: 'Close this group · {count} tab',
             other: 'Close this group · {count} tabs',
           }),
+          menuLabel: t('Close group'),
           section: 'Focused group',
           danger: true,
           run: () => {

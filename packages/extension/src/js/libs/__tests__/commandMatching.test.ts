@@ -31,6 +31,33 @@ it('preserves original order for blank queries and matching labels', () => {
   expect(matchCommandItems(tied, 'move', ['label'])).toEqual(tied)
 })
 
+it('puts the exact localized command ahead of partial matches', () => {
+  const commands = [
+    { label: 'Cerrar · 2 pestañas seleccionadas' },
+    { label: 'Cerrar esta pestaña' },
+    { label: 'Cerrar duplicados de esta pestaña' },
+  ]
+  expect(
+    matchCommandItems(commands, ' CERRAR ESTA PESTAÑA ', ['label'], ['label']),
+  ).toEqual([commands[1], commands[0], commands[2]])
+})
+
+it('prioritizes exact menu names over partial and alias matches', () => {
+  const commands = [
+    { label: '关闭此窗口中其他 9 个标签页', aliases: '关闭此窗口' },
+    { label: '关闭此窗口 · 10 个标签页', menuLabel: '关闭此窗口' },
+    { label: '关闭此窗口 · 3 个标签页', menuLabel: '关闭此窗口' },
+  ]
+  expect(
+    matchCommandItems(
+      commands,
+      '关闭此窗口',
+      ['label', 'aliases'],
+      ['label', 'menuLabel'],
+    ),
+  ).toEqual([commands[1], commands[2], commands[0]])
+})
+
 it('matches displayed labels with their original punctuation', () => {
   const items = [
     { label: 'Move selected tabs to…' },
