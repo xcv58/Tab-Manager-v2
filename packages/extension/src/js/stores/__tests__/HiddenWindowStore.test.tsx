@@ -1,4 +1,5 @@
 import HiddenWindowStore from 'stores/HiddenWindowStore'
+import { browser } from 'libs'
 
 jest.mock('libs', () => ({
   browser: {
@@ -12,6 +13,20 @@ jest.mock('libs', () => ({
 }))
 
 describe('HiddenWindowStore', () => {
+  it('persists a plain snapshot only when a removed tab reveals a collapsed window', async () => {
+    const store = new HiddenWindowStore({} as any)
+    await Promise.resolve()
+    const save = browser.storage.local.set as jest.Mock
+    save.mockClear()
+    store.hideWindow(7)
+    store.showWindow(7)
+    store.showWindow(7)
+    expect(save.mock.calls).toEqual([
+      [{ hiddenWindows: { 7: true } }],
+      [{ hiddenWindows: { 7: false } }],
+    ])
+  })
+
   it('should mark layout dirty on toggleHideForAllWindows', () => {
     const markLayoutDirtyIfNeeded = jest.fn()
     const store = new HiddenWindowStore({

@@ -314,11 +314,7 @@ export default class Tab extends Focusable {
 
   closeOtherTabs = () => {
     const others = this.win.tabs.filter((tab) => tab.id !== this.id)
-    if (isSafari)
-      return others.length
-        ? browser.tabs.remove(others.map((tab) => tab.id))
-        : undefined
-    others.map((tab) => tab.remove())
+    return this.store.tabStore.closeTabs(others)
   }
 
   closeWindow = () => this.win.closeWindow()

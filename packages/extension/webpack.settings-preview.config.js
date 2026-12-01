@@ -55,6 +55,7 @@ module.exports = () => {
         template: path.join(__dirname, 'src/settings-preview.html'),
         filename: 'settings-preview.html',
         chunks: ['settings-preview'],
+        templateParameters: { workspaceStylesheet: './popup.css' },
       }),
     ],
   }

@@ -451,6 +451,9 @@
   "Couldn’t move these tabs.": "無法移動這些分頁。",
   "Couldn’t refresh your tabs. Please try again.": "無法重新整理分頁清單，請再試一次。",
   "Couldn’t refresh your tabs.": "無法重新整理分頁清單。",
+  "{count} tabs could not be closed.": {
+    "other": "無法關閉 {count} 個分頁。"
+  },
   "Could not complete this action. Please try again.": "無法完成這項操作，請再試一次。",
   "Cannot move tabs to this window": "無法將分頁移到這個視窗",
   "Cannot move tabs between regular and private windows": "無法在一般視窗和私密視窗之間移動分頁",

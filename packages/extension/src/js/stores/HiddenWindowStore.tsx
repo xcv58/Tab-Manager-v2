@@ -50,12 +50,13 @@ export default class HiddenWindowsStore {
   }
 
   showWindow = (windowId: number) => {
+    if (!this.hiddenWindows[windowId]) return
     this.hiddenWindows[windowId] = false
     this.saveHiddenWindows()
   }
 
   saveHiddenWindows = () => {
-    const value = { hiddenWindows: this.hiddenWindows }
+    const value = { hiddenWindows: { ...this.hiddenWindows } }
     browser.storage.local.set(value)
   }
 }

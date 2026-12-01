@@ -2,6 +2,7 @@ import FocusStore from 'stores/FocusStore'
 import Tab from 'stores/Tab'
 import TabGroupRow from 'stores/TabGroupRow'
 import Window from 'stores/Window'
+import WindowStore from 'stores/WindowStore'
 
 describe('FocusStore', () => {
   it('retains an explicit search-result target without expanding its collapsed group', () => {
@@ -353,6 +354,43 @@ describe('FocusStore', () => {
 
     store.focusStore.up()
     expect(store.focusStore.focusedGroupId).toBe(100)
+  })
+
+  it('keeps the first equally close row and remembers the source height when moving back across columns', () => {
+    const store = createStore(true)
+    const windows = new WindowStore(store)
+    store.windowStore = windows
+    const makeWindow = (id: number, tabIds: number[], groupId = -1) =>
+      new Window(
+        {
+          id,
+          tabs: tabIds.map((tabId, index) => ({
+            id: tabId,
+            index,
+            groupId,
+            windowId: id,
+          })),
+        },
+        store,
+      )
+    const source = makeWindow(1, [1, 2, 3])
+    const groupWindow = makeWindow(2, [4], 100)
+    const collapsedWindow = makeWindow(3, [5])
+    store.hiddenWindowStore.hiddenWindows[3] = true
+    windows.windows = [source, groupWindow, collapsedWindow]
+    windows.columnCount = 2
+    windows.columnLayout = [[1], [2, 3]]
+
+    // The source's second tab is halfway between the group header and window title.
+    store.focusStore.focus(source.tabs[1], { moveDomFocus: false })
+    store.focusStore.right()
+    expect(store.focusStore.focusedItem).toBe(groupWindow.getGroupRow(100))
+    store.focusStore.right()
+    expect(store.focusStore.focusedItem).toBe(source.tabs[1])
+
+    store.focusStore.focus(source.tabs[2], { moveDomFocus: false })
+    store.focusStore.left()
+    expect(store.focusStore.focusedItem).toBe(collapsedWindow)
   })
 
   it('keeps the window title visible when jumping to its first row', () => {

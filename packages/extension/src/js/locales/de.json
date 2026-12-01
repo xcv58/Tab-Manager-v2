@@ -473,6 +473,10 @@
   "Couldn’t move these tabs.": "Diese Tabs konnten nicht verschoben werden.",
   "Couldn’t refresh your tabs. Please try again.": "Die Tabliste konnte nicht aktualisiert werden. Versuche es erneut.",
   "Couldn’t refresh your tabs.": "Die Tabliste konnte nicht aktualisiert werden.",
+  "{count} tabs could not be closed.": {
+    "one": "{count} Tab konnte nicht geschlossen werden.",
+    "other": "{count} Tabs konnten nicht geschlossen werden."
+  },
   "Could not complete this action. Please try again.": "Die Aktion konnte nicht abgeschlossen werden. Versuche es erneut.",
   "Cannot move tabs to this window": "Tabs können nicht in dieses Fenster verschoben werden",
   "Cannot move tabs between regular and private windows": "Tabs können nicht zwischen normalen und privaten Fenstern verschoben werden",

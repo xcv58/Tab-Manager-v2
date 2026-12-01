@@ -360,32 +360,39 @@ export default class FocusStore {
     if (!focusedItem) {
       return this._focusOnFirstItem()
     }
-    const baseLayout = this.store.windowStore.getItemLayout(focusedItem)
+    const { windowStore } = this.store
+    const baseLayout = windowStore.getItemLayout(focusedItem)
     log.debug('_moveHorizontally baseLayout:', baseLayout)
-    if (!baseLayout) {
+    const sourceWindow = this.focusedWindow
+    if (
+      !baseLayout ||
+      !sourceWindow ||
+      !getFocusableItems(sourceWindow, focusedItem).includes(focusedItem)
+    ) {
       return
     }
-    const { grid, columnIndex } = this._getGrid(focusedItem)
-    log.debug('_moveHorizontally grid:', { grid, columnIndex })
-    if (columnIndex === -1) {
-      return log.error('_moveHorizontally: no available grid')
-    }
     this._updateTop(baseLayout.top)
-    const targetColumn = getNextItem(grid, columnIndex, direction)
-    if (!targetColumn) {
-      return log.error('_moveHorizontally: no target column')
-    }
+    const targetColumn = getNextItem(
+      windowStore.columnLayoutsWithPosition,
+      baseLayout.columnIndex,
+      direction,
+    )
+    const windows = windowStore.windowsByColumn[targetColumn.columnIndex]
+    const { rowHeight } = windowStore
     let min = Number.MAX_VALUE
     let targetItem = null
-    for (const item of targetColumn) {
-      const itemLayout = this.store.windowStore.getItemLayout(item)
-      if (!itemLayout) {
-        continue
-      }
-      const delta = Math.abs(itemLayout.top - this._top)
-      if (delta < min) {
-        targetItem = item
-        min = delta
+    for (const [index, win] of windows.entries()) {
+      const items = getFocusableItems(win, focusedItem)
+      // An expanded window's first tab or group sits below its title row.
+      const firstRow = items[0] === win ? 0 : 1
+      const windowTop = targetColumn.windows[index].top
+      for (const [row, item] of items.entries()) {
+        const top = windowTop + (firstRow + row) * rowHeight
+        const delta = Math.abs(top - this._top)
+        if (delta < min) {
+          targetItem = item
+          min = delta
+        }
       }
     }
     if (targetItem) {

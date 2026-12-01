@@ -34,10 +34,6 @@ module.exports = () => {
             type: 'javascript/auto',
             options: { ...rule.options, esModule: false },
           }
-        // Let HtmlWebpackPlugin render the shared header template. Its site
-        // asset URLs refer to copied output files, not source modules.
-        if (rule.loader === 'html-loader')
-          return { ...rule, exclude: [rule.exclude, /demo\.html$/] }
         return rule
       }),
     },
@@ -106,6 +102,7 @@ module.exports = () => {
         template: path.join(__dirname, 'src/settings-preview.html'),
         filename: 'settings-preview.html',
         chunks: ['settings-preview'],
+        templateParameters: { workspaceStylesheet: './workspace.css' },
       }),
     ].filter(Boolean),
   }

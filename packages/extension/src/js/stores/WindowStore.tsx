@@ -1352,9 +1352,10 @@ export default class WindowsStore {
       return
     }
     log.debug('tabs.onUpdated:', { tabId, changeInfo, newTab })
-    const tab = this.tabs.find((x) => x.id === tabId)
+    const win = this.windows.find((win) => win.id === newTab?.windowId)
+    const tab = win?.tabs.find((tab) => tab.id === tabId)
     if (tab) {
-      const queryActive = !!this.store.searchStore?.queryActive
+      const queryActive = !win.hide && !!this.store.searchStore?.queryActive
       const previousGroupId = tab.groupId
       const previousTitle = queryActive ? getTabLabel(tab) : undefined
       const previousUrl = tab.url
@@ -1478,7 +1479,13 @@ export default class WindowsStore {
 
   removeTabs = (ids: number[]) => {
     const set = new Set(ids)
-    this.windows.forEach((win) => win.removeTabs(set))
+    const targetCount = set.size
+    for (const win of this.windows) {
+      if (!set.size) break
+      win.removeTabs(set)
+    }
+    // A browser removal event can acknowledge an already updated list.
+    if (set.size === targetCount) return
     const result = this.clearWindow()
     if (!result.repacked) {
       this.markLayoutDirtyIfNeeded('tab-browser-event')

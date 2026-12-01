@@ -256,28 +256,29 @@ export default class Window extends Focusable {
   }
 
   remove = (tab: Tab) => {
-    const index = this.tabs.findIndex((x) => x.id === tab.id)
-    if (index !== -1) {
-      this.tabs.splice(index, 1)
-      this.pruneGroupRows()
-    } else {
+    if (!this.removeTabs(new Set([tab.id]))) {
       throw new Error(
         `[Window-Store.remove] get invalid tab: ${JSON.stringify(tab)}!`,
       )
     }
   }
 
-  removeTabs = (set) => {
-    for (let index = 0; index < this.tabs.length; ) {
-      const id = this.tabs[index].id
-      if (set.has(id)) {
-        this.tabs.splice(index, 1)
-        set.delete(id)
-      } else {
-        index++
-      }
+  removeTabs = (ids: Set<number>) => {
+    if (!ids.size) return false
+    const first = this.tabs.findIndex((tab) => ids.has(tab.id))
+    if (first === -1) return false
+    const remaining = this.tabs.slice(0, first)
+    for (let index = first; index < this.tabs.length; index++) {
+      const tab = this.tabs[index]
+      if (ids.delete(tab.id)) continue
+      // Retain gaps in Safari snapshots that omit inaccessible tabs.
+      const gap = isSafari ? Math.max(0, tab.index - index) : 0
+      tab.index = remaining.length + gap
+      remaining.push(tab)
     }
+    this.tabs = remaining
     this.pruneGroupRows()
+    return true
   }
 
   reload = () => {

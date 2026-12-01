@@ -451,6 +451,9 @@
   "Couldn’t move these tabs.": "탭을 이동하지 못했습니다.",
   "Couldn’t refresh your tabs. Please try again.": "탭 목록을 새로고침하지 못했습니다. 다시 시도하세요.",
   "Couldn’t refresh your tabs.": "탭 목록을 새로고침하지 못했습니다.",
+  "{count} tabs could not be closed.": {
+    "other": "탭 {count}개를 닫지 못했습니다."
+  },
   "Could not complete this action. Please try again.": "작업을 완료하지 못했습니다. 다시 시도하세요.",
   "Cannot move tabs to this window": "이 창으로 탭을 이동할 수 없습니다",
   "Cannot move tabs between regular and private windows": "일반 창과 비공개 창 사이에서는 탭을 이동할 수 없습니다",

@@ -1,6 +1,6 @@
 import { isSafari } from 'libs/browserCapabilities'
 import { makeAutoObservable } from 'mobx'
-import { browser, reloadTabs, togglePinTabs, writeToClipboard } from 'libs'
+import { reloadTabs, togglePinTabs, writeToClipboard } from 'libs'
 import { plural, t } from 'libs/translation'
 import {
   createTabExportRecords,
@@ -87,20 +87,7 @@ export default class Store {
   }
 
   remove = () => {
-    let tabsToRemove: Tab[] = []
-    if (this.tabStore.selection.size > 0) {
-      tabsToRemove = this.tabStore.sources
-    } else {
-      tabsToRemove = this._getFocusedOrSelectedTab()
-    }
-    if (isSafari)
-      return tabsToRemove.length
-        ? browser.tabs.remove(tabsToRemove.map((tab) => tab.id))
-        : undefined
-    const nextFocusedItem = this.prepareFocusForRemovedTabs(tabsToRemove)
-    this.tabStore.unselectAll()
-    tabsToRemove.forEach((x) => x.remove({ preserveFocus: false }))
-    this.restoreDomFocusAfterRemoval(nextFocusedItem)
+    return this.tabStore.closeTabs(this._getFocusedOrSelectedTab())
   }
 
   prepareFocusForRemovedTabs = (tabsToRemove: Tab[]) => {

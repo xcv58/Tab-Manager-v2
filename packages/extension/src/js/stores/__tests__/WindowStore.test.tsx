@@ -1777,6 +1777,57 @@ describe('WindowStore layout policy', () => {
     expect(windowStore.columnLayout).toEqual([[1], [2]])
   })
 
+  it('skips a second layout update when the browser confirms an optimistic close', () => {
+    const windowStore = createWindowStore()
+    windowStore.windows = [
+      new Window(
+        {
+          id: 1,
+          tabs: [11, 12].map((id, index) => ({ id, index, windowId: 1 })),
+        },
+        windowStore.store,
+      ),
+    ]
+    const clearWindow = jest.fn(windowStore.clearWindow)
+    windowStore.clearWindow = clearWindow
+    windowStore.removeTabs([11])
+    windowStore.onRemoved(11, { windowId: 1, isWindowClosing: false })
+    expect(clearWindow).toHaveBeenCalledTimes(1)
+    expect(windowStore.windows[0].tabs.map((tab) => tab.id)).toEqual([12])
+  })
+
+  it('retains URL updates while a window is collapsed for duplicate cleanup', () => {
+    const windowStore = createWindowStore()
+    const original = {
+      windowId: 1,
+      title: 'Original',
+      url: 'https://example.com/',
+    }
+    const win = new Window(
+      {
+        id: 1,
+        tabs: [
+          { ...original, id: 11, index: 0 },
+          { ...original, id: 12, index: 1 },
+        ],
+      },
+      windowStore.store,
+    )
+    windowStore.windows = [win]
+    windowStore.store.hiddenWindowStore.hiddenWindows[1] = true
+    expect(windowStore.tabs).toHaveLength(0)
+    const url = 'https://example.com/other'
+    windowStore.onUpdated(12, { url }, {
+      ...original,
+      id: 12,
+      index: 1,
+      url,
+    } as any)
+    windowStore.store.hiddenWindowStore.hiddenWindows[1] = false
+    expect(win.getTabById(12).url).toBe(url)
+    expect(windowStore.getDuplicateTabsToRemove()).toEqual([])
+  })
+
   it('repackages layout when a tab title changes during active search', () => {
     const windowStore = createWindowStore()
     const repackLayout = jest.fn()

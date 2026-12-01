@@ -1,5 +1,7 @@
 import { observable, makeAutoObservable } from 'mobx'
-import { activateTab } from 'libs'
+import { activateTab, browser } from 'libs'
+import { isSafari } from 'libs/browserCapabilities'
+import { plural } from 'libs/translation'
 import Store from 'stores'
 import log from 'libs/log'
 import Tab from './Tab'
@@ -7,13 +9,84 @@ import Tab from './Tab'
 export default class TabStore {
   store: Store
 
+  // A foreground refresh can expose an optimistically removed tab before its
+  // native request settles. A second command should skip that pending ID.
+  closingTabIds = new Set<number>()
+  closeFailureHint: string | null = null
+
   constructor(store: Store) {
-    makeAutoObservable(this)
+    makeAutoObservable(this, { closingTabIds: false, closeFailureHint: false })
 
     this.store = store
   }
 
   selection = observable.map()
+
+  closeTabs = async (tabs: Tab[]) => {
+    if (!tabs.length) return
+    // Safari validates the entire selection's profile access and advances
+    // focus only after the browser confirms removal.
+    if (isSafari) return browser.tabs.remove(tabs.map((tab) => tab.id))
+
+    const targets = tabs.filter((tab) => !this.closingTabIds.has(tab.id))
+    if (!targets.length) return
+    const ids = targets.map((tab) => tab.id)
+    const selected = new Set(ids.filter((id) => this.selection.has(id)))
+    const { shortcutStore, windowStore } = this.store
+    if (
+      this.closeFailureHint &&
+      shortcutStore.combo === this.closeFailureHint
+    ) {
+      shortcutStore.clearCombo()
+      shortcutStore.closeToast()
+    }
+    this.closeFailureHint = null
+    const nextFocus = this.store.prepareFocusForRemovedTabs(targets)
+    ids.forEach((id) => this.closingTabIds.add(id))
+    try {
+      this.unselectAll(targets)
+      windowStore.removeTabs(ids)
+      this.store.restoreDomFocusAfterRemoval(nextFocus)
+      const failed = await Promise.all(
+        targets.map(async (tab) => {
+          try {
+            await browser.tabs.remove(tab.id)
+            return null
+          } catch {
+            return tab
+          }
+        }),
+      )
+      const rejected = failed.filter((tab): tab is Tab => tab !== null)
+      if (rejected.length) await this.recoverFailedCloses(rejected, selected)
+    } finally {
+      ids.forEach((id) => this.closingTabIds.delete(id))
+    }
+  }
+
+  recoverFailedCloses = async (rejected: Tab[], selected: Set<number>) => {
+    let hint: string
+    try {
+      const open: { id?: number }[] = await browser.tabs.query({})
+      const openIds = new Set(open.map((tab) => tab.id))
+      const survivors = rejected.filter((tab) => openIds.has(tab.id))
+      if (!survivors.length) return
+
+      // The refresh rebinds selected IDs to fresh tab models. Providing the
+      // retry selection first also preserves a selected, hidden app window.
+      this.selectAll(survivors.filter((tab) => selected.has(tab.id)))
+      await this.store.windowStore.loadAllWindows({ repackPolicy: 'never' })
+      hint = plural(survivors.length, {
+        one: '{count} tab could not be closed.',
+        other: '{count} tabs could not be closed.',
+      })
+    } catch (error) {
+      log.warn('Could not refresh tabs after a close failed', error)
+      hint = 'Couldn’t refresh your tabs. Please try again.'
+    }
+    this.closeFailureHint = hint
+    this.store.shortcutStore.showMoveHint(hint)
+  }
 
   get tabDescription() {
     const { size } = this.selection
