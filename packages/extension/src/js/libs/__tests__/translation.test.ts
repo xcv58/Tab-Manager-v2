@@ -27,7 +27,7 @@ test('shows native language names plus their names in the browser language', () 
 })
 
 it.each([[null], [[]], [{ '{count} tabs': { one: '{count} tab' } }]])(
-  'falls back to English for a malformed catalog and allows retry: %j',
+  'keeps English on startup and retries a malformed catalog on request: %j',
   async (catalog) => {
     const originalFetch = globalThis.fetch
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
@@ -41,17 +41,61 @@ it.each([[null], [[]], [{ '{count} tabs': { one: '{count} tab' } }]])(
 
     try {
       jest.resetModules()
-      const { getTranslation, loadLanguage, plural } =
+      const { getFailedLanguage, getTranslation, loadLanguage, plural } =
         await import('../translation')
-      await loadLanguage('es', 'en-US')
+      await loadLanguage('browser', 'es-MX')
       expect(getTranslation().language).toBe('en')
       expect(plural(2, message)).toBe('2 tabs')
-      await loadLanguage('es', 'en-US')
+      expect(getFailedLanguage()).toBe('es')
+      await loadLanguage('browser', 'es-MX')
+      expect(fetchCatalog).toHaveBeenCalledTimes(1)
+      await loadLanguage('browser', 'es-MX', { retry: true })
       expect(getTranslation().language).toBe('es')
       expect(plural(2, message)).toBe('2 pestañas')
+      expect(getFailedLanguage()).toBeUndefined()
     } finally {
       globalThis.fetch = originalFetch
       warn.mockRestore()
     }
   },
 )
+
+it('retains the active catalog on failure and ignores failures from superseded retries', async () => {
+  const originalFetch = globalThis.fetch
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+  let rejectRetry: (error: Error) => void
+  const retryResponse = new Promise<Response>((_, reject) => {
+    rejectRetry = reject
+  })
+  globalThis.fetch = jest
+    .fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ Settings: 'Ajustes' }),
+    })
+    .mockResolvedValueOnce({ ok: false, status: 404 })
+    .mockReturnValueOnce(retryResponse)
+  try {
+    jest.resetModules()
+    const { getFailedLanguage, isLanguageLoading, loadLanguage, t } =
+      await import('../translation')
+    await loadLanguage('es', 'en-US')
+    await loadLanguage('ja', 'en-US')
+    expect(t('Settings')).toBe('Ajustes')
+    expect(document.documentElement.lang).toBe('es')
+    expect(getFailedLanguage()).toBe('ja')
+
+    const retry = loadLanguage('ja', 'en-US', { retry: true })
+    expect(getFailedLanguage()).toBeUndefined()
+    expect(isLanguageLoading()).toBe(true)
+    await loadLanguage('en', 'en-US')
+    rejectRetry!(new Error('late response'))
+    await retry
+    expect(isLanguageLoading()).toBe(false)
+    expect(getFailedLanguage()).toBeUndefined()
+    expect(document.documentElement.lang).toBe('en')
+  } finally {
+    globalThis.fetch = originalFetch
+    warn.mockRestore()
+  }
+})

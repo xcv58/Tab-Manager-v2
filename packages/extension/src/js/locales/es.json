@@ -60,6 +60,7 @@
   "End": "Al final",
   "No matching destinations": "No se encontraron destinos",
   "No matching formats": "No se encontraron formatos",
+  "Could not load {requested}. Showing {active}.": "No se pudo cargar el idioma {requested}. La interfaz sigue en {active}.",
   "Retry": "Reintentar",
   "Choose another destination": "Elegir otro destino",
   "Cancel": "Cancelar",

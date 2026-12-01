@@ -8,7 +8,7 @@ import { TOOLBAR_FOCUS_SHORTCUT } from 'libs/toolbarFocusShortcut'
 import { isLiteShortcut } from 'libs/litePopup'
 import { getMountedTabDetailsSurface } from 'libs/tabTooltip'
 import { isImeKey } from 'libs/ime'
-import { plural, t } from 'libs/translation'
+import { englishTranslation, getTranslation, plural, t } from 'libs/translation'
 import { openInNewTab } from 'libs'
 import Store from 'stores'
 import debounce from 'lodash.debounce'
@@ -25,15 +25,17 @@ import {
   restoreDialogFocusTarget,
 } from 'libs/dialogFocus'
 
-export const getDescription = (description: string | (() => string)) => {
-  if (typeof description === 'string') {
-    return description
-  }
-  if (typeof description === 'function') {
-    return description()
-  }
-  return 'Unknow description'
-}
+type ShortcutDescription =
+  | string
+  | ((translation: typeof englishTranslation) => string)
+
+export const getDescription = (
+  description: ShortcutDescription,
+  translation = getTranslation(),
+) =>
+  typeof description === 'string'
+    ? translation.t(description)
+    : description(translation)
 
 const preventDefault = (event: Event) => {
   if (event && event.preventDefault) {
@@ -99,7 +101,7 @@ export type ShortcutHelpAction = {
 type ShortcutDefinition = [
   string | string[],
   (event?: Event) => void,
-  string | (() => string),
+  ShortcutDescription,
 ]
 
 export default class ShortcutStore {
@@ -154,7 +156,7 @@ export default class ShortcutStore {
   get shortcuts(): ShortcutDefinition[] {
     if (!isSafari) return this.allShortcuts
     return this.allShortcuts.filter(([, , description]) =>
-      isSupportedShortcut(getDescription(description)),
+      isSupportedShortcut(getDescription(description, englishTranslation)),
     )
   }
 
@@ -213,7 +215,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.windowStore.cleanDuplicatedTabs()
       },
-      () => {
+      ({ plural } = getTranslation()) => {
         const duplicatedTabsToRemoveCount =
           this.store.windowStore.getDuplicateTabsToRemoveCount()
         return plural(duplicatedTabsToRemoveCount, {
@@ -304,17 +306,17 @@ export default class ShortcutStore {
           clear()
         }
       },
-      () => {
+      ({ t } = getTranslation()) => {
         if (this.store.searchStore.typing) {
-          return 'Go to tab list'
+          return t('Go to tab list')
         }
         if (this.dialogOpen) {
-          return 'Escape'
+          return t('Escape')
         }
         if (this.store.userStore.dialogOpen) {
-          return 'Dismiss settings dialog'
+          return t('Dismiss settings dialog')
         }
-        return 'Clear search text'
+        return t('Clear search text')
       },
       true,
     ],
@@ -688,7 +690,7 @@ export default class ShortcutStore {
       Mousetrap.bind(key, (e, combo) => {
         this.combo = t('{shortcut}: {action}', {
           shortcut: formatTabMoveShortcut(combo),
-          action: t(getDescription(description)),
+          action: getDescription(description),
         })
         this.openToast()
         if (

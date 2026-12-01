@@ -58,6 +58,7 @@
   "End": "맨 뒤",
   "No matching destinations": "일치하는 이동 위치가 없습니다",
   "No matching formats": "일치하는 형식이 없습니다",
+  "Could not load {requested}. Showing {active}.": "언어를 불러오지 못했습니다({requested}). 현재 표시 언어는 {active}입니다.",
   "Retry": "다시 시도",
   "Choose another destination": "다른 위치 선택",
   "Cancel": "취소",

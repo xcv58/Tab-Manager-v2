@@ -58,6 +58,7 @@
   "End": "最後面",
   "No matching destinations": "找不到符合的目的地",
   "No matching formats": "找不到符合的格式",
+  "Could not load {requested}. Showing {active}.": "無法載入「{requested}」，目前的顯示語言為「{active}」。",
   "Retry": "再試一次",
   "Choose another destination": "選擇其他目的地",
   "Cancel": "取消",

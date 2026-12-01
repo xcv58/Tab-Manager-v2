@@ -60,6 +60,7 @@
   "End": "Am Ende",
   "No matching destinations": "Keine passenden Ziele",
   "No matching formats": "Keine passenden Formate",
+  "Could not load {requested}. Showing {active}.": "{requested} konnte nicht geladen werden. Die Oberfläche wird weiterhin auf {active} angezeigt.",
   "Retry": "Erneut versuchen",
   "Choose another destination": "Anderes Ziel auswählen",
   "Cancel": "Abbrechen",

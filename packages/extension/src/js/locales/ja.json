@@ -58,6 +58,7 @@
   "End": "末尾",
   "No matching destinations": "該当する移動先がありません",
   "No matching formats": "該当する形式がありません",
+  "Could not load {requested}. Showing {active}.": "{requested}を読み込めませんでした。現在の表示言語は{active}です。",
   "Retry": "再試行",
   "Choose another destination": "別の移動先を選択",
   "Cancel": "キャンセル",
