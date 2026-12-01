@@ -614,7 +614,9 @@ test.describe('The Extension page should', () => {
     await expect(
       settings.getByRole('checkbox', { name: 'Show tab icons' }),
     ).toBeVisible()
-    await expect(settings.getByRole('status')).toHaveText('1 matching setting')
+    await expect(
+      settings.locator('.settings-search-tools').getByRole('status'),
+    ).toHaveText('1 matching setting')
     await expect(settings).toHaveScreenshot('settings-search-favicon.png', {
       mask: [settings.getByText(/^v\d+\.\d+\.\d+$/)],
     })

@@ -601,6 +601,12 @@ export default observer(() => {
     [browserLocale],
   )
   const failedLanguage = getFailedLanguage()
+  const languageErrorMessage = failedLanguage
+    ? t('Could not load {requested}. Showing {active}.', {
+        requested: LANGUAGE_NAMES[failedLanguage],
+        active: LANGUAGE_NAMES[getTranslation().language],
+      })
+    : ''
   const languageErrorId = React.useId()
   const languageSelectRef = React.useRef<HTMLSelectElement>(null)
   const reduceMotion = useReduceMotion()
@@ -712,6 +718,14 @@ export default observer(() => {
       <span id={dialogTitleId} className="sr-only">
         {t('Settings')}
       </span>
+      <span
+        id={languageErrorId}
+        role="status"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {languageErrorMessage}
+      </span>
       <SettingsNavigation
         stateRef={settingsNavigationState}
         uiPreset={uiPreset}
@@ -764,15 +778,8 @@ export default observer(() => {
                 </label>
                 {failedLanguage && (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span
-                      id={languageErrorId}
-                      role="status"
-                      style={controlDescriptionStyle}
-                    >
-                      {t('Could not load {requested}. Showing {active}.', {
-                        requested: LANGUAGE_NAMES[failedLanguage],
-                        active: LANGUAGE_NAMES[getTranslation().language],
-                      })}
+                    <span aria-hidden="true" style={controlDescriptionStyle}>
+                      {languageErrorMessage}
                     </span>
                     <button
                       type="button"
