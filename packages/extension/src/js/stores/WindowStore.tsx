@@ -1797,20 +1797,11 @@ export default class WindowsStore {
     const duplicates = this.tabs.filter(
       (x) => x.fingerPrint === fingerPrint && x.id !== id,
     )
-    if (isSafari)
-      return duplicates.length
-        ? browser.tabs.remove(duplicates.map((tab) => tab.id))
-        : undefined
-    duplicates.forEach((x) => x.remove())
+    return this.store.tabStore.closeTabs(duplicates)
   }
 
   cleanDuplicateTabs = (tabs: Tab[] = this.tabs) => {
-    const duplicates = this.getDuplicateTabsToRemove(tabs)
-    if (isSafari)
-      return duplicates.length
-        ? browser.tabs.remove(duplicates.map((tab) => tab.id))
-        : undefined
-    duplicates.forEach((tab) => tab.remove())
+    return this.store.tabStore.closeTabs(this.getDuplicateTabsToRemove(tabs))
   }
 
   cleanDuplicatedTabs = () => {

@@ -728,7 +728,10 @@ describe('WindowStore layout policy', () => {
     const windowStore = createWindowStore()
     const makeWindow = (windowId: number, ids: number[]) =>
       new Window(
-        { id: windowId, tabs: ids.map((id, index) => ({ id, index, windowId })) },
+        {
+          id: windowId,
+          tabs: ids.map((id, index) => ({ id, index, windowId })),
+        },
         windowStore.store,
       )
     const positions = (win: Window) =>
@@ -738,18 +741,28 @@ describe('WindowStore layout policy', () => {
     windowStore.windows = [source, destination]
 
     windowStore.onCreated({ id: 12, windowId: 1, index: 1 } as any)
-    expect(positions(source)).toEqual([[11, 0], [12, 1], [13, 2]])
+    expect(positions(source)).toEqual([
+      [11, 0],
+      [12, 1],
+      [13, 2],
+    ])
 
     windowStore.onDetached(12, { oldWindowId: 1, oldPosition: 1 })
-    expect(positions(source)).toEqual([[11, 0], [13, 1]])
-
+    expect(positions(source)).toEqual([
+      [11, 0],
+      [13, 1],
+    ])
     ;(browser.tabs.get as jest.Mock).mockResolvedValueOnce({
       id: 12,
       windowId: 2,
       index: 1,
     })
     await windowStore.onAttached(12, { newWindowId: 2, newPosition: 1 })
-    expect(positions(destination)).toEqual([[21, 0], [12, 1], [22, 2]])
+    expect(positions(destination)).toEqual([
+      [21, 0],
+      [12, 1],
+      [22, 2],
+    ])
   })
 
   it('releases cached group rows when a refreshed window no longer contains the group', async () => {
@@ -1729,6 +1742,17 @@ describe('WindowStore layout policy', () => {
         .getDuplicateTabsToRemove([betaB, betaC] as any)
         .map((tab) => tab.id),
     ).toEqual([23])
+
+    const closeTabs = jest.fn()
+    windowStore.store.tabStore.closeTabs = closeTabs
+    windowStore.cleanDuplicatedTabs()
+    windowStore.cleanDuplicateTabs([betaB, betaC] as any)
+    windowStore.closeDuplicatedTab(betaC as any)
+    expect(closeTabs.mock.calls).toEqual([
+      [[alphaB, betaB, betaC]],
+      [[betaC]],
+      [[betaA, betaB]],
+    ])
   })
 
   it('repackages columns when a tab group assignment changes visible rows', () => {
