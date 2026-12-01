@@ -107,7 +107,7 @@ export default class Store {
     const {
       grid,
       columnIndex,
-      targetColumn: columnItems,
+      targetColumn: columnItems = [],
     } = this.focusStore.getGridState(initialFocusedItem)
     const focusedIndex = columnItems.findIndex(
       (item) => item === initialFocusedItem,
@@ -200,6 +200,7 @@ export default class Store {
       return
     }
     const restoreWhenReady = (attempt = 0) => {
+      if (this.searchStore.typing) return
       if (this.focusStore.focusedItem === item) {
         if (!item.nodeRef?.current) {
           if (attempt < 10) {
