@@ -1968,7 +1968,7 @@ async function recordThousandTwentyFourTabsScale() {
       await demoPause(page, 100)
       await sideGroupHeader.focus()
       const sideGroupClose = sideGroupHeader.locator(
-        'button[aria-label="Close group"]',
+        'button[aria-label="Close all tabs in this group"]',
       )
       await sideGroupClose.waitFor({ state: 'visible', timeout: 15000 })
       const sideGroupCloseCenter = await getCenter(sideGroupClose)

@@ -1,5 +1,10 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
+import { reaction } from 'mobx'
+import { useTranslation } from 'components/hooks/useTranslation'
+import LanguageLoadingStatus from 'components/LanguageLoadingStatus'
+import { getTranslation, loadLanguage } from 'libs/translation'
+import type Store from 'stores'
 import '../../css/popup.css'
 import '@pigment-css/react/styles.css'
 
@@ -24,16 +29,20 @@ document.addEventListener(
 
 const root = createRoot(document.getElementById('app-container')!)
 function StartupError({ message }: { message: string }) {
+  const { t } = useTranslation()
   return (
     <div className="p-6 text-sm" role="alert">
-      <h1 className="mb-3 text-lg font-bold">Tab Manager could not open</h1>
-      <p className="mb-3">{message}</p>
+      <h1 className="mb-3 text-lg font-bold">
+        {t('Tab Manager could not open')}
+      </h1>
+      <p className="mb-3">{t(message)}</p>
       <button
         className="rounded border px-3 py-2"
         onClick={() => location.reload()}
       >
-        Try again
+        {t('Try again')}
       </button>
+      <LanguageLoadingStatus />
     </div>
   )
 }
@@ -60,15 +69,33 @@ void Promise.resolve()
   .then((App) => {
     // Keep store initialization inside the same guarded startup sequence.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { store } = require('components/hooks/useStore')
+    const { store } = require('components/hooks/useStore') as { store: Store }
     // popupFocus imports the browser adapter too; keep its initialization guarded.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { installSafariPopupFocus } = require('./popupFocus')
     installSafariPopupFocus(store)
+    const { searchStore, userStore, windowStore } = store
+    reaction(
+      () => getTranslation().language,
+      () => {
+        // Safari's generated titles are part of the live search index.
+        if (
+          !searchStore.queryActive ||
+          !windowStore.tabs.some((tab) => tab.titleUnavailable)
+        )
+          return
+        if (!userStore.showUnmatchedTab)
+          windowStore.repackLayout('search-change')
+        searchStore.clearFilteredFocusedTab()
+      },
+    )
     root.render(
       <SafariBoundary>
         <App />
       </SafariBoundary>,
     )
   })
-  .catch((error) => root.render(<StartupError message={error.message} />))
+  .catch((error) => {
+    void loadLanguage('browser', navigator.language)
+    root.render(<StartupError message={error.message} />)
+  })

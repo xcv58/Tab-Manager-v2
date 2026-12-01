@@ -30,6 +30,7 @@ import {
   MIN_INTERACTIVE_ROW_HEIGHT,
 } from 'libs/layoutMetrics'
 import { getUiColorTokens } from 'libs/uiColorTokens'
+import { plural, t } from 'libs/translation'
 
 type Props = {
   row: Extract<WindowRow, { kind: 'group' }>
@@ -61,6 +62,7 @@ export default observer((props: Props) => {
   const [isToggleHovered, setIsToggleHovered] = useState(false)
   const [isToggleFocused, setIsToggleFocused] = useState(false)
   const tabGroup = tabGroupStore.getTabGroup(row.groupId)
+  const groupTitle = tabGroup ? tabGroup.title || t('Unnamed group') : row.title
   const groupRow = win.getGroupRow(row.groupId)
   const menu = useActionMenu(`group-${row.groupId}`, groupRow)
   const menuAnchorEl = menu.anchorEl
@@ -72,9 +74,13 @@ export default observer((props: Props) => {
     'grey') as chrome.tabGroups.ColorEnum
   const groupColor = getChromeTabGroupColor(groupColorId)
   const collapsed = tabGroup?.collapsed ?? row.collapsed
-  const groupTabs = tabGroupStore.getTabsForGroup(row.groupId)
-  const duplicatedTabsToRemoveInGroup =
-    windowStore.getDuplicateTabsToRemoveCount(groupTabs)
+  const groupTabs =
+    menu.open && canMutateGroups
+      ? tabGroupStore.getTabsForGroup(row.groupId)
+      : []
+  const duplicatedTabsToRemoveInGroup = groupTabs.length
+    ? windowStore.getDuplicateTabsToRemoveCount(groupTabs)
+    : 0
 
   const onToggle = () => {
     if (!canMutateGroups) {
@@ -103,7 +109,9 @@ export default observer((props: Props) => {
   }
 
   const onCloseGroup = () => {
-    const tabIds = groupTabs.map((tab) => tab.id)
+    const tabIds = tabGroupStore
+      .getTabsForGroup(row.groupId)
+      .map((tab) => tab.id)
     if (!tabIds.length) {
       return
     }
@@ -253,7 +261,7 @@ export default observer((props: Props) => {
             >
               <HighlightNode
                 query={searchStore.tabHighlightQuery}
-                text={row.title}
+                text={groupTitle}
                 mode={searchStore.tabHighlightMatchMode}
                 inline
               />
@@ -274,7 +282,7 @@ export default observer((props: Props) => {
                 }}
                 data-testid={`tab-group-shared-${row.groupId}`}
               >
-                Shared
+                {t('Shared')}
               </span>
             )}
           </button>
@@ -285,7 +293,7 @@ export default observer((props: Props) => {
                 aria-haspopup="menu"
                 aria-expanded={menu.open}
                 controlSize="compact"
-                aria-label="Group actions"
+                aria-label={t('Group actions')}
                 data-testid={`tab-group-menu-${row.groupId}`}
               >
                 <MoreVertIcon fontSize={16} />
@@ -303,7 +311,7 @@ export default observer((props: Props) => {
               <CloseButton
                 onClick={onCloseGroup}
                 size="compact"
-                aria-label="Close group"
+                aria-label={t('Close all tabs in this group')}
               />
             </RowActionSlot>
           </RowActionRail>
@@ -336,9 +344,15 @@ export default observer((props: Props) => {
                 backgroundColor: groupColor.line,
                 color: groupColor.chipText,
               }}
-              aria-label={`${row.title}, ${row.tabIds.length} tabs`}
+              aria-label={t('{title}, {tabs}', {
+                title: groupTitle,
+                tabs: plural(row.tabIds.length, {
+                  one: '{count} tab',
+                  other: '{count} tabs',
+                }),
+              })}
             >
-              <span className="min-w-0 truncate">{row.title}</span>
+              <span className="min-w-0 truncate">{groupTitle}</span>
               <span className="shrink-0 text-xs">{countLabel}</span>
             </span>
           </div>
@@ -363,7 +377,7 @@ export default observer((props: Props) => {
         data-testid={`group-actions-menu-${row.groupId}`}
         style={{ zIndex: theme.zIndex.tooltip + 1 }}
       >
-        {canMutateGroups && (
+        {menu.open && canMutateGroups && (
           <>
             <MenuItem
               data-testid={`tab-group-menu-toggle-${row.groupId}`}
@@ -372,7 +386,7 @@ export default observer((props: Props) => {
                 onToggle()
               }}
             >
-              {collapsed ? 'Expand group' : 'Collapse group'}
+              {t(collapsed ? 'Expand group' : 'Collapse group')}
             </MenuItem>
             <MenuItem
               data-testid={`tab-group-menu-rename-${row.groupId}`}
@@ -381,11 +395,11 @@ export default observer((props: Props) => {
                 closeMenu()
               }}
             >
-              Edit group…
+              {t('Edit group…')}
             </MenuItem>
           </>
         )}
-        {canMutateGroups && (
+        {menu.open && canMutateGroups && (
           <>
             {duplicatedTabsToRemoveInGroup > 0 && (
               <>
@@ -397,8 +411,10 @@ export default observer((props: Props) => {
                     onCleanDuplicatesInGroup()
                   }}
                 >
-                  Close {duplicatedTabsToRemoveInGroup} duplicate
-                  {duplicatedTabsToRemoveInGroup > 1 ? ' tabs' : ' tab'}
+                  {plural(duplicatedTabsToRemoveInGroup, {
+                    one: 'Close {count} duplicate tab',
+                    other: 'Close {count} duplicate tabs',
+                  })}
                 </MenuItem>
               </>
             )}
@@ -410,7 +426,7 @@ export default observer((props: Props) => {
                 onUngroup()
               }}
             >
-              Ungroup tabs
+              {t('Ungroup tabs')}
             </MenuItem>
           </>
         )}
@@ -420,7 +436,7 @@ export default observer((props: Props) => {
           anchorEl={editorAnchorEl}
           groupId={row.groupId}
           initialColor={groupColorId}
-          initialTitle={tabGroup?.title || row.title || ''}
+          initialTitle={tabGroup?.title ?? ''}
           open={Boolean(editorAnchorEl)}
           onClose={() => setEditorAnchorEl(null)}
           onRename={(title) => {

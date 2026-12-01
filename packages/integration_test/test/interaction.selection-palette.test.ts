@@ -111,13 +111,41 @@ test('focus shortcut returns to the caller and Clear leaves a usable base contro
 test('searches actions, keeps native editing local and routes modifier actions from format steps', async () => {
   await select(0)
   await focusActions()
+  await expect(query()).not.toHaveAttribute('aria-activedescendant', /.+/)
+  await query().fill('copy')
+  const copyLinks = panel().getByRole('option', { name: /^Copy links/ })
+  await expect(copyLinks).toHaveAttribute('aria-selected', 'true')
+  await panel()
+    .getByRole('option', { name: /^Copy titles/ })
+    .first()
+    .hover()
+  await query().press('Shift+ArrowDown')
+  await expect(copyLinks).toHaveAttribute('aria-selected', 'true')
+  await query().press('Enter')
+  await expect(
+    page.getByText('Copied URL of 1 tab', { exact: true }),
+  ).toBeVisible()
+  await query().fill('')
   await query().pressSequentially('reload')
   await expect(query()).toHaveValue('reload')
   await expect(panel().getByRole('option', { name: /^Reload/ })).toBeVisible()
   await expect(row(0).getByRole('checkbox')).toBeChecked()
-  await query().fill('copy as')
-  await panel().getByRole('option', { name: 'Copy as…', exact: true }).click()
+  await query().fill('Copy as…')
+  const copyFormats = panel().getByRole('option', {
+    name: 'Copy as…',
+    exact: true,
+  })
+  await expect(copyFormats).toHaveAttribute('aria-selected', 'true')
+  await query().press('Enter')
   await expect(query()).toHaveAccessibleName('Search selection formats')
+  await expect(query()).toHaveValue('')
+  await expect(
+    panel().getByRole('option', { name: /^Copy as CSV/ }),
+  ).toHaveAttribute('aria-selected', 'true')
+  await query().fill('tsv')
+  await expect(
+    panel().getByRole('option', { name: /^Copy for spreadsheets/ }),
+  ).toHaveAttribute('aria-selected', 'true')
   // Install a browser API probe in this isolated test extension only.
   await page.evaluate(() => {
     const original = chrome.tabs.reload
@@ -151,9 +179,13 @@ test('searches actions, keeps native editing local and routes modifier actions f
 test('Escape backs out of formats before collapsing and modal palette returns to the handle', async () => {
   await select(0)
   await focusActions()
-  await query().fill('export')
+  await query().fill('export tsv')
   await query().press('Enter')
   await expect(panel().getByRole('option')).toHaveCount(4)
+  await expect(query()).toHaveValue('')
+  await expect(
+    panel().getByRole('option', { name: /^Export CSV/ }),
+  ).toHaveAttribute('aria-selected', 'true')
   await query().press('Escape')
   await expect(query()).toHaveAccessibleName('Search selected-tab actions')
   await page.keyboard.press('Alt+k')

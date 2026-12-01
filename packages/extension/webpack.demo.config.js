@@ -6,6 +6,7 @@ const { PurgeCSSPlugin } = require('purgecss-webpack-plugin')
 const glob = require('glob-all')
 const webpack = require('webpack')
 const extensionConfig = require('./webpack.config')
+const localeAssets = require('./utils/locale-assets')
 
 // This alias belongs only to this build. Extension bundles always use the real API.
 module.exports = () => {
@@ -64,6 +65,7 @@ module.exports = () => {
       ),
       new CopyWebpackPlugin({
         patterns: [
+          localeAssets(__dirname),
           { from: path.join(websiteRoot, 'style.css'), to: 'site/style.css' },
           {
             from: path.join(websiteRoot, 'assets/site-shell.js'),

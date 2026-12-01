@@ -21,7 +21,7 @@ import HistoryItemTab from 'components/Tab/HistoryItemTab'
 import HighlightNode from 'components/HighlightNode'
 import Tab from 'stores/Tab'
 import { HistoryItem } from 'stores/SearchStore'
-import { getNoun, openURL } from 'libs'
+import { openURL } from 'libs'
 import { getChromeTabGroupColor } from 'libs/chromeTabGroupColors'
 import { filterCommandOptions, type CommandOption } from './filterOptions'
 import { useCombobox } from 'components/ui/Combobox'
@@ -38,6 +38,8 @@ import { BrowserWindowIcon, SearchIcon } from 'icons/actionIcons'
 import { getWindowLabel } from 'libs/windowLabel'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { DEFAULT_CONTROL_SIZE } from 'libs/layoutMetrics'
+import { plural, t } from 'libs/translation'
+import { isImeKey } from 'libs/ime'
 
 const SEARCH_PLACEHOLDER = 'Search tabs or URLs'
 const SEARCH_HINT = '/ search · > commands'
@@ -50,6 +52,7 @@ const commandFilter = (options, { inputValue }) => {
 const buildGroupedTabSections = (
   tabs,
   tabGroupStore,
+  unnamedGroupTitle: string,
   minGroupMatchCount = 2,
 ) => {
   const sectionTabIds = new Set()
@@ -85,7 +88,7 @@ const buildGroupedTabSections = (
   const groupTitleCounts = new Map<string, number>()
   qualifyingGroupIds.forEach((groupId) => {
     const title = (
-      tabGroupStore.getTabGroup(groupId)?.title || 'Unnamed group'
+      tabGroupStore.getTabGroup(groupId)?.title || unnamedGroupTitle
     ).toLowerCase()
     groupTitleCounts.set(title, (groupTitleCounts.get(title) || 0) + 1)
   })
@@ -99,6 +102,7 @@ const buildGroupedTabSections = (
 
     emittedGroupIds.add(tab.groupId)
     const tabGroup = tabGroupStore.getTabGroup(tab.groupId)
+    const title = tabGroup?.title || unnamedGroupTitle
     const matchedTabs = groupedTabs.get(tab.groupId) || []
     matchedTabs.forEach((groupTab) => {
       sectionTabIds.add(groupTab.id)
@@ -108,11 +112,9 @@ const buildGroupedTabSections = (
         isDivider: true,
         dividerType: 'group',
         groupId: tab.groupId,
-        title: tabGroup?.title || 'Unnamed group',
+        title,
         windowTitle:
-          groupTitleCounts.get(
-            (tabGroup?.title || 'Unnamed group').toLowerCase(),
-          ) > 1
+          groupTitleCounts.get(title.toLowerCase()) > 1
             ? getWindowLabel(tab.win)
             : undefined,
         color: tabGroup?.color,
@@ -132,6 +134,7 @@ const getFilterOptions = (
   searchMatchModeRef,
   searchStore,
   hasStaleWindowSnapshot: boolean,
+  unnamedGroupTitle: string,
 ) => {
   if (isCommand) {
     return (options, state) => {
@@ -152,6 +155,7 @@ const getFilterOptions = (
       const { items: groupedTabs, sectionTabIds } = buildGroupedTabSections(
         tabs,
         tabGroupStore,
+        unnamedGroupTitle,
         1,
       )
       groupedSectionTabIdsRef.current = sectionTabIds
@@ -182,6 +186,7 @@ const getFilterOptions = (
     const { items: groupedTabs, sectionTabIds } = buildGroupedTabSections(
       matchedTabs,
       tabGroupStore,
+      unnamedGroupTitle,
       1,
     )
     groupedSectionTabIdsRef.current = sectionTabIds
@@ -280,7 +285,7 @@ const renderTabOption = (
               <span
                 className="inline-flex min-w-0 items-center gap-1 text-xs"
                 style={{ color: theme.palette.text.secondary }}
-                title={`Window: ${tab.windowTitle}`}
+                title={t('Window: {title}', { title: tab.windowTitle })}
                 data-testid={`search-group-window-${tab.groupId}`}
               >
                 <BrowserWindowIcon
@@ -296,17 +301,20 @@ const renderTabOption = (
             className="ml-2 text-xs shrink-0 opacity-70"
             style={{ color: theme.palette.text.secondary }}
           >
-            {tab.matchCount} {getNoun('tab', tab.matchCount)}
+            {plural(tab.matchCount, {
+              one: '{count} tab',
+              other: '{count} tabs',
+            })}
           </div>
         </div>
       )
     }
     return (
       <div className="flex items-center justify-between w-full h-full pl-2 font-bold border-t-2">
-        <div className="text-lg">{tab.title}</div>
+        <div className="text-lg">{t('History')}</div>
         <div className="text-sm text-right">
-          <div>Last visited time</div>
-          <div>Typed visits / All visits</div>
+          <div>{t('Last visited time')}</div>
+          <div>{t('Typed visits / All visits')}</div>
         </div>
       </div>
     )
@@ -524,6 +532,7 @@ const AutocompleteSearch = observer((props: Props) => {
 
   const groupedSectionTabIdsRef = useRef(new Set())
   const searchMatchModeRef = useRef<SearchMatchMode>('none')
+  const unnamedGroupTitle = t('Unnamed group')
   const filterOptions = useMemo(
     () =>
       getFilterOptions(
@@ -533,8 +542,15 @@ const AutocompleteSearch = observer((props: Props) => {
         searchMatchModeRef,
         searchStore,
         hasStaleWindowSnapshot,
+        unnamedGroupTitle,
       ),
-    [isCommand, tabGroupStore, searchStore, hasStaleWindowSnapshot],
+    [
+      isCommand,
+      tabGroupStore,
+      searchStore,
+      hasStaleWindowSnapshot,
+      unnamedGroupTitle,
+    ],
   )
 
   const filteredOptions = useMemo(() => {
@@ -691,7 +707,7 @@ const AutocompleteSearch = observer((props: Props) => {
       onKeyDown={(event) => {
         // Menus/details consume their own Escape. Once focus returns to a
         // result row, reset search exactly as when the input owns focus.
-        if (event.key !== 'Escape') return
+        if (event.key !== 'Escape' || isImeKey(event.nativeEvent)) return
         event.preventDefault()
         event.stopPropagation()
         handleEscape()
@@ -752,6 +768,7 @@ const AutocompleteSearch = observer((props: Props) => {
           value={inputProps.value}
           onChange={inputProps.onChange}
           onKeyDown={(event) => {
+            if (isImeKey(event.nativeEvent)) return
             const highlighted = filteredOptions[highlightedIndex]
             if (
               event.altKey &&
@@ -795,7 +812,7 @@ const AutocompleteSearch = observer((props: Props) => {
             !shortcutStore.dialogOpen &&
             !actionStore.paletteOpen
           }
-          placeholder={SEARCH_PLACEHOLDER}
+          placeholder={t(SEARCH_PLACEHOLDER)}
           aria-activedescendant={inputProps['aria-activedescendant']}
           aria-autocomplete={inputProps['aria-autocomplete']}
           aria-expanded={inputProps['aria-expanded']}
@@ -803,7 +820,7 @@ const AutocompleteSearch = observer((props: Props) => {
         />
         {query && (
           <ControlIconButton
-            aria-label="Clear search"
+            aria-label={t('Clear search')}
             controlSize="compact"
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => {
@@ -818,7 +835,9 @@ const AutocompleteSearch = observer((props: Props) => {
             <CloseIcon fontSize={16} />
           </ControlIconButton>
         )}
-        {!query && <span className="toolbar-search-hint">{SEARCH_HINT}</span>}
+        {!query && (
+          <span className="toolbar-search-hint">{t(SEARCH_HINT)}</span>
+        )}
       </div>
 
       {/* Dropdown Paper */}
@@ -850,10 +869,10 @@ const AutocompleteSearch = observer((props: Props) => {
               style={{ color: theme.palette.text.secondary }}
             >
               {isCommand
-                ? 'No matching commands'
+                ? t('No matching commands')
                 : hasStaleWindowSnapshot
-                  ? 'Refresh to search open tabs'
-                  : 'No matching tabs'}
+                  ? t('Refresh to search open tabs')
+                  : t('No matching tabs')}
             </div>
           ) : (
             <VariableSizeList

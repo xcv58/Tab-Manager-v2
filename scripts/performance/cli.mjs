@@ -39,6 +39,7 @@ const { positionals, values } = parseArgs({
     },
     samples: { type: 'string', default: '7' },
     'drag-samples': { type: 'string', default: '3' },
+    'localized-startup': { type: 'boolean' },
     tabs: { type: 'string', default: '100,1000,5000' },
     executable: { type: 'string' },
     help: { type: 'boolean' },
@@ -76,7 +77,7 @@ async function main() {
   const command = positionals[0]
   if (values.help || !command) {
     console.log(
-      `Performance history (no test runner)\n\n  build [--input FILE_OR_RUNS_DIR] [--output dist/performance]\n  preview [--input FILE_OR_RUNS_DIR] [--port 8780]\n  collect [--id ID] [--status candidate|released] [--tag vX.Y.Z]\n  compare [--head REF] [--base auto|REF] [--samples 7] [--drag-samples 3]\n          [--reference REF] [--revisions REF,REF,...]\n          [--tabs 100,1000,5000] [--executable CHROME_PATH]\n  archive --input FILE_OR_RUNS_DIR\n\ncollect requires current pnpm build + pnpm zip output.\ncompare builds frozen revisions plus a fixed reference and runs isolated browser profiling.\nDefault output: .tmp/performance-results (collect/compare).\nDefault records: notes/performance/runs. Records are immutable.\n`,
+      `Performance history (no test runner)\n\n  build [--input FILE_OR_RUNS_DIR] [--output dist/performance]\n  preview [--input FILE_OR_RUNS_DIR] [--port 8780]\n  collect [--id ID] [--status candidate|released] [--tag vX.Y.Z]\n  compare [--head REF] [--base auto|REF] [--samples 7] [--drag-samples 3]\n          [--reference REF] [--revisions REF,REF,...]\n          [--tabs 100,1000,5000] [--localized-startup] [--executable CHROME_PATH]\n  archive --input FILE_OR_RUNS_DIR\n\ncollect requires current pnpm build + pnpm zip output.\ncompare builds frozen revisions plus a fixed reference and runs isolated browser profiling.\nDefault output: .tmp/performance-results (collect/compare).\nDefault records: notes/performance/runs. Records are immutable.\n`,
     )
     return
   }

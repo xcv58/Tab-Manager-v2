@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useMemo, useState } from 'react'
+import React, { useRef, useEffect, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useAppTheme } from 'libs/appTheme'
 import { contextMenuHandlers } from 'components/hooks/useActionMenu'
@@ -6,7 +6,7 @@ import SelectAll from 'components/Window/SelectAll'
 import CloseButton from 'components/CloseButton'
 import RowActionSlot from 'components/RowActionSlot'
 import RowActionRail from 'components/RowActionRail'
-import { getNoun } from 'libs'
+import { plural, t } from 'libs/translation'
 import classNames from 'classnames'
 import HideToggle from './HideToggle'
 import WindowActionsMenu from './WindowActionsMenu'
@@ -34,29 +34,22 @@ export default observer((props: Props) => {
   const { className, win, dropOverlay = false } = props
   const { tabs, activate, invisibleTabs, hide, toggleHide, isFocused } = win
   const { length } = tabs
-  const text = `${length} ${getNoun('tab', length)}`
+  const text = plural(length, { one: '{count} tab', other: '{count} tabs' })
   const invisibleLength = invisibleTabs.length
   const [titleDisplayMode, setTitleDisplayMode] = useState<
     'full' | 'compact' | 'minimal'
   >('full')
-  const hiddenText = useMemo(() => {
-    if (hide || invisibleLength <= 0) {
-      return ''
-    }
-    if (titleDisplayMode === 'full') {
-      return ` / ${invisibleLength} hidden`
-    }
-    if (titleDisplayMode === 'compact') {
-      return ` · ${invisibleLength}h`
-    }
-    return ''
-  }, [hide, invisibleLength, titleDisplayMode])
-  const fullTitleText = useMemo(() => {
-    if (hide || invisibleLength <= 0) {
-      return text
-    }
-    return `${text} / ${invisibleLength} hidden`
-  }, [hide, invisibleLength, text])
+  const hasHiddenTabs = !hide && invisibleLength > 0
+  const fullHiddenText = hasHiddenTabs
+    ? t(' / {count} hidden', { count: invisibleLength })
+    : ''
+  const hiddenText =
+    titleDisplayMode === 'full'
+      ? fullHiddenText
+      : titleDisplayMode === 'compact' && hasHiddenTabs
+        ? t(' · {count}h', { count: invisibleLength })
+        : ''
+  const fullTitleText = text + fullHiddenText
   const needsTooltip =
     !hide && invisibleLength > 0 && titleDisplayMode !== 'full'
   useEffect(() => {
@@ -200,11 +193,11 @@ export default observer((props: Props) => {
             <WindowActionsMenu win={win} />
           </RowActionSlot>
           <RowActionSlot visible>
-            <Tooltip title="Close window">
+            <Tooltip title={t('Close window')}>
               <span className="inline-flex">
                 <CloseButton
                   onClick={() => props.win.close()}
-                  aria-label="Close window"
+                  aria-label={t('Close window')}
                   size="compact"
                   tone="danger"
                 />

@@ -5,6 +5,7 @@ import {
   type TabTooltipTitleLines,
   type TabTooltipUrlLines,
 } from 'libs/tabTooltip'
+import { normalizeLanguagePreference } from 'libs/language'
 
 const storageKey = 'tab-manager-v2:demo-preferences:v1'
 const booleanKeys = [
@@ -46,6 +47,8 @@ export const sanitizePreferences = (
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const source = value as Record<string, unknown>
   const settings: Record<string, unknown> = {}
+  if ('language' in source)
+    settings.language = normalizeLanguagePreference(source.language)
   if (
     TAB_TOOLTIP_TITLE_LINES.includes(
       source.tabTooltipTitleLines as TabTooltipTitleLines,

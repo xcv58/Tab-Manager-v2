@@ -4,6 +4,7 @@ import { Fade } from 'components/ui/Transition'
 import { OverlayContainerContext } from './OverlayContainer'
 import { useAppTheme } from 'libs/appTheme'
 import { isSafari } from 'libs/browserCapabilities'
+import { isImeKey } from 'libs/ime'
 
 const openDialogStack: HTMLDivElement[] = []
 
@@ -126,7 +127,7 @@ export default function Dialog({
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.defaultPrevented || !isTopmostDialog()) {
+      if (e.defaultPrevented || isImeKey(e) || !isTopmostDialog()) {
         return
       }
 

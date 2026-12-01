@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import { HelpIcon } from 'icons/materialIcons'
@@ -11,12 +12,12 @@ const TITLE = 'Show shortcut hints'
 export default observer(() => {
   const { shortcutStore } = useStore()
   return (
-    <Tooltip title={TITLE} enterDelay={TOOLTIP_DELAY}>
+    <Tooltip title={t(TITLE)} enterDelay={TOOLTIP_DELAY}>
       <div className="flex">
         <IconButton
           onClick={() => shortcutStore.openDialog()}
           className="focus:outline-none"
-          aria-label={TITLE}
+          aria-label={t(TITLE)}
         >
           <HelpIcon />
         </IconButton>

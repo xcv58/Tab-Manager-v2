@@ -5,19 +5,20 @@ import type Focusable from './Focusable'
 import type Tab from './Tab'
 import {
   browser,
-  getNoun,
   openFullTabManager,
   openInNewTab,
   openOrTogglePopup,
 } from 'libs'
 import { isLitePopupMode } from 'libs/litePopup'
 import type { TabFileFormat } from 'libs/tabExport'
+import { getTabSelectionLabel } from 'libs/tabSelectionLabel'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
 import TabGroupRow from './TabGroupRow'
 import { getWindowLabel } from 'libs/windowLabel'
 import { getMountedTabDetailsSurface } from 'libs/tabTooltip'
 import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
+import { englishTranslation, getTranslation, t } from 'libs/translation'
 
 export type ActionMenuAnchor = {
   key: string
@@ -71,6 +72,8 @@ export type PaletteCommand = {
   id: string
   icon: PaletteIconName
   label: string
+  selectionLabel?: string
+  menuLabel?: string
   section: string
   detail?: string
   groupColor?: string
@@ -105,6 +108,9 @@ const commandsWithoutWindowSnapshot = new Set([
   'clear-selection',
 ])
 
+const spreadsheetLabel = 'spreadsheets (TSV)'
+const spreadsheetAliases = 'tab separated values excel sheets table'
+
 const copyFormats: Array<{
   format: TabFileFormat
   icon: PaletteIconName
@@ -122,9 +128,9 @@ const copyFormats: Array<{
   {
     format: 'tsv',
     icon: 'tsv',
-    label: 'spreadsheets (TSV)',
+    label: spreadsheetLabel,
     detail: 'Tab-separated table for spreadsheet columns',
-    aliases: 'tab separated values excel sheets table',
+    aliases: spreadsheetAliases,
   },
   {
     format: 'json',
@@ -198,12 +204,13 @@ export default class ActionStore {
 
   getLiteCommands = (
     tab = this.store.focusStore.focusedTab,
+    { t } = getTranslation(),
   ): PaletteCommand[] => {
     const commands: PaletteCommand[] = [
       {
         id: 'search',
         icon: 'search',
-        label: 'Search tabs',
+        label: t('Search tabs'),
         section: 'Application',
         afterClose: true,
         run: this.store.searchStore.focus,
@@ -211,35 +218,38 @@ export default class ActionStore {
       {
         id: 'open-full-mode',
         icon: 'window',
-        label: 'Open full Tab Manager',
+        label: t('Open full Tab Manager'),
         detail: isSafari
-          ? 'See all available windows and manage selected tabs'
-          : 'Organize, group, move and export tabs in full view',
+          ? t('See all available windows and manage selected tabs')
+          : t('Organize, group, move and export tabs in full view'),
         aliases: isSafari
-          ? 'full view windows tabs settings export'
-          : 'organize group move sort bulk export csv tsv json markdown selection',
+          ? t('full view windows tabs settings export')
+          : t(
+              'organize group move sort bulk export csv tsv json markdown selection',
+            ),
         section: 'Application',
         run: () => this.openFullView(),
       },
       {
         id: 'settings-full',
         icon: 'settings',
-        label: 'Settings in full view',
+        label: t('Settings in full view'),
         section: 'Application',
         run: () => this.openFullView('settings'),
       },
       {
         id: 'help-full',
         icon: 'keyboard',
-        label: 'Keyboard shortcuts in full view',
+        label: t('Keyboard shortcuts in full view'),
         section: 'Application',
         run: () => this.openFullView('shortcuts'),
       },
       {
         id: 'theme',
         icon: 'theme',
-        label: 'Change appearance',
+        label: t('Cycle theme'),
         section: 'Application',
+        aliases: t('theme system dark light appearance'),
         run: this.store.userStore.selectNextTheme,
       },
     ]
@@ -249,7 +259,7 @@ export default class ActionStore {
       {
         id: 'activate-tab',
         icon: 'tab',
-        label: 'Go to this tab',
+        label: t('Go to this tab'),
         section: 'This tab',
         afterClose: true,
         run: () => tab.activate(),
@@ -257,48 +267,48 @@ export default class ActionStore {
       {
         id: 'reload-tab',
         icon: 'reload',
-        label: 'Reload this tab',
+        label: t('Reload this tab'),
         section: 'This tab',
         run: tab.reload,
       },
       {
         id: 'pin-tab',
         icon: tab.pinned ? 'unpin' : 'pin',
-        label: tab.pinned ? 'Unpin this tab' : 'Pin this tab',
+        label: tab.pinned ? t('Unpin this tab') : t('Pin this tab'),
         section: 'This tab',
         run: tab.togglePin,
       },
       {
         id: 'copy-tab',
         icon: 'url',
-        label: 'Copy this tab’s URL',
+        label: t('Copy this tab’s URL'),
         section: 'This tab',
         run: () => this.copyTabUrl(tab),
       },
       {
         id: 'copy-title-tab',
         icon: 'title',
-        label: 'Copy this tab’s title',
+        label: t('Copy this tab’s title'),
         section: 'This tab',
         run: () => this.copyTabTitle(tab),
       },
       {
         id: 'copy-title-url-tab',
         icon: 'title-url',
-        label: 'Copy this tab’s title and URL',
+        label: t('Copy this tab’s title and URL'),
         section: 'This tab',
         run: () => this.copyTabTitleAndUrl(tab),
       },
       {
         id: 'tab-details',
         icon: 'details',
-        label: 'Show this tab’s title and URL',
+        label: t('Show this tab’s title and URL'),
         section: 'This tab',
         afterClose: true,
         disabledReason: !this.store.userStore.showTabTooltip
-          ? 'Enable tab tooltips in Settings first'
+          ? t('Enable tab tooltips in Settings first')
           : !surface
-            ? 'Find this tab in search first'
+            ? t('Find this tab in search first')
             : undefined,
         run: () => {
           if (surface) this.store.hoverStore.openTooltip(tab.id, true, surface)
@@ -307,7 +317,7 @@ export default class ActionStore {
       {
         id: 'close-tab',
         icon: 'close',
-        label: 'Close this tab',
+        label: t('Close this tab'),
         section: 'This tab',
         danger: true,
         run: tab.remove,
@@ -593,7 +603,7 @@ export default class ActionStore {
       await this.execute({
         id: 'retry-move',
         icon: 'move',
-        label: 'Retry move',
+        label: t('Retry move'),
         section: 'Selected tabs',
         moveTarget: failed.target,
         run: () => this.runMove(failed.target),
@@ -621,7 +631,7 @@ export default class ActionStore {
     return this.execute({
       id: before ? 'move-before' : 'move-after',
       icon: before ? 'up' : 'down',
-      label: before ? 'Move before this tab' : 'Move after this tab',
+      label: before ? t('Move before this tab') : t('Move after this tab'),
       section: 'Focused tab',
       moveTarget: target,
       run: () => this.runMove(target),
@@ -641,11 +651,9 @@ export default class ActionStore {
   copyTabTitleAndUrl = (tab: Tab) => this.store.copyTabs([tab], 'title-url')
 
   chooseFormat = (action: 'copy' | 'export') => {
-    const formatQuery =
-      this.query.match(/\b(csv|tsv|json|markdown|spreadsheet)\b/i)?.[0] || ''
     this.formatAction = action
     this.choosingDestination = false
-    this.query = formatQuery
+    this.query = ''
     this.feedback = ''
   }
 
@@ -720,8 +728,9 @@ export default class ActionStore {
 
   getCommands = (
     options: { includeSteps?: boolean; selectionOnly?: boolean } = {},
+    translation = getTranslation(),
   ) =>
-    this.getUnfilteredCommands(options).filter(
+    this.getUnfilteredCommands(options, translation).filter(
       (command) =>
         isSupportedCommand(command.id) && this.canUseCommand(command.id),
     )
@@ -734,17 +743,38 @@ export default class ActionStore {
     return this.getCommands({ selectionOnly: true })
   }
 
+  get englishCommandsById() {
+    return new Map(
+      this.getCommands({}, englishTranslation).map((command) => [
+        command.id,
+        command,
+      ]),
+    )
+  }
+
+  get englishSelectionCommandsById() {
+    return new Map(
+      this.getCommands({ selectionOnly: true }, englishTranslation).map(
+        (command) => [command.id, command],
+      ),
+    )
+  }
+
   get selectionControls(): PaletteCommand[] {
+    return this.getSelectionControls()
+  }
+
+  getSelectionControls({ t } = getTranslation()): PaletteCommand[] {
     const { tabStore, searchStore } = this.store
     return [
       {
         id: 'clear-selection',
         icon: 'deselect',
-        label: 'Clear selection',
+        label: t('Clear selection'),
         section: 'Selection',
-        aliases: 'deselect unselect none',
+        aliases: t('deselect unselect none'),
         disabledReason: !tabStore.selection.size
-          ? 'Select tabs first'
+          ? t('Select tabs first')
           : undefined,
         run: tabStore.unselectAll,
       },
@@ -752,23 +782,24 @@ export default class ActionStore {
         id: 'invert-selection',
         icon: 'invert',
         label: searchStore.queryActive
-          ? 'Invert selection of matching tabs'
-          : 'Invert selection',
+          ? t('Invert selection of matching tabs')
+          : t('Invert selection'),
         section: 'Selection',
         shortcut: 'Ctrl U',
         disabledReason: !searchStore.matchedTabs.length
-          ? 'No tabs to select'
+          ? t('No tabs to select')
           : undefined,
         run: searchStore.invertSelect,
       },
     ]
   }
 
-  getUnfilteredCommands({
-    selectionOnly = false,
-    includeSteps = true,
-  } = {}): PaletteCommand[] {
-    if (this.liteMode) return this.getLiteCommands()
+  getUnfilteredCommands(
+    { selectionOnly = false, includeSteps = true } = {},
+    translation = getTranslation(),
+  ): PaletteCommand[] {
+    const { t, plural } = translation
+    if (this.liteMode) return this.getLiteCommands(undefined, translation)
     const {
       tabStore,
       focusStore,
@@ -781,7 +812,10 @@ export default class ActionStore {
       tabGroupStore,
     } = this.store
     const count = tabStore.selection.size
-    const selectedScope = `${count} selected ${getNoun('tab', count)}`
+    const selectedScope = plural(count, {
+      one: '{count} selected tab',
+      other: '{count} selected tabs',
+    })
     const copySources =
       selectionOnly && !count
         ? []
@@ -792,32 +826,43 @@ export default class ActionStore {
     const copyScope = count
       ? selectedScope
       : focusStore.focusedTab
-        ? 'this tab'
+        ? t('this tab')
         : focusStore.focusedItem instanceof TabGroupRow
-          ? 'this group'
+          ? t('this group')
           : focusStore.focusedWindow
-            ? 'this window'
-            : 'selected tabs'
+            ? t('this window')
+            : t('selected tabs')
     const copyReason = !copySources.length
-      ? 'Select tabs or focus a tab, group or window'
+      ? t('Select tabs or focus a tab, group or window')
       : undefined
-    const selectionReason = !count ? 'Select tabs first' : undefined
+    const selectionReason = !count ? t('Select tabs first') : undefined
     const moveReason = dragStore.pendingWindowEdgeDrop
-      ? 'A tab move is already in progress'
+      ? t('A tab move is already in progress')
       : selectionReason
+    const spreadsheetSearchTerms = `${t(spreadsheetLabel)} ${t(
+      spreadsheetAliases,
+    )} Microsoft Excel Google Sheets`
     if (includeSteps && this.formatAction) {
       const exporting = this.formatAction === 'export'
       return copyFormats.map((option) => ({
         id: `${this.formatAction}-${option.format}`,
         icon: option.icon,
         label: exporting
-          ? `Export ${option.format === 'markdown' ? 'Markdown' : option.format.toUpperCase()}`
+          ? t('Export {format}', {
+              format:
+                option.format === 'markdown'
+                  ? 'Markdown'
+                  : option.format.toUpperCase(),
+            })
           : option.format === 'tsv'
-            ? `Copy for ${option.label}`
-            : `Copy as ${option.label}`,
-        detail: option.detail,
-        aliases: option.aliases,
-        section: `${exporting ? 'Export' : 'Copy'} ${copyScope}`,
+            ? t('Copy for {format}', { format: t(option.label) })
+            : t('Copy as {format}', { format: t(option.label) }),
+        detail: t(option.detail),
+        aliases:
+          option.format === 'tsv' ? spreadsheetSearchTerms : t(option.aliases),
+        section: t(exporting ? 'Export {scope}' : 'Copy {scope}', {
+          scope: copyScope,
+        }),
         disabledReason: copyReason,
         keepOpen: true,
         run: () => {
@@ -829,7 +874,6 @@ export default class ActionStore {
       }))
     }
     if (includeSteps && this.choosingDestination) {
-      const windowTitle = getWindowLabel
       const windows = new Map(windowStore.windows.map((win) => [win.id, win]))
       // Group metadata includes collapsed groups whose tab rows are hidden.
       const groups: PaletteCommand[] = Array.from(
@@ -839,15 +883,30 @@ export default class ActionStore {
         .map((group) => {
           const parent = windows.get(group.windowId)!
           const tabs = tabGroupStore.getTabsForGroup(group.id)
-          const parentTitle = windowTitle(parent)
+          const parentTitle = getWindowLabel(parent, t)
           return {
             id: `move-group-${group.id}`,
             icon: 'group',
             groupColor: group.color,
-            label: group.title || 'Unnamed group',
-            detail: `${parentTitle} · ${tabs.length} ${getNoun('tab', tabs.length)}${group.collapsed ? ' · Collapsed' : ''}`,
+            label: group.title || t('Unnamed group'),
+            detail: [
+              parentTitle,
+              plural(tabs.length, {
+                one: '{count} tab',
+                other: '{count} tabs',
+              }),
+              group.collapsed && t('Collapsed'),
+            ]
+              .filter(Boolean)
+              .join(' · '),
             section: 'Groups · Add to group',
-            aliases: `${parentTitle} ${group.color}${group.collapsed ? ' collapsed' : ''}`,
+            aliases: [
+              parentTitle,
+              t(group.color),
+              group.collapsed && t('Collapsed'),
+            ]
+              .filter(Boolean)
+              .join(' '),
             disabledReason: moveReason || dragStore.getGroupMoveHint(group.id),
             moveTarget: { kind: 'group', id: group.id },
             run: () => this.runMove({ kind: 'group', id: group.id }),
@@ -857,9 +916,20 @@ export default class ActionStore {
         (win) => ({
           id: `move-window-${win.id}`,
           icon: 'window',
-          label: windowTitle(win),
-          detail: `${win.tabs.length} ${getNoun('tab', win.tabs.length)}${focusStore.focusedWindow?.id === win.id ? ' · Current window' : ''}`,
-          section: `Windows · Move to ${this.destinationEdge}`,
+          label: getWindowLabel(win, t),
+          detail: [
+            plural(win.tabs.length, {
+              one: '{count} tab',
+              other: '{count} tabs',
+            }),
+            focusStore.focusedWindow?.id === win.id && t('Current window'),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          section:
+            this.destinationEdge === 'beginning'
+              ? 'Windows · Move to beginning'
+              : 'Windows · Move to end',
           aliases: win.tabs
             .slice(0, 3)
             .map((tab) => tab.url)
@@ -892,42 +962,47 @@ export default class ActionStore {
         {
           id: 'reload-selection',
           icon: 'reload',
-          label: `Reload ${selectedScope}`,
+          label: t('Reload {scope}', { scope: selectedScope }),
+          selectionLabel: t('Reload'),
           section: 'Selected tabs',
-          aliases: 'refresh',
+          aliases: t('refresh'),
           shortcut: 'Ctrl R',
           run: this.store.reload,
         },
         {
           id: 'copy-selection',
           icon: 'url',
-          label: `Copy URLs of ${selectedScope}`,
+          label: t('Copy URLs of {scope}', { scope: selectedScope }),
+          selectionLabel: t('Copy links'),
           section: 'Selected tabs',
-          aliases: 'clipboard links',
+          aliases: t('clipboard links'),
           shortcut: 'c → c',
           run: () => this.store.copyTabs(tabStore.sources, 'url'),
         },
         {
           id: 'copy-titles-selection',
           icon: 'title',
-          label: `Copy titles of ${selectedScope}`,
+          label: t('Copy titles of {scope}', { scope: selectedScope }),
+          selectionLabel: t('Copy titles'),
           section: 'Selected tabs',
-          aliases: 'clipboard names',
+          aliases: t('clipboard names'),
           run: () => this.store.copyTabs(tabStore.sources, 'title'),
         },
         {
           id: 'copy-titles-urls-selection',
           icon: 'title-url',
-          label: `Copy titles and URLs of ${selectedScope}`,
+          label: t('Copy titles and URLs of {scope}', { scope: selectedScope }),
+          selectionLabel: t('Copy titles and links'),
           section: 'Selected tabs',
-          aliases: 'clipboard names links',
+          aliases: t('clipboard names links'),
           shortcut: 'c → t',
           run: () => this.store.copyTabs(tabStore.sources, 'title-url'),
         },
         {
           id: 'new-window-selection',
           icon: 'new-window',
-          label: `Move ${selectedScope} to a new window`,
+          label: t('Move {scope} to a new window', { scope: selectedScope }),
+          selectionLabel: t('Move to new window'),
           section: 'Selected tabs',
           shortcut: 'Shift N',
           disabledReason: moveReason,
@@ -936,7 +1011,8 @@ export default class ActionStore {
         {
           id: 'pin-selection',
           icon: 'pin',
-          label: `Toggle pin for ${selectedScope}`,
+          label: t('Toggle pin for {scope}', { scope: selectedScope }),
+          selectionLabel: t('Toggle pin'),
           section: 'Selected tabs',
           shortcut: 'Ctrl P',
           run: this.store.togglePin,
@@ -944,7 +1020,11 @@ export default class ActionStore {
         {
           id: 'close-selection',
           icon: 'close',
-          label: `Close ${selectedScope}`,
+          label: t('Close {scope}', { scope: selectedScope }),
+          selectionLabel: plural(count, {
+            one: 'Close {count} tab',
+            other: 'Close {count} tabs',
+          }),
           section: 'Selected tabs',
           danger: true,
           shortcut: 'd → d',
@@ -956,10 +1036,12 @@ export default class ActionStore {
       {
         id: 'copy-format-selection',
         icon: 'copy',
-        label: `Copy ${copyScope} as…`,
+        label: t('Copy {scope} as…', { scope: copyScope }),
+        selectionLabel: t('Copy as…'),
         section: count ? 'Selected tabs' : 'Selection',
-        aliases:
+        aliases: `${t(
           'copy csv copy tsv spreadsheet copy json copy markdown clipboard table',
+        )} ${spreadsheetSearchTerms}`,
         disabledReason: copyReason,
         keepOpen: true,
         run: () => this.chooseFormat('copy'),
@@ -967,10 +1049,12 @@ export default class ActionStore {
       {
         id: 'export-selection',
         icon: 'export',
-        label: `Export ${copyScope}…`,
+        label: t('Export {scope}…', { scope: copyScope }),
+        selectionLabel: t('Export…'),
         section: count ? 'Selected tabs' : 'Selection',
-        aliases:
+        aliases: `${t(
           'export csv export tsv export json export markdown download file save',
+        )} ${spreadsheetSearchTerms}`,
         disabledReason: copyReason,
         keepOpen: true,
         run: () => this.chooseFormat('export'),
@@ -979,17 +1063,21 @@ export default class ActionStore {
     commands.push({
       id: 'move-selection',
       icon: 'move',
-      label: count ? `Move ${selectedScope} to…` : 'Move selected tabs to…',
+      label: count
+        ? t('Move {scope} to…', { scope: selectedScope })
+        : t('Move selected tabs to…'),
+      selectionLabel: t('Move to window or group…'),
       section: count ? 'Selected tabs' : 'Selection',
       disabledReason: moveReason,
       keepOpen: true,
-      aliases: 'window group destination send',
+      aliases: t('window group destination send'),
       run: () => {
         this.choosingDestination = true
         this.query = ''
       },
     })
-    if (selectionOnly) return [...commands, ...this.selectionControls]
+    const selectionControls = this.getSelectionControls(translation)
+    if (selectionOnly) return [...commands, ...selectionControls]
     const duplicateCount = windowStore.getDuplicateTabsToRemoveCount()
     const hasTabs = windowStore.windows.some((window) => window.tabs?.length)
     if (tab) {
@@ -997,56 +1085,56 @@ export default class ActionStore {
         {
           id: 'reload-tab',
           icon: 'reload',
-          label: 'Reload this tab',
+          label: t('Reload this tab'),
           section: 'Focused tab',
-          aliases: 'refresh',
+          aliases: t('refresh'),
           run: tab.reload,
         },
         {
           id: 'copy-tab',
           icon: 'url',
-          label: 'Copy this tab’s URL',
+          label: t('Copy this tab’s URL'),
           section: 'Focused tab',
-          aliases: 'clipboard link',
+          aliases: t('clipboard link'),
           run: () => this.copyTabUrl(tab),
         },
         {
           id: 'copy-title-tab',
           icon: 'title',
-          label: 'Copy this tab’s title',
+          label: t('Copy this tab’s title'),
           section: 'Focused tab',
-          aliases: 'clipboard name',
+          aliases: t('clipboard name'),
           run: () => this.copyTabTitle(tab),
         },
         {
           id: 'copy-title-url-tab',
           icon: 'title-url',
-          label: 'Copy this tab’s title and URL',
+          label: t('Copy this tab’s title and URL'),
           section: 'Focused tab',
-          aliases: 'clipboard name link',
+          aliases: t('clipboard name link'),
           run: () => this.copyTabTitleAndUrl(tab),
         },
         {
           id: 'new-window-tab',
           icon: 'new-window',
-          label: 'Move this tab to a new window',
+          label: t('Move this tab to a new window'),
           section: 'Focused tab',
           disabledReason: dragStore.pendingWindowEdgeDrop
-            ? 'A tab move is already in progress'
+            ? t('A tab move is already in progress')
             : undefined,
           run: () => this.moveTabToNewWindow(tab),
         },
         {
           id: 'pin-tab',
           icon: tab.pinned ? 'unpin' : 'pin',
-          label: tab.pinned ? 'Unpin this tab' : 'Pin this tab',
+          label: tab.pinned ? t('Unpin this tab') : t('Pin this tab'),
           section: 'Focused tab',
           run: tab.togglePin,
         },
         {
           id: 'close-tab',
           icon: 'close',
-          label: 'Close this tab',
+          label: t('Close this tab'),
           section: 'Focused tab',
           danger: true,
           run: tab.remove,
@@ -1059,9 +1147,9 @@ export default class ActionStore {
         commands.push({
           id: 'ungroup-tab',
           icon: 'ungroup',
-          label: 'Remove this tab from its group',
+          label: t('Remove this tab from its group'),
           section: 'Focused tab',
-          aliases: 'ungroup',
+          aliases: t('ungroup'),
           run: () => tabGroupStore.ungroupTab(tab.id),
         })
       }
@@ -1072,9 +1160,12 @@ export default class ActionStore {
       commands.push({
         id: 'reload-group',
         icon: 'reload',
-        label: `Reload ${groupTabs.length} tabs in this group`,
+        label: plural(groupTabs.length, {
+          one: 'Reload {count} tab in this group',
+          other: 'Reload {count} tabs in this group',
+        }),
         section: 'Focused group',
-        aliases: 'refresh',
+        aliases: t('refresh'),
         run: () => Promise.all(groupTabs.map((tab) => tab.reload())),
       })
     }
@@ -1084,24 +1175,30 @@ export default class ActionStore {
         {
           id: 'sort-window',
           icon: 'sort',
-          label: `Sort ${win.tabs.length} tabs in this window`,
+          label: plural(win.tabs.length, {
+            one: 'Sort {count} tab in this window',
+            other: 'Sort {count} tabs in this window',
+          }),
           section: 'Focused window',
-          disabledReason: win.hide ? 'Expand this window first' : undefined,
+          disabledReason: win.hide ? t('Expand this window first') : undefined,
           run: () => arrangeStore.sortTabs(win.id),
         },
         {
           id: 'reload-window',
           icon: 'reload',
-          label: `Reload ${win.tabs.length} tabs in this window`,
+          label: plural(win.tabs.length, {
+            one: 'Reload {count} tab in this window',
+            other: 'Reload {count} tabs in this window',
+          }),
           section: 'Focused window',
-          disabledReason: win.hide ? 'Expand this window first' : undefined,
-          aliases: 'refresh',
+          disabledReason: win.hide ? t('Expand this window first') : undefined,
+          aliases: t('refresh'),
           run: win.reload,
         },
         {
           id: 'collapse-window',
           icon: win.hide ? 'expand' : 'collapse',
-          label: `${win.hide ? 'Expand' : 'Collapse'} this window`,
+          label: win.hide ? t('Expand this window') : t('Collapse this window'),
           section: 'Focused window',
           run: win.toggleHide,
         },
@@ -1111,50 +1208,60 @@ export default class ActionStore {
       {
         id: 'select-matching',
         icon: searchStore.allTabSelected ? 'deselect' : 'select',
-        label: `${searchStore.allTabSelected ? 'Deselect' : 'Select'} all ${searchStore.matchedTabs.length} ${searchStore.queryActive ? 'matching ' : ''}tabs`,
+        label: getTabSelectionLabel(
+          searchStore.matchedTabs.length,
+          searchStore.allTabSelected,
+          searchStore.queryActive,
+          plural,
+        ),
         section: 'Selection',
         disabledReason: !searchStore.matchedTabs.length
           ? searchStore.queryActive
-            ? 'No matching tabs'
-            : 'No tabs to select'
+            ? t('No matching tabs')
+            : t('No tabs to select')
           : undefined,
         run: () => searchStore.toggleSelectAll(),
       },
-      this.selectionControls[0],
+      selectionControls[0],
       {
         id: 'clean-duplicates',
         icon: 'clean-duplicates',
-        label: `Close ${duplicateCount} duplicate ${duplicateCount === 1 ? 'tab' : 'tabs'}`,
+        label: plural(duplicateCount, {
+          one: 'Close {count} duplicate tab',
+          other: 'Close {count} duplicate tabs',
+        }),
         section: 'Across windows',
-        aliases: 'clean duplicates deduplicate',
+        aliases: t('clean duplicates deduplicate'),
         danger: true,
-        disabledReason: !duplicateCount ? 'No duplicate tabs' : undefined,
+        disabledReason: !duplicateCount ? t('No duplicate tabs') : undefined,
         shortcut: 'Ctrl Shift C',
         run: () => windowStore.cleanDuplicatedTabs(),
       },
       {
         id: 'sort-all',
         icon: 'sort',
-        label: 'Sort tabs across windows',
+        label: t('Sort tabs within each window'),
         section: 'Across windows',
-        disabledReason: !hasTabs ? 'No tabs to sort' : undefined,
+        disabledReason: !hasTabs ? t('No tabs to sort') : undefined,
         shortcut: 'Ctrl S',
         run: () => arrangeStore.sortTabs(),
       },
       {
         id: 'cluster-all',
         icon: 'cluster',
-        label: 'Cluster ungrouped tabs by site and sort',
+        label: t(
+          'Gather ungrouped tabs by site across windows, then sort all tabs',
+        ),
         section: 'Across windows',
-        disabledReason: !hasTabs ? 'No tabs to organize' : undefined,
-        aliases: 'domain organize',
+        disabledReason: !hasTabs ? t('No tabs to organize') : undefined,
+        aliases: t('domain organize'),
         shortcut: 'Ctrl Shift S',
         run: () => arrangeStore.groupTabs(),
       },
       {
         id: 'sync',
         icon: 'sync',
-        label: isSafari ? 'Refresh Safari tabs' : 'Sync all windows',
+        label: isSafari ? t('Refresh Safari tabs') : t('Sync all windows'),
         section: 'Application',
         shortcut: 's',
         run: () => windowStore.syncAllWindows(),
@@ -1163,9 +1270,9 @@ export default class ActionStore {
         id: 'settings',
         afterClose: true,
         icon: 'settings',
-        label: 'Open Settings',
+        label: t('Open Settings'),
         section: 'Application',
-        aliases: 'preferences appearance',
+        aliases: t('preferences appearance'),
         shortcut: 'Ctrl ,',
         run: userStore.openDialog,
       },
@@ -1173,18 +1280,18 @@ export default class ActionStore {
         id: 'help',
         afterClose: true,
         icon: 'keyboard',
-        label: 'Show keyboard shortcuts',
+        label: t('Show keyboard shortcuts'),
         section: 'Application',
-        aliases: 'help hotkeys',
+        aliases: t('help hotkeys'),
         shortcut: '?',
         run: shortcutStore.openDialog,
       },
       {
         id: 'focus-toolbar',
         icon: 'keyboard',
-        label: 'Focus toolbar',
+        label: t('Focus toolbar'),
         section: 'Application',
-        aliases: 'selection palette actions dock',
+        aliases: t('selection palette actions dock'),
         shortcut: TOOLBAR_FOCUS_SHORTCUT_LABEL,
         afterClose: true,
         run: this.focusToolbar,
@@ -1192,10 +1299,18 @@ export default class ActionStore {
       {
         id: 'theme',
         icon: 'theme',
-        label: 'Change appearance',
-        detail: `Current: ${userStore.theme === 'system' ? 'System' : userStore.theme === 'dark' ? 'Dark' : 'Light'}`,
+        label: t('Cycle theme'),
+        detail: t('Current: {theme}', {
+          theme: t(
+            userStore.theme === 'system'
+              ? 'System'
+              : userStore.theme === 'dark'
+                ? 'Dark'
+                : 'Light',
+          ),
+        }),
         section: 'Application',
-        aliases: 'theme system dark light appearance',
+        aliases: t('theme system dark light appearance'),
         shortcut: 'Ctrl I',
         run: userStore.selectNextTheme,
       },
@@ -1207,32 +1322,32 @@ export default class ActionStore {
       ? tabGroupStore.getTabsForGroup(groupId)
       : []
     const groupReason = !tabGroupStore?.canMutateGroups?.()
-      ? 'Tab groups are unavailable in this browser'
+      ? t('Tab groups are unavailable in this browser')
       : !focusedGroup
-        ? 'Focus a grouped tab or group first'
+        ? t('Focus a grouped tab or group first')
         : undefined
     const creationTabs = count ? tabStore.sources : tab ? [tab] : []
     const createGroupReason = !tabGroupStore?.canMutateGroups?.()
-      ? 'Tab groups are unavailable in this browser'
+      ? t('Tab groups are unavailable in this browser')
       : !tabGroupStore.canCreateGroupFromTabs(creationTabs)
-        ? 'Select at least two tabs in the same window'
+        ? t('Select at least two tabs in the same window')
         : undefined
     const focusedLabel = tab
-      ? 'this tab'
+      ? t('this tab')
       : focusedItem instanceof TabGroupRow
-        ? 'this group'
+        ? t('this group')
         : win
-          ? 'this window'
-          : 'the focused item'
+          ? t('this window')
+          : t('the focused item')
     const containerLabel =
       focusedItem instanceof TabGroupRow || focusedGroup
-        ? 'this group'
-        : 'this window'
+        ? t('this group')
+        : t('this window')
     commands.push(
       {
         id: 'search',
         icon: 'search',
-        label: 'Search tabs',
+        label: t('Search tabs'),
         section: 'Application',
         shortcut: '/',
         afterClose: true,
@@ -1241,7 +1356,7 @@ export default class ActionStore {
       {
         id: 'open-app-tab',
         icon: 'window',
-        label: 'Open Tab Manager in a browser tab',
+        label: t('Open Tab Manager in a browser tab'),
         section: 'Application',
         shortcut: 'Ctrl O',
         run: openInNewTab,
@@ -1249,7 +1364,9 @@ export default class ActionStore {
       {
         id: 'open-full-mode',
         icon: 'new-window',
-        label: isSafari ? 'Open Tab Manager window' : 'Open full feature mode',
+        label: isSafari
+          ? t('Open Tab Manager window')
+          : t('Open full feature mode'),
         section: 'Application',
         shortcut: isSafari ? 'Ctrl T' : undefined,
         run: openOrTogglePopup,
@@ -1258,25 +1375,25 @@ export default class ActionStore {
       {
         id: 'select-all-matching',
         icon: 'select',
-        label: 'Select all matching tabs',
+        label: t('Select all matching tabs'),
         section: 'Selection',
         shortcut: 'Ctrl M',
         disabledReason: !searchStore.matchedTabs.length
-          ? 'No matching tabs'
+          ? t('No matching tabs')
           : undefined,
         run: () => searchStore.selectAll(),
       },
       {
         id: 'select-focused',
         icon: 'select',
-        label: `Toggle selection for ${focusedLabel}`,
+        label: t('Toggle selection for {scope}', { scope: focusedLabel }),
         section: tab
           ? 'Focused tab'
           : focusedGroup
             ? 'Focused group'
             : 'Focused window',
         disabledReason: !focusedItem
-          ? 'Focus a tab, group or window first'
+          ? t('Focus a tab, group or window first')
           : undefined,
         shortcut: 'Space',
         run: () => focusStore.select(),
@@ -1284,13 +1401,13 @@ export default class ActionStore {
       {
         id: 'select-container',
         icon: 'select',
-        label: `Toggle selection in ${containerLabel}`,
+        label: t('Toggle selection in {scope}', { scope: containerLabel }),
         section:
           focusedItem instanceof TabGroupRow
             ? 'Focused group'
             : 'Focused window',
         disabledReason: !win
-          ? 'Focus a window or one of its tabs first'
+          ? t('Focus a window or one of its tabs first')
           : undefined,
         shortcut: 'Shift X',
         run: () => focusStore.selectWindow(),
@@ -1299,8 +1416,8 @@ export default class ActionStore {
         id: 'create-group',
         icon: 'group',
         label: count
-          ? `Create a group from ${selectedScope}`
-          : 'Create a group from selected tabs',
+          ? t('Create a group from {scope}', { scope: selectedScope })
+          : t('Create a group from selected tabs'),
         section: count ? 'Selected tabs' : 'Selection',
         disabledReason: createGroupReason,
         shortcut: 'Alt Shift G',
@@ -1309,33 +1426,33 @@ export default class ActionStore {
       {
         id: 'collapse-all',
         icon: 'collapse',
-        label: 'Collapse all windows',
+        label: t('Collapse all windows'),
         section: 'Across windows',
         shortcut: 'w → c',
         disabledReason: !windowStore.windows.length
-          ? 'No windows to collapse'
+          ? t('No windows to collapse')
           : undefined,
         run: () => this.store.hiddenWindowStore.updateHideForAllWindows(true),
       },
       {
         id: 'expand-all',
         icon: 'expand',
-        label: 'Expand all windows',
+        label: t('Expand all windows'),
         section: 'Across windows',
         shortcut: 'w → e',
         disabledReason: !windowStore.windows.length
-          ? 'No windows to expand'
+          ? t('No windows to expand')
           : undefined,
         run: () => this.store.hiddenWindowStore.updateHideForAllWindows(false),
       },
       {
         id: 'toggle-all-windows',
         icon: 'window',
-        label: 'Toggle collapse for all windows',
+        label: t('Toggle collapse for all windows'),
         section: 'Across windows',
         shortcut: 'w → t',
         disabledReason: !windowStore.windows.length
-          ? 'No windows to toggle'
+          ? t('No windows to toggle')
           : undefined,
         run: () => this.store.hiddenWindowStore.toggleHideForAllWindows(),
       },
@@ -1343,8 +1460,8 @@ export default class ActionStore {
         id: 'copy-comma',
         icon: 'url',
         label: count
-          ? `Copy URLs of ${selectedScope}, comma-separated`
-          : `Copy URLs in ${focusedLabel}, comma-separated`,
+          ? t('Copy URLs of {scope}, comma-separated', { scope: selectedScope })
+          : t('Copy URLs in {scope}, comma-separated', { scope: focusedLabel }),
         section: count
           ? 'Selected tabs'
           : tab
@@ -1355,7 +1472,7 @@ export default class ActionStore {
         shortcut: 'c → ,',
         disabledReason:
           !count && !focusedItem
-            ? 'Select tabs or focus a tab, group or window'
+            ? t('Select tabs or focus a tab, group or window')
             : undefined,
         run: () => this.store.copyTabsInfo({ delimiter: ', ' }),
       },
@@ -1372,7 +1489,7 @@ export default class ActionStore {
           id: 'activate-tab',
           afterClose: true,
           icon: 'tab',
-          label: 'Go to this tab',
+          label: t('Go to this tab'),
           section: 'Focused tab',
           shortcut: 'Enter',
           run: () => tab.activate(),
@@ -1380,13 +1497,13 @@ export default class ActionStore {
         {
           id: 'tab-details',
           icon: 'details',
-          label: 'Show this tab’s title and URL',
+          label: t('Show this tab’s title and URL'),
           section: 'Focused tab',
-          aliases: 'tooltip details inspect',
+          aliases: t('tooltip details inspect'),
           disabledReason: !userStore.showTabTooltip
-            ? 'Enable tab tooltips in Settings first'
+            ? t('Enable tab tooltips in Settings first')
             : !detailsSurface
-              ? 'Reveal this tab in the workspace or search results first'
+              ? t('Reveal this tab in the workspace or search results first')
               : undefined,
           shortcut: 'Alt Down',
           afterClose: true,
@@ -1398,33 +1515,38 @@ export default class ActionStore {
         {
           id: 'close-other-tabs',
           icon: 'close-others',
-          label: `Close ${Math.max(0, (tab.win?.tabs.length || 1) - 1)} other tabs in this window`,
+          label: plural(Math.max(0, (tab.win?.tabs.length || 1) - 1), {
+            one: 'Close {count} other tab in this window',
+            other: 'Close {count} other tabs in this window',
+          }),
           section: 'Focused tab',
           danger: true,
           disabledReason:
             (tab.win?.tabs.length || 0) < 2
-              ? 'No other tabs in this window'
+              ? t('No other tabs in this window')
               : undefined,
           run: () => tab.closeOtherTabs(),
         },
         {
           id: 'close-tab-duplicates',
           icon: 'clean-duplicates',
-          label: 'Close duplicates of this tab',
+          label: t('Close duplicates of this tab'),
           section: 'Focused tab',
           danger: true,
           disabledReason: !tab.isDuplicated
-            ? 'This tab has no duplicates'
+            ? t('This tab has no duplicates')
             : undefined,
           run: () => tab.closeDuplicatedTab(),
         },
         {
           id: 'bring-same-site',
           icon: 'cluster',
-          label: 'Bring ungrouped tabs from this site here',
+          label: t(
+            'Move ungrouped tabs from this site to the start of this window',
+          ),
           section: 'Focused tab',
           shortcut: 'Ctrl G',
-          aliases: 'domain gather cluster',
+          aliases: t('domain gather cluster'),
           run: () => focusStore.groupTab(),
         },
       )
@@ -1432,7 +1554,11 @@ export default class ActionStore {
       commands.push({
         id: 'close-window',
         icon: 'close-window',
-        label: `Close this window · ${win.tabs.length} tabs`,
+        label: plural(win.tabs.length, {
+          one: 'Close this window · {count} tab',
+          other: 'Close this window · {count} tabs',
+        }),
+        menuLabel: t('Close this window'),
         section: 'Focused window',
         danger: true,
         shortcut: 'Alt D',
@@ -1443,7 +1569,10 @@ export default class ActionStore {
         commands.push({
           id: 'reload-group',
           icon: 'reload',
-          label: `Reload ${focusedGroupTabs.length} tabs in this group`,
+          label: plural(focusedGroupTabs.length, {
+            one: 'Reload {count} tab in this group',
+            other: 'Reload {count} tabs in this group',
+          }),
           section: 'Focused group',
           run: () => Promise.all(focusedGroupTabs.map((item) => item.reload())),
         })
@@ -1451,7 +1580,9 @@ export default class ActionStore {
         {
           id: 'edit-group',
           icon: 'edit',
-          label: `Edit group “${focusedGroup.title || 'Unnamed group'}”`,
+          label: t('Edit group “{title}”', {
+            title: focusedGroup.title || t('Unnamed group'),
+          }),
           section: 'Focused group',
           disabledReason: groupReason,
           afterClose: true,
@@ -1462,7 +1593,9 @@ export default class ActionStore {
         {
           id: 'collapse-group',
           icon: focusedGroup.collapsed ? 'expand' : 'collapse',
-          label: `${focusedGroup.collapsed ? 'Expand' : 'Collapse'} this group`,
+          label: focusedGroup.collapsed
+            ? t('Expand this group')
+            : t('Collapse this group'),
           section: 'Focused group',
           disabledReason: groupReason,
           shortcut: 'Alt G',
@@ -1471,7 +1604,7 @@ export default class ActionStore {
         {
           id: 'ungroup-group',
           icon: 'ungroup',
-          label: 'Ungroup tabs in this group',
+          label: t('Ungroup tabs in this group'),
           section: 'Focused group',
           disabledReason: groupReason,
           shortcut: 'Alt U',
@@ -1480,7 +1613,11 @@ export default class ActionStore {
         {
           id: 'close-group',
           icon: 'close',
-          label: `Close this group · ${focusedGroupTabs.length} tabs`,
+          label: plural(focusedGroupTabs.length, {
+            one: 'Close {count} tab in this group',
+            other: 'Close all {count} tabs in this group',
+          }),
+          menuLabel: t('Close all tabs in this group'),
           section: 'Focused group',
           danger: true,
           run: () => {
@@ -1494,13 +1631,13 @@ export default class ActionStore {
         {
           id: 'clean-group-duplicates',
           icon: 'clean-duplicates',
-          label: 'Close duplicates in this group',
+          label: t('Close duplicates in this group'),
           section: 'Focused group',
           danger: true,
           disabledReason: !windowStore.getDuplicateTabsToRemoveCount(
             focusedGroupTabs,
           )
-            ? 'This group has no duplicates'
+            ? t('This group has no duplicates')
             : undefined,
           run: () => windowStore.cleanDuplicateTabs(focusedGroupTabs),
         },
@@ -1515,28 +1652,28 @@ export default class ActionStore {
         {
           id: 'copy-scope',
           icon: 'url',
-          label: `Copy URLs in ${focusedLabel}`,
+          label: t('Copy URLs in {scope}', { scope: focusedLabel }),
           section,
           run: () => this.store.copyTabs(scopeTabs, 'url'),
         },
         {
           id: 'copy-title-scope',
           icon: 'title',
-          label: `Copy titles in ${focusedLabel}`,
+          label: t('Copy titles in {scope}', { scope: focusedLabel }),
           section,
           run: () => this.store.copyTabs(scopeTabs, 'title'),
         },
         {
           id: 'copy-title-url-scope',
           icon: 'title-url',
-          label: `Copy titles and URLs in ${focusedLabel}`,
+          label: t('Copy titles and URLs in {scope}', { scope: focusedLabel }),
           section,
           run: () => this.store.copyTabs(scopeTabs, 'title-url'),
         },
         {
           id: 'pin-scope',
           icon: 'pin',
-          label: `Toggle pin for ${focusedLabel}`,
+          label: t('Toggle pin for {scope}', { scope: focusedLabel }),
           section,
           run: () => this.store.togglePin(),
         },
@@ -1549,10 +1686,10 @@ export default class ActionStore {
         moveReason ||
         (!destination
           ? relative
-            ? 'Focus a destination tab'
-            : 'Focus a destination window'
+            ? t('Focus a destination tab')
+            : t('Focus a destination window')
           : relative && tabStore.selection.has(tab.id)
-            ? 'Choose an unselected destination tab'
+            ? t('Choose an unselected destination tab')
             : getTabMoveDestinationHint(
                 destination,
                 tabStore.selection.values(),
@@ -1560,7 +1697,16 @@ export default class ActionStore {
       commands.push({
         id: `move-${position}`,
         icon: position === 'beginning' || position === 'before' ? 'up' : 'down',
-        label: `Move ${count ? selectedScope : 'selected tabs'} ${relative ? position + ' this tab' : 'to this window’s ' + position}`,
+        label: t(
+          position === 'before'
+            ? 'Move {scope} before this tab'
+            : position === 'after'
+              ? 'Move {scope} after this tab'
+              : position === 'beginning'
+                ? 'Move {scope} to this window’s beginning'
+                : 'Move {scope} to this window’s end',
+          { scope: count ? selectedScope : t('selected tabs') },
+        ),
         section: relative ? 'Focused tab' : 'Focused window',
         disabledReason: reason,
         moveTarget: relative
@@ -1598,11 +1744,11 @@ export default class ActionStore {
             : id === 'up' || id === 'first'
               ? 'up'
               : 'down',
-        label,
+        label: t(label),
         section: 'Navigation',
         shortcut,
         afterClose: true,
-        disabledReason: !hasTabs ? 'No tabs to navigate' : undefined,
+        disabledReason: !hasTabs ? t('No tabs to navigate') : undefined,
         run: () => callback(),
       })
     if (process.env.TARGET_BROWSER === 'firefox')
@@ -1610,27 +1756,27 @@ export default class ActionStore {
         {
           id: 'new-window-container',
           icon: 'new-window',
-          label: 'Open tabs from this Firefox container in a new window',
+          label: t('Move tabs from this Firefox container to a new window'),
           section: 'Focused tab',
-          disabledReason: !tab ? 'Focus a tab first' : undefined,
+          disabledReason: !tab ? t('Focus a tab first') : undefined,
           run: () => tab.openSameContainerTabs(),
         },
         {
           id: 'select-container-tabs',
           icon: 'select',
-          label: 'Toggle selection for tabs in this Firefox container',
+          label: t('Toggle selection for tabs in this Firefox container'),
           section: 'Focused tab',
           shortcut: 'Alt X',
-          disabledReason: !tab ? 'Focus a tab first' : undefined,
+          disabledReason: !tab ? t('Focus a tab first') : undefined,
           run: () => focusStore.selectTabsInSameContainer(),
         },
         {
           id: 'group-containers',
           icon: 'group',
-          label: 'Group tabs by Firefox container',
+          label: t('Gather tabs into one window per Firefox container'),
           section: 'Across windows',
           shortcut: 'Alt C',
-          disabledReason: !hasTabs ? 'No tabs to organize' : undefined,
+          disabledReason: !hasTabs ? t('No tabs to organize') : undefined,
           run: () => this.store.containerStore.groupTabsByContainer(),
         },
       )

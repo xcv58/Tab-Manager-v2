@@ -7,6 +7,7 @@ import React, {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useAppTheme } from 'libs/appTheme'
+import { isImeKey } from 'libs/ime'
 import { clampOverlayPosition } from './overlayPosition'
 
 export interface PopoverProps {
@@ -89,6 +90,7 @@ export default function Popover({
     (e: KeyboardEvent) => {
       if (
         e.key === 'Escape' &&
+        !isImeKey(e) &&
         !popoverRef.current?.contains(e.target as Node)
       ) {
         // Focus can still be on the opener before the editor's focus frame.
@@ -123,7 +125,7 @@ export default function Popover({
       data-testid={testId}
       onKeyDown={(event) => {
         event.stopPropagation()
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !isImeKey(event.nativeEvent)) {
           event.preventDefault()
           onClose()
         }

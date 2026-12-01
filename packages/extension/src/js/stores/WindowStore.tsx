@@ -13,6 +13,7 @@ import {
 import actions from 'libs/actions'
 import log from 'libs/log'
 import { getWindowRowHeight } from 'libs/layoutMetrics'
+import { getTabLabel } from 'libs/windowLabel'
 import {
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
   nextWindowTimestamp,
@@ -1355,7 +1356,7 @@ export default class WindowsStore {
     if (tab) {
       const queryActive = !!this.store.searchStore?.queryActive
       const previousGroupId = tab.groupId
-      const previousTitle = tab.title
+      const previousTitle = queryActive ? getTabLabel(tab) : undefined
       const previousUrl = tab.url
       const previousWindowId = tab.windowId
       Object.assign(tab, newTab)
@@ -1371,7 +1372,8 @@ export default class WindowsStore {
         return
       }
       const searchFieldsChanged =
-        queryActive && (previousTitle !== tab.title || previousUrl !== tab.url)
+        queryActive &&
+        (previousTitle !== getTabLabel(tab) || previousUrl !== tab.url)
       if (searchFieldsChanged) {
         this.repackLayout('search-change')
         this.store.searchStore?.clearFilteredFocusedTab?.()

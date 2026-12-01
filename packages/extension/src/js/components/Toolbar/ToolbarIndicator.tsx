@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import { useAppTheme } from 'libs/appTheme'
@@ -60,7 +61,9 @@ export default observer(({ heldOpen = false }: { heldOpen?: boolean }) => {
         disabled={!toolbarAutoHide || heldOpen}
         title={
           heldOpen
-            ? 'The toolbar stays open while tabs are selected or a menu is open'
+            ? t(
+                'The toolbar stays open while tabs are selected or a menu is open',
+              )
             : undefined
         }
         onFocus={showToolbar}
@@ -73,7 +76,7 @@ export default observer(({ heldOpen = false }: { heldOpen?: boolean }) => {
             showToolbar()
           }
         }}
-        aria-label="Toggle toolbar"
+        aria-label={t('Toggle toolbar')}
       >
         <Fade in>
           <div>

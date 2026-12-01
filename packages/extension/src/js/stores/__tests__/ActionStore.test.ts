@@ -1,6 +1,9 @@
 import { withActionStore } from '__testutils__/actionStore'
 import { matchCommandItems } from 'libs/commandMatching'
+import { matchPaletteCommands } from 'libs/paletteSearch'
+import { loadLanguage, t } from 'libs/translation'
 import { observable, runInAction } from 'mobx'
+import type { PaletteCommand } from 'stores/ActionStore'
 
 const setup = () => {
   const tab = {
@@ -265,6 +268,186 @@ describe('ActionStore palette', () => {
     },
   )
 
+  it.each([
+    ['en', 'export', 'csv', 'spreadsheet'],
+    ['es', 'copy', 'csv', 'hojas de cálculo'],
+    ['de', 'export', 'tsv', 'Tabellenkalkulation'],
+    ['ja', 'copy', 'tsv', 'スプレッドシート'],
+    ['ko', 'export', 'tsv', '엑셀'],
+    ['zh-Hans', 'copy', 'csv', '电子表格'],
+    ['zh-Hant', 'export', 'csv', '試算表'],
+  ] as const)(
+    'selects a displayed %s command and format explicitly',
+    async (locale, operation, format, spreadsheetTerm) => {
+      const originalFetch = globalThis.fetch
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () =>
+          locale === 'en'
+            ? {}
+            : (await import(`../../locales/${locale}.json`)).default,
+      })
+
+      try {
+        await loadLanguage(locale, 'en-US')
+        const { actions, store, tab } = setup()
+        const keys = ['label', 'selectionLabel', 'aliases', 'detail']
+        actions.openPalette()
+        const id = `${operation}-${operation === 'copy' ? 'format-' : ''}selection`
+        const commands: PaletteCommand[] = actions.commands
+        const command = commands.find((item) => item.id === id)!
+        expect(matchCommandItems(commands, command.label, keys)).toContain(
+          command,
+        )
+        const exactEnglish = matchPaletteCommands(commands, 'Close this tab', {
+          choosingStep: false,
+          english: actions.englishCommandsById,
+        })[0]
+        expect(exactEnglish.id).toBe('close-tab')
+        expect(exactEnglish.label).toBe(t('Close this tab'))
+        expect(actions.selectionCommands.some((item) => item.id === id)).toBe(
+          true,
+        )
+        const copyLinks = matchPaletteCommands(
+          actions.selectionCommands,
+          'Copy links',
+          {
+            choosingStep: false,
+            selection: true,
+            english: actions.englishSelectionCommandsById,
+          },
+        )[0]
+        expect(copyLinks.id).toBe('copy-selection')
+        expect(copyLinks.selectionLabel).toBe(t('Copy links'))
+        expect(
+          commands.find((item) => item.id === 'copy-selection')?.selectionLabel,
+        ).toBe(t('Copy links'))
+        const unmatchedSelectionLabels = commands
+          .filter((item) => item.selectionLabel)
+          .filter(
+            (item) =>
+              !matchCommandItems(commands, item.selectionLabel!, keys).includes(
+                item,
+              ),
+          )
+          .map((item) => item.id)
+        expect(unmatchedSelectionLabels).toEqual([])
+        const spreadsheetQueries = [
+          'Excel',
+          'Microsoft Excel',
+          'Google Sheets',
+          spreadsheetTerm,
+        ]
+        for (const query of spreadsheetQueries) {
+          for (const choices of [commands, actions.selectionCommands]) {
+            expect(
+              matchCommandItems<PaletteCommand>(choices, query, keys).map(
+                (item) => item.id,
+              ),
+            ).toEqual(
+              expect.arrayContaining([
+                'copy-format-selection',
+                'export-selection',
+              ]),
+            )
+          }
+        }
+        await actions.execute(command)
+        expect(actions.query).toBe('')
+        const formats: PaletteCommand[] = actions.commands
+        expect(formats).toHaveLength(4)
+        expect(
+          matchPaletteCommands(formats, 'spreadsheet columns', {
+            choosingStep: true,
+            english: actions.englishCommandsById,
+          }).map((item) => item.id),
+        ).toEqual([`${operation}-tsv`])
+        for (const query of spreadsheetQueries) {
+          expect(
+            matchCommandItems(formats, query, keys).map((item) => item.id),
+          ).toEqual([`${operation}-tsv`])
+        }
+        const option = formats.find(
+          (item) => item.id === `${operation}-${format}`,
+        )!
+        expect(matchCommandItems(formats, option.label, keys)).toContain(option)
+        await actions.execute(option)
+
+        const expectedCall = [[tab], format]
+        expect(store.copyTabs.mock.calls).toEqual(
+          operation === 'copy' ? [expectedCall] : [],
+        )
+        expect(store.exportTabs.mock.calls).toEqual(
+          operation === 'export' ? [expectedCall] : [],
+        )
+      } finally {
+        loadLanguage('en', 'en-US')
+        globalThis.fetch = originalFetch
+      }
+    },
+  )
+
+  it.each([
+    ['ja', '書き出し', ['export-selection']],
+    ['ko', '마크다운', ['copy-format-selection', 'export-selection']],
+    ['zh-Hans', '关闭重复标签页', ['clean-duplicates']],
+    ['zh-Hant', '關閉重複分頁', ['clean-duplicates']],
+  ] as const)('finds %s action labels for %s', async (locale, query, ids) => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => (await import(`../../locales/${locale}.json`)).default,
+    })
+
+    try {
+      await loadLanguage(locale, 'en-US')
+      const { actions } = setup()
+      const matches = matchCommandItems(actions.commands, query, [
+        'label',
+        'selectionLabel',
+        'aliases',
+      ])
+      expect(matches.map((item) => item.id)).toEqual(
+        expect.arrayContaining([...ids]),
+      )
+    } finally {
+      loadLanguage('en', 'en-US')
+      globalThis.fetch = originalFetch
+    }
+  })
+
+  it.each(['copy CSV', 'CSV or Excel'])(
+    'finds no export formats for %s',
+    (query) => {
+      const { actions } = setup()
+      actions.openPalette()
+      actions.chooseFormat('export')
+      const results = matchCommandItems(actions.commands, query, [
+        'label',
+        'aliases',
+        'detail',
+      ])
+      expect(results).toHaveLength(0)
+    },
+  )
+
+  it.each(['copy CSV', 'copy CSV TSV'])(
+    'starts an unfiltered picker after choosing the operation: %s',
+    (query) => {
+      const { actions } = setup()
+      actions.openPalette(query)
+      actions.chooseFormat('copy')
+
+      expect(actions.query).toBe('')
+      expect(actions.commands.map((command) => command.id)).toEqual([
+        'copy-csv',
+        'copy-tsv',
+        'copy-json',
+        'copy-markdown',
+      ])
+    },
+  )
+
   it.each(['csv', 'tsv', 'json', 'markdown'])(
     'exports %s while retaining the selection and picker',
     async (format) => {
@@ -332,7 +515,7 @@ describe('ActionStore palette', () => {
       expect(command(focused).icon).toBe(command(selected).icon)
     }
     expect(command('theme')).toMatchObject({
-      label: 'Change appearance',
+      label: 'Cycle theme',
       detail: 'Current: System',
     })
     store.userStore.theme = 'dark'

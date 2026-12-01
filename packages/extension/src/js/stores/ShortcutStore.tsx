@@ -1,12 +1,14 @@
 import { isSafari, isSupportedShortcut } from 'libs/browserCapabilities'
 import { makeAutoObservable, runInAction } from 'mobx'
-import { getWindowLabel } from 'libs/windowLabel'
+import { getTabLabel, getWindowLabel } from 'libs/windowLabel'
 import TabGroupRow from './TabGroupRow'
 import Mousetrap from 'mousetrap'
 import { getCommandPaletteShortcut } from 'libs/commandPaletteShortcut'
 import { TOOLBAR_FOCUS_SHORTCUT } from 'libs/toolbarFocusShortcut'
 import { isLiteShortcut } from 'libs/litePopup'
 import { getMountedTabDetailsSurface } from 'libs/tabTooltip'
+import { isImeKey } from 'libs/ime'
+import { plural, t } from 'libs/translation'
 import { openInNewTab } from 'libs'
 import Store from 'stores'
 import debounce from 'lodash.debounce'
@@ -186,7 +188,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.arrangeStore.sortTabs()
       },
-      'Sort tabs',
+      'Sort tabs within each window',
     ],
     [
       'shift+ctrl+s',
@@ -194,14 +196,16 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.arrangeStore.groupTabs()
       },
-      'Cluster ungrouped tabs by domain and sort',
+      'Gather ungrouped tabs by site across windows, then sort all tabs',
     ],
     [
       ['d d'],
       () => {
         this.store.remove()
       },
-      'Close tab',
+      isSafari
+        ? 'Close selected tabs or the focused tab or window'
+        : 'Close selected tabs or the focused tab, group, or window',
     ],
     [
       ['* c', 'shift+ctrl+c'],
@@ -212,7 +216,10 @@ export default class ShortcutStore {
       () => {
         const duplicatedTabsToRemoveCount =
           this.store.windowStore.getDuplicateTabsToRemoveCount()
-        return `Close ${duplicatedTabsToRemoveCount} duplicate ${duplicatedTabsToRemoveCount === 1 ? 'tab' : 'tabs'}`
+        return plural(duplicatedTabsToRemoveCount, {
+          one: 'Close {count} duplicate tab',
+          other: 'Close {count} duplicate tabs',
+        })
       },
     ],
     [
@@ -375,7 +382,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.focusStore.groupTab()
       },
-      'Cluster same domain ungrouped tabs to this window',
+      'Move ungrouped tabs from this site to the start of this window',
     ],
     [
       ['x', 'ctrl+x'],
@@ -403,7 +410,9 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.focusStore.selectWindow()
       },
-      'Toggle Select Window',
+      isSafari
+        ? 'Toggle selection in the focused window'
+        : 'Toggle selection in the focused group or window',
     ],
     [
       ['alt+d'],
@@ -427,7 +436,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.searchStore.invertSelect()
       },
-      'Invert select tabs',
+      'Invert selection of matching tabs',
     ],
     [
       ['* a', 'ctrl+8'],
@@ -435,7 +444,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.searchStore.toggleSelectAll()
       },
-      'Select/Unselect all tab(s)',
+      'Select or deselect all matching tabs',
     ],
     [
       ['* n', 'ctrl+n'],
@@ -459,7 +468,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.dragStore.dropToNewWindow()
       },
-      'Open selected tab(s) in a new window',
+      'Move selected tabs to a new window',
     ],
     [
       ['ctrl+i'],
@@ -467,7 +476,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.userStore.selectNextTheme()
       },
-      'Toggle dark theme',
+      'Cycle through system, dark, and light themes',
     ],
     [
       ['?', 'ctrl+/'],
@@ -563,7 +572,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.containerStore.groupTabsByContainer()
       },
-      'Group tabs by container',
+      'Gather tabs into one window per Firefox container',
     ],
     [
       ['alt+shift+g'],
@@ -621,6 +630,7 @@ export default class ShortcutStore {
     combo: string,
     sequence?: string,
   ) => {
+    if (isImeKey(e)) return true
     if (!this.canRunShortcut(sequence || combo)) return true
     // Native Safari action buttons must keep Enter and Space for activation.
     if (isSafari && element.closest?.('[data-safari-action-controls]'))
@@ -676,7 +686,10 @@ export default class ShortcutStore {
   resume = () => {
     this.shortcuts.map(([key, func, description]) =>
       Mousetrap.bind(key, (e, combo) => {
-        this.combo = `${formatTabMoveShortcut(combo)}: ${getDescription(description)}`
+        this.combo = t('{shortcut}: {action}', {
+          shortcut: formatTabMoveShortcut(combo),
+          action: t(getDescription(description)),
+        })
         this.openToast()
         if (
           (e.target as HTMLElement)?.closest?.('[data-selection-palette]') &&
@@ -702,18 +715,33 @@ export default class ShortcutStore {
     const { tabStore, focusStore } = this.store
     const parts: string[] = []
     if (tabStore.selection.size)
-      parts.push(String(tabStore.selection.size) + ' selected tabs')
+      parts.push(
+        plural(tabStore.selection.size, {
+          one: '{count} selected tab',
+          other: '{count} selected tabs',
+        }),
+      )
     if (focusStore.focusedTab)
-      parts.push('Focused tab: ' + focusStore.focusedTab.title)
+      parts.push(
+        t('Focused tab: {title}', {
+          title: getTabLabel(focusStore.focusedTab),
+        }),
+      )
     else if (focusStore.focusedItem instanceof TabGroupRow)
       parts.push(
-        'Focused group: ' +
-          (this.store.tabGroupStore.getTabGroup(focusStore.focusedItem.groupId)
-            ?.title || 'Unnamed group'),
+        t('Focused group: {title}', {
+          title:
+            this.store.tabGroupStore.getTabGroup(focusStore.focusedItem.groupId)
+              ?.title || t('Unnamed group'),
+        }),
       )
     else if (focusStore.focusedWindow)
-      parts.push('Focused window: ' + getWindowLabel(focusStore.focusedWindow))
-    return parts.join(' · ') || 'No tab or window is focused'
+      parts.push(
+        t('Focused window: {title}', {
+          title: getWindowLabel(focusStore.focusedWindow),
+        }),
+      )
+    return parts.join(' · ') || t('No tab or window is focused')
   }
 
   getHelpAction = (keys: string | string[]): ShortcutHelpAction | null => {
@@ -811,7 +839,7 @@ export default class ShortcutStore {
     if (primary === 'enter')
       action = {
         label: tab
-          ? 'Go to tab: ' + tab.title
+          ? t('Go to tab: {title}', { title: getTabLabel(tab) })
           : item instanceof TabGroupRow
             ? 'Toggle this group'
             : 'Go to this window',

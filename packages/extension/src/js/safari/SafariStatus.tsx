@@ -4,6 +4,7 @@ import { runInAction } from 'mobx'
 import { useStore } from 'components/hooks/useStore'
 import { browser } from 'libs'
 import { safariState } from './state'
+import { t } from 'libs/translation'
 
 export default observer(function SafariStatus() {
   const { windowStore } = useStore()
@@ -38,15 +39,15 @@ export default observer(function SafariStatus() {
           role="alert"
           className="flex shrink-0 items-center gap-3 border-b px-3 py-2 text-sm"
         >
-          <span className="flex-1">{safariState.error}</span>
+          <span className="flex-1">{t(safariState.error)}</span>
           <a href={process.env.SAFARI_HOST_APP_URL} className="underline">
-            Safari access
+            {t('Safari access')}
           </a>
           <button onClick={retry} className="underline">
-            Refresh
+            {t('Refresh')}
           </button>
           <button onClick={safariState.dismissError} className="underline">
-            Dismiss
+            {t('Dismiss')}
           </button>
         </div>
       )}

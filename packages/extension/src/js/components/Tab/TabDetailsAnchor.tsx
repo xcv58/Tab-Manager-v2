@@ -6,7 +6,8 @@ import {
   normalizeTabTooltipTitleLines,
   normalizeTabTooltipUrlLines,
 } from 'libs/tabTooltip'
-import { getNoun } from 'libs'
+import { plural, t } from 'libs/translation'
+import { getTabLabel } from 'libs/windowLabel'
 import type Tab from 'stores/Tab'
 import type { TabTooltipSurface } from 'stores/HoverStore'
 import TabDetailsTooltip from './TabDetailsTooltip'
@@ -47,7 +48,10 @@ export default observer(function TabDetailsAnchor({
   const closeTooltip = () => hoverStore.hideTooltip(tab.id, surface)
   const duplicateText =
     userStore.highlightDuplicatedTab && tab.isDuplicated
-      ? `${tab.duplicatedTabCount} ${getNoun('tab', tab.duplicatedTabCount)} share this page`
+      ? plural(tab.duplicatedTabCount, {
+          one: '{count} tab shares this page',
+          other: '{count} tabs share this page',
+        })
       : ''
   const anchor = React.cloneElement(children, {
     ref: buttonRef,
@@ -81,7 +85,7 @@ export default observer(function TabDetailsAnchor({
       title={
         open && (
           <TabDetailsTooltip
-            title={tab.title}
+            title={getTabLabel(tab)}
             titleLines={normalizeTabTooltipTitleLines(
               userStore.tabTooltipTitleLines,
             )}
@@ -94,7 +98,7 @@ export default observer(function TabDetailsAnchor({
       }
       id={tooltipId}
       role="dialog"
-      aria-label="Tab details"
+      aria-label={t('Tab details')}
       data-testid="tab-details-tooltip"
       data-tab-details-panel
       disableInteractive={false}

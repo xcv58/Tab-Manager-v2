@@ -1,4 +1,4 @@
-/* global document */
+/* global document, MutationObserver, performance, requestAnimationFrame */
 import { URL } from 'node:url'
 import console from 'node:console'
 import {
@@ -34,6 +34,8 @@ const integer = (value, min, max, name) => {
     throw new Error(`Invalid ${name}`)
   return number
 }
+const localizedStartup = { locale: 'es-ES', language: 'es' }
+const translatedPaintMark = 'profile-translated-paint'
 const readMetrics = (page) =>
   page.locator('#profile-metrics').textContent().then(JSON.parse)
 const waitReady = (page) =>
@@ -154,7 +156,21 @@ export async function compareRevisions(options) {
       const profileFiles = []
       for (const file of (await readdir(profile)).sort())
         profileFiles.push({ file, sha256: await fileHash(join(profile, file)) })
+      const localeFile = `locale-${localizedStartup.language}.json`
+      const localizedPlaceholder =
+        options['localized-startup'] &&
+        profileFiles.some(({ file }) => file === localeFile)
+          ? JSON.parse(await readFile(join(profile, localeFile), 'utf8'))[
+              'Search tabs or URLs'
+            ]
+          : null
+      if (
+        localizedPlaceholder !== null &&
+        typeof localizedPlaceholder !== 'string'
+      )
+        throw new Error(`Missing localized search label in ${commit}`)
       revisions.push({
+        localizedPlaceholder,
         key,
         commit,
         profile,
@@ -202,6 +218,8 @@ export async function compareRevisions(options) {
       },
       browser: browser.version(),
       browserEngine: 'chromium',
+      locale: 'en-US',
+      ...(options['localized-startup'] ? { localizedStartup } : {}),
       runner: process.env.RUNNER_ENVIRONMENT
         ? `${process.env.RUNNER_ENVIRONMENT}:${process.env.RUNNER_OS}:${process.env.RUNNER_ARCH}`
         : `local:${platform()}:${arch()}`,
@@ -218,19 +236,53 @@ export async function compareRevisions(options) {
     }
     server = await startMediaPreview(workspace, 0)
     const baseUrl = `http://127.0.0.1:${server.address().port}`
-    for (const revision of revisions) {
-      revision.context = await browser.newContext({
+    const createContext = async (locale) => {
+      const context = await browser.newContext({
+        locale,
         viewport: environment.viewport,
         serviceWorkers: 'block',
       })
-      await revision.context.route('**/*', (route) =>
+      await context.route('**/*', (route) =>
         new URL(route.request().url()).origin === baseUrl
           ? route.continue()
           : route.abort(),
       )
+      return context
     }
-    const pageFor = async (revision, count) => {
-      const page = await revision.context.newPage()
+    for (const revision of revisions)
+      revision.context = await createContext(environment.locale)
+    const pageFor = async (revision, count, context = revision.context) => {
+      const page = await context.newPage()
+      if (context !== revision.context && revision.localizedPlaceholder) {
+        await page.addInitScript(
+          ({ language, placeholder, mark }) => {
+            const isTranslated = () =>
+              document.documentElement?.lang === language &&
+              document.querySelector('input.toolbar-search-field')
+                ?.placeholder === placeholder
+            const observer = new MutationObserver(() => {
+              if (!isTranslated()) return
+              observer.disconnect()
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  if (isTranslated()) performance.mark(mark)
+                }),
+              )
+            })
+            observer.observe(document, {
+              subtree: true,
+              childList: true,
+              attributes: true,
+              attributeFilter: ['lang', 'placeholder'],
+            })
+          },
+          {
+            language: localizedStartup.language,
+            placeholder: revision.localizedPlaceholder,
+            mark: translatedPaintMark,
+          },
+        )
+      }
       page.on('pageerror', (error) =>
         errors.push({ revision: revision.key, message: error.message }),
       )
@@ -253,6 +305,30 @@ export async function compareRevisions(options) {
       fixtureFingerprints[count] = state.fixtureFingerprint
       return page
     }
+    const measureLocalizedStartup = async (revision, count) => {
+      const context = await createContext(localizedStartup.locale)
+      try {
+        const page = await pageFor(revision, count, context)
+        const state = await readMetrics(page)
+        const paint = revision.localizedPlaceholder
+          ? await page
+              .waitForFunction(
+                (mark) => performance.getEntriesByName(mark)[0]?.startTime,
+                translatedPaintMark,
+                { timeout: 30000 },
+              )
+              .then((result) => result.jsonValue())
+          : null
+        return {
+          documentLanguage: await page.locator('html').getAttribute('lang'),
+          workspaceReadyMs: state.readyMs,
+          translatedReadyMs:
+            paint === null ? null : Math.max(paint, state.readyMs),
+        }
+      } finally {
+        await context.close()
+      }
+    }
     const run = async (revision, count, iteration, warmup = false) => {
       options.checkConditions?.()
       const page = await pageFor(revision, count)
@@ -262,7 +338,9 @@ export async function compareRevisions(options) {
       await cdp.send('HeapProfiler.collectGarbage')
       const heap = await cdp.send('Runtime.getHeapUsage')
       const search = {}
-      const input = page.getByPlaceholder('Search tabs or URLs')
+      const input = page.locator(
+        'input.toolbar-search-field, input[placeholder="Search tabs or URLs"]',
+      )
       for (const query of ['Needle', 'Work']) {
         await page.locator('#reset-metrics').click()
         await input.fill(query)
@@ -281,14 +359,24 @@ export async function compareRevisions(options) {
         )
         await page.waitForTimeout(250)
       }
+      await cdp.detach()
+      await page.close()
+      const localized = options['localized-startup']
+        ? await measureLocalizedStartup(revision, count)
+        : null
       if (!warmup) {
-        revision.samples.push({ iteration, tabs: count, startup, heap, search })
+        revision.samples.push({
+          iteration,
+          tabs: count,
+          startup,
+          heap,
+          search,
+          ...(localized ? { localizedStartup: localized } : {}),
+        })
         console.log(
           `${revision.key} ${count} tabs, sample ${iteration + 1}/${samples}: ${startup.readyMs.toFixed(1)} ms startup`,
         )
       }
-      await cdp.detach()
-      await page.close()
     }
     for (const count of tabs) {
       for (const revision of revisions) await run(revision, count, -1, true)
@@ -383,6 +471,7 @@ export async function compareRevisions(options) {
       'scripts/performance/records.mjs',
       'scripts/performance/environment.mjs',
       'packages/extension/utils/profile.js',
+      'packages/extension/utils/locale-assets.js',
       'packages/integration_test/assets/profiling/entry.tsx',
       'packages/integration_test/assets/profiling/fixtures.ts',
       'packages/integration_test/assets/profiling/index.html',
@@ -391,7 +480,9 @@ export async function compareRevisions(options) {
       'packages/extension/src/js/demo/preferences.ts',
       'packages/extension/src/js/demo/scenarios.ts',
       'packages/integration_test/assets/profiling/settings-preview.ts',
+      'packages/extension/src/js/libs/language.ts',
       'packages/extension/src/js/libs/tabTooltip.ts',
+      'packages/extension/src/js/libs/windowRecency.ts',
     ]
     const harness = []
     for (const file of harnessFiles)

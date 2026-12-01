@@ -2,7 +2,7 @@ import React, { useLayoutEffect, useMemo, useRef } from 'react'
 import { runInAction } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import { useStore } from 'components/hooks/useStore'
-import { getNoun } from 'libs'
+import { plural, t } from 'libs/translation'
 import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { TabRowsPreview } from './TabRowPreview'
@@ -39,7 +39,7 @@ export const Example = observer(function Example({
         backgroundColor: colors.settingsPreviewSurface,
       }}
     >
-      <div className="settings-preview-label">Preview · {label}</div>
+      <div className="settings-preview-label">{t(label)}</div>
       {children}
     </div>
   )
@@ -79,8 +79,11 @@ export const SampleWindowPreview = observer(function SampleWindowPreview({
         }}
       >
         <span>
-          {win.tabs.length} {getNoun('tab', win.tabs.length)} ·{' '}
-          {win.tabs[0].title}
+          {plural(win.tabs.length, {
+            one: '{count} tab',
+            other: '{count} tabs',
+          })}{' '}
+          · {win.tabs[0].title}
         </span>
       </div>
       <TabRowsPreview
@@ -106,7 +109,7 @@ export const SampleWindowPreview = observer(function SampleWindowPreview({
 export const AppearancePreview = observer(function AppearancePreview() {
   return (
     <div data-testid="settings-appearance-preview">
-      <Example label="workspace appearance">
+      <Example label="Preview · workspace appearance">
         <SampleWindowPreview
           win={{
             ...previewWindows[0],
@@ -117,7 +120,9 @@ export const AppearancePreview = observer(function AppearancePreview() {
         />
       </Example>
       <p className="settings-preview-hint">
-        Style, theme, contrast, and text size update this example immediately.
+        {t(
+          'Style, theme, contrast, and text size update this example immediately.',
+        )}
       </p>
     </div>
   )
@@ -192,16 +197,23 @@ export const WindowLayoutExample = observer(function WindowLayoutExample() {
   const count = windows.reduce((sum, win) => sum + win.tabs.length, 0)
   return (
     <div data-testid="settings-window-layout-preview">
-      <Example label="sample workspace">
+      <Example label="Preview · sample workspace">
         <div className="settings-preview-caption">
-          {windows.length} windows · {count} tabs · {columnCount}{' '}
-          {columnCount === 1 ? 'column' : 'columns'}
+          {plural(windows.length, {
+            one: '{count} window',
+            other: '{count} windows',
+          })}{' '}
+          · {plural(count, { one: '{count} tab', other: '{count} tabs' })} ·{' '}
+          {plural(columnCount, {
+            one: '{count} column',
+            other: '{count} columns',
+          })}
         </div>
         <div
           ref={ref}
           className="settings-workspace-preview"
           tabIndex={0}
-          aria-label="Sample window layout"
+          aria-label={t('Sample window layout')}
           style={{ overflowX: userStore.autoFitColumns ? 'hidden' : 'auto' }}
         >
           <div
@@ -238,9 +250,11 @@ export const WindowLayoutExample = observer(function WindowLayoutExample() {
         </div>
       </Example>
       <p className="settings-preview-hint">
-        {userStore.autoFitColumns
-          ? 'Columns fit this example. Scroll down to see the remaining windows.'
-          : 'Scroll sideways to see the remaining windows, or turn on Auto-fit columns.'}
+        {t(
+          userStore.autoFitColumns
+            ? 'Columns fit this example. Scroll down to see the remaining windows.'
+            : 'Scroll sideways to see the remaining windows, or turn on Auto-fit columns.',
+        )}
       </p>
     </div>
   )
@@ -290,12 +304,13 @@ export const TabDetailsPreview = observer(function TabDetailsPreview() {
   }
   return (
     <div data-testid="tab-details-shared-preview">
-      <Example label="sample tabs">
+      <Example label="Preview · sample tabs">
         <div
           className="px-2 py-1 text-xs"
           style={{ backgroundColor: colors.headerSurface }}
         >
-          3 tabs · Another window
+          {plural(3, { one: '{count} tab', other: '{count} tabs' })} ·{' '}
+          {t('Another window')}
         </div>
         <TabRowsPreview
           configs={[
@@ -320,8 +335,9 @@ export const TabDetailsPreview = observer(function TabDetailsPreview() {
         />
       </Example>
       <p className="settings-preview-hint">
-        Try selecting a sample tab. Hover or press Alt+↓ on a tab for its
-        tooltip.
+        {t(
+          'Try selecting a sample tab. Hover or press Alt+↓ on a tab for its tooltip.',
+        )}
       </p>
     </div>
   )

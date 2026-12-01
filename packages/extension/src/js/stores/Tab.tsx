@@ -43,6 +43,7 @@ export default class Tab extends Focusable {
       active: observable,
       pinned: observable,
       title: observable,
+      ...(isSafari ? { titleUnavailable: observable } : {}),
       index: observable,
       url: observable,
       windowId: observable,
@@ -102,6 +103,8 @@ export default class Tab extends Focusable {
   pinned = false
 
   title = ''
+
+  titleUnavailable = false
 
   url = ''
 

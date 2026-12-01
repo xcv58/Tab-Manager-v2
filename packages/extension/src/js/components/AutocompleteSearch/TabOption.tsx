@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import React, { SyntheticEvent, useCallback } from 'react'
 import { observer } from 'mobx-react-lite'
 import classNames from 'classnames'
@@ -9,7 +10,7 @@ import RowActionRail from 'components/RowActionRail'
 import ContainerOrGroupIndicator from 'components/Tab/ContainerOrGroupIndicator'
 import DuplicateMarker from 'components/Tab/DuplicateMarker'
 import Icon from 'components/Tab/Icon'
-import PIN from 'components/Tab/Pin'
+import Pin from 'components/Tab/Pin'
 import TabMenu from 'components/Tab/TabMenu'
 import { contextMenuHandlers } from 'components/hooks/useActionMenu'
 import TabTools from 'components/Tab/TabTools'
@@ -18,6 +19,7 @@ import { getChromeTabGroupColor } from 'libs/chromeTabGroupColors'
 import { MIN_INTERACTIVE_ROW_HEIGHT } from 'libs/layoutMetrics'
 import { matchesSearchText, type SearchMatchMode } from 'libs/searchMatching'
 import { getUiColorTokens } from 'libs/uiColorTokens'
+import { getTabLabel } from 'libs/windowLabel'
 import Tab from 'stores/Tab'
 import TabDetailsAnchor from 'components/Tab/TabDetailsAnchor'
 
@@ -46,7 +48,7 @@ export default observer(function TabOption(props: Props) {
     hasTabGroupsApi && !tabGroupStore.isNoGroupId(tab.groupId)
       ? tabGroupStore.getTabGroup(tab.groupId)
       : null
-  const groupLabel = tabGroup ? tab.groupTitle || 'Unnamed group' : ''
+  const groupLabel = tabGroup ? tab.groupTitle || t('Unnamed group') : ''
   const showGroupContext = !!groupLabel
   const showInlineGroupContext = showGroupContext && showInlineGroupBadge
   const groupColor = getChromeTabGroupColor(tabGroup?.color)
@@ -88,7 +90,7 @@ export default observer(function TabOption(props: Props) {
       onAuxClick={onAuxClick}
     >
       <div className="w-full min-w-0 overflow-hidden truncate">
-        {getHighlightNode(tab.title)}
+        {getHighlightNode(getTabLabel(tab))}
       </div>
       {(userStore.showUrl || showInlineGroupContext) && (
         <div
@@ -149,7 +151,7 @@ export default observer(function TabOption(props: Props) {
       {...contextMenuHandlers(actionStore, `search-tab-${tab.id}`, tab)}
     >
       <TabMenu tab={tab} menuKey={`search-tab-${tab.id}`} hideTrigger />
-      {tab.pinned && PIN}
+      {tab.pinned && <Pin />}
       <Icon tab={tab} faked liveIcon />
       <TabDetailsAnchor tab={tab} surface="search">
         {rowButton}

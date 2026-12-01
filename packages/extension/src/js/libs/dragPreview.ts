@@ -1,4 +1,4 @@
-import { getNoun } from 'libs'
+import { plural, t } from 'libs/translation'
 import type { DropPreviewTarget } from 'stores/DragStore'
 
 export const getDragPreviewLabel = (
@@ -6,16 +6,19 @@ export const getDragPreviewLabel = (
   activeTargetId: string | symbol | null,
   target: DropPreviewTarget | null,
 ) => {
-  const countText = `${count} ${getNoun('tab', count)}`
+  const countText = plural(count, { one: '{count} tab', other: '{count} tabs' })
   if (!target || target.targetId !== activeTargetId) {
     return countText
   }
-  if (target.destination === 'tree') {
-    return target.blockedHint || target.label || countText
-  }
-  const destination =
-    target.destination === 'new-window' ? 'new window' : target.destination
-  return (
-    target.blockedHint || target.label || `Move ${countText} to ${destination}`
+  if (target.blockedHint) return t(target.blockedHint)
+  if (target.label) return target.label
+  if (target.destination === 'tree') return countText
+  return t(
+    target.destination === 'new-window'
+      ? 'Move {tabs} to new window'
+      : target.destination === 'beginning'
+        ? 'Move {tabs} to beginning'
+        : 'Move {tabs} to end',
+    { tabs: countText },
   )
 }

@@ -16,7 +16,7 @@ import {
   ChevronRightIcon,
 } from 'icons/materialIcons'
 import { ArrowDownIcon, ArrowUpIcon } from 'icons/actionIcons'
-import { getNoun } from 'libs'
+import { plural, t } from 'libs/translation'
 import type { WindowEdge } from 'stores/DragStore'
 import MoveShortcut from 'components/Shortcut/MoveShortcut'
 import { getTabMoveAriaShortcut } from 'libs/tabMoveShortcuts'
@@ -25,13 +25,20 @@ import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 export default observer(({ win }: WinProps) => {
   const { arrangeStore, dragStore, tabStore } = useStore()
   const menu = useActionMenu(`window-${win.id}`, win)
-  const selectedCount = tabStore.selection.size
-  const moveScope = selectedCount
-    ? `${selectedCount} selected ${getNoun('tab', selectedCount)}`
-    : 'selected tabs'
+  const selectedCount = menu.open ? tabStore.selection.size : 0
+  const moveScope = !menu.open
+    ? ''
+    : selectedCount
+      ? plural(selectedCount, {
+          one: '{count} selected tab',
+          other: '{count} selected tabs',
+        })
+      : t('selected tabs')
+  const tabCount = menu.open ? win.tabs?.length : undefined
+  const actionsLabel = t('Window actions')
   const disabled =
     dragStore.pendingWindowEdgeDrop ||
-    !tabStore.selection.size ||
+    !selectedCount ||
     Boolean(getTabMoveDestinationHint(win, tabStore.selection.values()))
   const closeMenu = menu.onClose
   const moveToEdge = (position: WindowEdge) => {
@@ -49,11 +56,11 @@ export default observer(({ win }: WinProps) => {
 
   return (
     <>
-      <Tooltip title="Window actions">
+      <Tooltip title={actionsLabel}>
         <span className="inline-flex">
           <ControlIconButton
             controlSize="compact"
-            aria-label="Window actions"
+            aria-label={actionsLabel}
             aria-haspopup="menu"
             aria-expanded={menu.open}
             onClick={menu.onOpen}
@@ -63,66 +70,84 @@ export default observer(({ win }: WinProps) => {
         </span>
       </Tooltip>
       <Menu {...menu} data-testid={`window-actions-menu-${win.id}`}>
-        <MenuSection>
-          This window{win.tabs ? ` · ${win.tabs.length} tabs` : ''}
-        </MenuSection>
-        {canMoveTabs && (
-          <MenuItem disabled={win.hide} onClick={sortTabs}>
-            <SortIcon fontSize={18} /> Sort tabs
-          </MenuItem>
-        )}
-        <MenuItem disabled={win.hide} onClick={reloadTabs}>
-          <RefreshIcon fontSize={18} /> Reload all{' '}
-          {win.tabs ? `${win.tabs.length} ` : ''}tabs
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            closeMenu()
-            win.toggleHide()
-          }}
-        >
-          {win.hide ? (
-            <ChevronRightIcon fontSize={18} />
-          ) : (
-            <ExpandMoreIcon fontSize={18} />
-          )}{' '}
-          {win.hide ? 'Expand' : 'Collapse'} this window
-        </MenuItem>
-        {canMoveTabs && (
+        {menu.open && (
           <>
-            <MenuDivider />
-            <MenuSection>Move {moveScope} here</MenuSection>
-            <MenuItem
-              disabled={disabled}
-              onClick={() => moveToEdge('beginning')}
-              aria-keyshortcuts={getTabMoveAriaShortcut('beginning')}
-              aria-label={`Move ${moveScope} to beginning`}
-            >
-              <ArrowUpIcon fontSize={18} />
-              <span className="flex-1">Beginning</span>
-              <MoveShortcut position="beginning" />
+            <MenuSection>
+              {tabCount === undefined
+                ? t('This window')
+                : plural(tabCount, {
+                    one: 'This window · {count} tab',
+                    other: 'This window · {count} tabs',
+                  })}
+            </MenuSection>
+            {canMoveTabs && (
+              <MenuItem disabled={win.hide} onClick={sortTabs}>
+                <SortIcon fontSize={18} /> {t('Sort tabs')}
+              </MenuItem>
+            )}
+            <MenuItem disabled={win.hide} onClick={reloadTabs}>
+              <RefreshIcon fontSize={18} />{' '}
+              {tabCount === undefined
+                ? t('Reload all tabs')
+                : plural(tabCount, {
+                    one: 'Reload all {count} tab',
+                    other: 'Reload all {count} tabs',
+                  })}
             </MenuItem>
             <MenuItem
-              disabled={disabled}
-              onClick={() => moveToEdge('end')}
-              aria-keyshortcuts={getTabMoveAriaShortcut('end')}
-              aria-label={`Move ${moveScope} to end`}
+              onClick={() => {
+                closeMenu()
+                win.toggleHide()
+              }}
             >
-              <ArrowDownIcon fontSize={18} />
-              <span className="flex-1">End</span>
-              <MoveShortcut position="end" />
+              {win.hide ? (
+                <ChevronRightIcon fontSize={18} />
+              ) : (
+                <ExpandMoreIcon fontSize={18} />
+              )}{' '}
+              {t(win.hide ? 'Expand this window' : 'Collapse this window')}
+            </MenuItem>
+            {canMoveTabs && (
+              <>
+                <MenuDivider />
+                <MenuSection>
+                  {t('Move {scope} here', { scope: moveScope })}
+                </MenuSection>
+                <MenuItem
+                  disabled={disabled}
+                  onClick={() => moveToEdge('beginning')}
+                  aria-keyshortcuts={getTabMoveAriaShortcut('beginning')}
+                  aria-label={t('Move {scope} to beginning', {
+                    scope: moveScope,
+                  })}
+                >
+                  <ArrowUpIcon fontSize={18} />
+                  <span className="flex-1">{t('Beginning')}</span>
+                  <MoveShortcut position="beginning" />
+                </MenuItem>
+                <MenuItem
+                  disabled={disabled}
+                  onClick={() => moveToEdge('end')}
+                  aria-keyshortcuts={getTabMoveAriaShortcut('end')}
+                  aria-label={t('Move {scope} to end', { scope: moveScope })}
+                >
+                  <ArrowDownIcon fontSize={18} />
+                  <span className="flex-1">{t('End')}</span>
+                  <MoveShortcut position="end" />
+                </MenuItem>
+              </>
+            )}
+            <MenuDivider />
+            <MenuItem
+              onClick={() => {
+                closeMenu()
+                win.close()
+              }}
+            >
+              <CloseIcon fontSize={18} /> {t('Close this window')}
             </MenuItem>
           </>
         )}
-        <MenuDivider />
-        <MenuItem
-          onClick={() => {
-            closeMenu()
-            win.close()
-          }}
-        >
-          <CloseIcon fontSize={18} /> Close this window
-        </MenuItem>
       </Menu>
     </>
   )

@@ -48,6 +48,7 @@ const normalizeTab = (tab: any) => {
     groupId: -1,
     url: tab.url || '',
     title: tab.title || 'Untitled tab',
+    titleUnavailable: !tab.title,
   }
   return normalized
 }
@@ -262,6 +263,7 @@ const windows = {
 const api = {
   websiteIcons: createWebsiteIcons(raw),
   runtime: raw.runtime,
+  i18n: raw.i18n,
   commands: raw.commands,
   browserAction: raw.browserAction,
   action: raw.action,

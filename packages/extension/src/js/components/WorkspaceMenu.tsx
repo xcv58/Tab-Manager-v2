@@ -4,6 +4,7 @@ import Menu, { MenuDivider, MenuItem, MenuSection } from './ui/Menu'
 import { useActionMenu } from './hooks/useActionMenu'
 import { useStore } from './hooks/useStore'
 import CommandPaletteIcon from './CommandPaletteIcon'
+import { plural, t } from 'libs/translation'
 
 export default observer(function WorkspaceMenu() {
   const { actionStore, tabStore } = useStore()
@@ -23,17 +24,17 @@ export default observer(function WorkspaceMenu() {
     'help',
   ])
   const commands = actionStore.commands.filter((command) => ids.has(command.id))
+  const count = tabStore.selection.size
   return (
     <Menu {...menu} data-testid="workspace-menu">
       <MenuSection>
-        Workspace
-        {tabStore.selection.size
-          ? ` · ${tabStore.selection.size} selected tabs`
-          : ''}
+        {t('Workspace')}
+        {count > 0 &&
+          ` · ${plural(count, { one: '{count} selected tab', other: '{count} selected tabs' })}`}
       </MenuSection>
       <MenuItem onClick={() => actionStore.openPalette()}>
         <CommandPaletteIcon name="keyboard" />
-        Command palette
+        {t('Command palette')}
       </MenuItem>
       <MenuDivider />
       {commands.map((command) => (

@@ -1,3 +1,4 @@
+import { t } from 'libs/translation'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import Tooltip from 'components/ui/Tooltip'
@@ -14,7 +15,7 @@ export default observer(({ enabled }: { enabled: boolean }) => {
   const isDark = theme.mode === 'dark'
 
   return (
-    <Tooltip title={TITLE} enterDelay={TOOLTIP_DELAY}>
+    <Tooltip title={t(TITLE)} enterDelay={TOOLTIP_DELAY}>
       <button
         type="button"
         onClick={(event) => {
@@ -23,7 +24,7 @@ export default observer(({ enabled }: { enabled: boolean }) => {
             event.detail === 0 ? 'keyboard' : 'mouse',
           )
         }}
-        aria-label={TITLE}
+        aria-label={t(TITLE)}
         aria-disabled={!enabled || undefined}
         data-testid="layout-repack-button"
         className="header-relayout-button inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap border focus:outline-none focus:ring transition-colors duration-200"
@@ -52,7 +53,7 @@ export default observer(({ enabled }: { enabled: boolean }) => {
           }}
         />
         <ViewColumnIcon fontSize={16} />
-        <span className="header-relayout-label">Relayout</span>
+        <span className="header-relayout-label">{t('Relayout')}</span>
       </button>
     </Tooltip>
   )

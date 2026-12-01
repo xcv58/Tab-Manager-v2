@@ -7,6 +7,7 @@ import {
   useId,
 } from 'react'
 import { useResultFocus } from './useResultFocus'
+import { isImeKey } from 'libs/ime'
 
 /** Minimal interface for a virtualized list ref (e.g. react-window FixedSizeList). */
 export interface VirtualListRef {
@@ -22,6 +23,7 @@ export interface UseComboboxProps<T> {
   isOpen: boolean
   onOpenChange?: (isOpen: boolean) => void
   autoHighlight?: boolean
+  highlightOnHover?: boolean
   /** Reset keyboard navigation when switching to a different list scope. */
   highlightResetKey?: string
   /** Let result rows own keyboard focus as well as the input. */
@@ -39,6 +41,7 @@ export function useCombobox<T>({
   isOpen,
   onOpenChange,
   autoHighlight = true,
+  highlightOnHover = true,
   highlightResetKey,
   resultNavigation = false,
   getItemKey,
@@ -153,8 +156,8 @@ export function useCombobox<T>({
     const focusedIndex = resultFocus.getFocusedIndex()
     if (focusedIndex >= 0) {
       setHighlightedIndex(focusedIndex)
-    } else if (autoHighlight) {
-      const firstValidIndex = firstEnabledIndex()
+    } else {
+      const firstValidIndex = autoHighlight ? firstEnabledIndex() : -1
 
       setHighlightedIndex((currentIndex) => {
         const currentItem =
@@ -172,10 +175,8 @@ export function useCombobox<T>({
           return currentIndex
         }
 
-        return firstValidIndex >= 0 ? firstValidIndex : -1
+        return firstValidIndex
       })
-    } else {
-      setHighlightedIndex(-1)
     }
 
     previousInputValueRef.current = inputValue
@@ -225,6 +226,12 @@ export function useCombobox<T>({
       }
     },
     onKeyDown: (e: React.KeyboardEvent) => {
+      if (isImeKey(e.nativeEvent)) return
+      if (
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+        (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey)
+      )
+        return
       if (e.key === 'ArrowDown') {
         e.preventDefault()
         if (!isOpen && onOpenChange) {
@@ -240,7 +247,9 @@ export function useCombobox<T>({
       } else if (e.key === 'ArrowUp') {
         e.preventDefault()
         if (isOpen) {
-          highlightItem(highlightedIndex - 1)
+          highlightItem(
+            highlightedIndex >= 0 ? highlightedIndex - 1 : lastEnabledIndex(),
+          )
         } else if (onOpenChange) {
           onOpenChange(true)
           const nextIndex =
@@ -256,7 +265,8 @@ export function useCombobox<T>({
           highlightedIndex < items.length
         ) {
           e.preventDefault()
-          onSelect(items[highlightedIndex])
+          const item = items[highlightedIndex]
+          if (!isItemDisabled(item)) onSelect(item)
         }
       } else if (e.key === 'Escape') {
         if (isOpen && onOpenChange) {
@@ -379,7 +389,7 @@ export function useCombobox<T>({
         }
       },
       onMouseEnter: () => {
-        if (!disabled) {
+        if (highlightOnHover && !disabled) {
           setHighlightedIndex(index)
         }
       },

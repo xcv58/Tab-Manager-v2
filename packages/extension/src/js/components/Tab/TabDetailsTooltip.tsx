@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CopyTextIcon, CopiedIcon } from 'icons/actionIcons'
 import { ExpandMoreIcon } from 'icons/materialIcons'
 import { writeToClipboard } from 'libs'
+import { useTranslation } from 'components/hooks/useTranslation'
 import {
   DEFAULT_TAB_TOOLTIP_TITLE_LINES,
   type TabTooltipTitleLines,
@@ -28,11 +29,21 @@ function TextField({
   onCopy: () => void
   copied: boolean
 }) {
+  const { t } = useTranslation()
   const textRef = useRef<HTMLParagraphElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [clipped, setClipped] = useState(false)
   const fieldId = React.useId()
-  const fieldName = label === 'URL' ? label : label.toLowerCase()
+  const copyLabel = t(label === 'URL' ? 'Copy URL' : 'Copy title')
+  const expandLabel = t(
+    label === 'URL'
+      ? expanded
+        ? 'Show less URL'
+        : 'Show full URL'
+      : expanded
+        ? 'Show less title'
+        : 'Show full title',
+  )
   useLayoutEffect(() => {
     if (expanded) return
     const node = textRef.current
@@ -51,7 +62,7 @@ function TextField({
       <p
         id={fieldId}
         ref={textRef}
-        aria-label={label}
+        aria-label={t(label)}
         data-testid={`tab-tooltip-${label.toLowerCase()}`}
         className={`tab-details-text tab-details-${label.toLowerCase()} ${expanded || lines === 'full' ? 'tab-details-text-expanded' : CLAMP_CLASSES[lines]}`}
       >
@@ -61,8 +72,9 @@ function TextField({
         <button
           type="button"
           className="tab-details-action"
-          aria-label={`Copy ${fieldName}`}
-          title={copied ? 'Copied' : `Copy ${fieldName}`}
+          aria-label={copyLabel}
+          data-tab-details-copy={label.toLowerCase()}
+          title={copied ? t('Copied') : copyLabel}
           onClick={onCopy}
         >
           {copied ? (
@@ -75,12 +87,8 @@ function TextField({
           <button
             type="button"
             className="tab-details-action tab-details-expand"
-            aria-label={
-              expanded ? `Show less ${fieldName}` : `Show full ${fieldName}`
-            }
-            title={
-              expanded ? `Show less ${fieldName}` : `Show full ${fieldName}`
-            }
+            aria-label={expandLabel}
+            title={expandLabel}
             aria-expanded={expanded}
             aria-controls={fieldId}
             onClick={() => setExpanded(!expanded)}
@@ -111,6 +119,7 @@ export default function TabDetailsTooltip({
   duplicateText: string
   autoFocus?: boolean
 }) {
+  const { t } = useTranslation()
   const [copied, setCopied] = useState<string | null>(null)
   const [status, setStatus] = useState('')
   const contentRef = useRef<HTMLDivElement>(null)
@@ -121,7 +130,7 @@ export default function TabDetailsTooltip({
     mountedRef.current = true
     if (autoFocus)
       contentRef.current
-        ?.querySelector<HTMLButtonElement>('[aria-label="Copy title"]')
+        ?.querySelector<HTMLButtonElement>('[data-tab-details-copy="title"]')
         ?.focus()
     return () => {
       mountedRef.current = false
@@ -135,7 +144,7 @@ export default function TabDetailsTooltip({
       await writeToClipboard(value)
       if (!mountedRef.current || request !== copyRequestRef.current) return
       setCopied(field)
-      setStatus(`${field} copied`)
+      setStatus(field === 'URL' ? 'URL copied' : 'Title copied')
       timerRef.current = setTimeout(() => {
         setCopied(null)
         setStatus('')
@@ -168,7 +177,7 @@ export default function TabDetailsTooltip({
           <p className="tab-details-duplicates">{duplicateText}</p>
         ) : null}
         <p className="tab-details-status" role="status" aria-live="polite">
-          {status}
+          {t(status)}
         </p>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { StoreContext, store, useStore } from './hooks/useStore'
 import { ThemeContext } from './hooks/useTheme'
 import { browser } from 'libs'
 import Main from './Main'
+import LanguageLoadingStatus from './LanguageLoadingStatus'
 import { ReduceMotionProvider } from 'libs/useReduceMotion'
 
 export default observer(({ children }: { children?: React.ReactNode }) => {
@@ -39,6 +40,7 @@ export default observer(({ children }: { children?: React.ReactNode }) => {
             <ThemeContext.Provider value={isDarkTheme}>
               <ReduceMotionProvider>
                 {children ?? <Main />}
+                <LanguageLoadingStatus />
               </ReduceMotionProvider>
             </ThemeContext.Provider>
           </DndProvider>

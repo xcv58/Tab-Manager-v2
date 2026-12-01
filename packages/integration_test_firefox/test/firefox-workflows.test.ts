@@ -535,6 +535,7 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
         ).startsWith('Export'),
       10000,
     )
+    await keys(Key.ARROW_DOWN)
     await keys(Key.ENTER)
     await driver.wait(
       async () =>
@@ -585,6 +586,7 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
         ).startsWith('Copy as'),
       10000,
     )
+    await keys(Key.ARROW_DOWN)
     await keys(Key.ENTER)
     await driver.wait(
       async () =>

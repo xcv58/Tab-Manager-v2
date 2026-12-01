@@ -74,7 +74,7 @@ describe('TabMenu', () => {
 
     expect(
       screen.getByRole('menuitem', {
-        name: 'Bring 2 ungrouped tabs from this site here',
+        name: 'Move 2 ungrouped tabs from this site to the start of this window',
       }),
     ).toBeInTheDocument()
   })
@@ -86,7 +86,7 @@ describe('TabMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tab actions' }))
     fireEvent.click(
       screen.getByRole('menuitem', {
-        name: 'Bring 2 ungrouped tabs from this site here',
+        name: 'Move 2 ungrouped tabs from this site to the start of this window',
       }),
     )
 

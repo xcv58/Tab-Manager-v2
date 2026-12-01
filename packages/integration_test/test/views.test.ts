@@ -758,7 +758,7 @@ test.describe('The Extension page should', () => {
     const firstOption = page
       .getByRole('dialog', { name: 'Command palette', exact: true })
       .getByRole('option', {
-        name: 'Sort tabs across windows Ctrl S',
+        name: 'Sort tabs within each window Ctrl S',
         exact: true,
       })
     await waitForSurfaceToFullyAppear(page, firstOption)
@@ -806,7 +806,7 @@ test.describe('The Extension page should', () => {
 
     await page.getByRole('button', { name: 'More toolbar actions' }).click()
     const clusterButton = page.getByRole('menuitem', {
-      name: 'Cluster ungrouped & sort tabs',
+      name: 'Gather ungrouped tabs by site across windows, then sort all tabs',
       exact: true,
     })
     await expect(clusterButton).toBeVisible()
@@ -1453,7 +1453,7 @@ test.describe('The Extension page should', () => {
           ),
           groupClose: readLeft(
             groupHeaderNode?.querySelector(
-              'button[aria-label="Close group"]',
+              'button[aria-label="Close all tabs in this group"]',
             ) || null,
           ),
           tabMenu: readLeft(

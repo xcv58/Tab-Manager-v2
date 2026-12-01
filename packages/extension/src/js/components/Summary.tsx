@@ -2,7 +2,7 @@ import { isSafari } from 'libs/browserCapabilities'
 import React, { useEffect } from 'react'
 import classNames from 'classnames'
 import { observer } from 'mobx-react-lite'
-import { getNoun } from 'libs'
+import { plural, t } from 'libs/translation'
 import { useStore } from './hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
@@ -25,10 +25,17 @@ export default observer(() => {
   const { windows, tabCount } = windowStore
   const { typing } = searchStore
   const selected = tabStore.selection.size
-  const title = `${windows.length} ${getNoun(
-    'window',
-    windows.length,
-  )}, ${tabCount} ${getNoun('tab', tabCount)}`
+  const title = t('{windows}, {tabs}', {
+    windows: plural(windows.length, {
+      one: '{count} window',
+      other: '{count} windows',
+    }),
+    tabs: plural(tabCount, { one: '{count} tab', other: '{count} tabs' }),
+  })
+  const selection = plural(selected, {
+    one: '{count} tab selected',
+    other: '{count} tabs selected',
+  })
   return (
     <p
       className={classNames(
@@ -42,7 +49,8 @@ export default observer(() => {
         position: isSafari ? 'absolute' : undefined,
       }}
     >
-      <Title {...{ title }} />, {selected} {getNoun('tab', selected)} selected
+      <Title {...{ title }} />
+      {t(', {selection}', { selection })}
     </p>
   )
 })

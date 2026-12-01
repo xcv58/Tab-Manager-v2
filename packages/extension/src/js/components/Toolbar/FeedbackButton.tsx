@@ -1,7 +1,9 @@
 import React from 'react'
 import { FeedbackIcon } from 'icons/materialIcons'
+import { useTranslation } from 'components/hooks/useTranslation'
 
 export default function FeedbackButton() {
+  const { t } = useTranslation()
   return (
     <a
       className="inline-flex items-center gap-1.5 px-2 py-1 text-sm hover:underline"
@@ -10,7 +12,7 @@ export default function FeedbackButton() {
       rel="noopener noreferrer"
     >
       <FeedbackIcon fontSize={18} />
-      Feedback
+      {t('Feedback')}
     </a>
   )
 }

@@ -11,6 +11,7 @@ const ProgressBarPlugin = require('progress-bar-webpack-plugin')
 const MiniCssExtractPlugin = require('mini-css-extract-plugin')
 const { PurgeCSSPlugin } = require('purgecss-webpack-plugin')
 const glob = require('glob-all')
+const localeAssets = require('./utils/locale-assets')
 
 const alias = {
   img: path.join(__dirname, 'src/img'),
@@ -159,6 +160,7 @@ const options = {
     new CopyWebpackPlugin({
       patterns: [
         ...images,
+        localeAssets(__dirname),
         {
           from:
             env.TARGET_BROWSER === 'chrome'

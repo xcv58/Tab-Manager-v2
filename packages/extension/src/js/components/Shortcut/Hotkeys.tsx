@@ -1,7 +1,9 @@
 import React from 'react'
 import Shortcuts from './Shortcuts'
+import { useTranslation } from 'components/hooks/useTranslation'
 
 const Hotkeys = ({ keys }: { keys: string | string[] }) => {
+  const { t } = useTranslation()
   return (
     <td
       style={{
@@ -21,7 +23,9 @@ const Hotkeys = ({ keys }: { keys: string | string[] }) => {
         {(Array.isArray(keys) ? [...keys].reverse() : [keys]).map(
           (key, index) => (
             <React.Fragment key={key}>
-              {index > 0 && <span className="text-xs opacity-70">or</span>}
+              {index > 0 && (
+                <span className="text-xs opacity-70">{t('or')}</span>
+              )}
               <Shortcuts shortcut={key} />
             </React.Fragment>
           ),

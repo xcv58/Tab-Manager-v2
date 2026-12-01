@@ -1,8 +1,9 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import SettingsNavigation, {
   type SettingsNavigationState,
 } from '../SettingsNavigation'
+import { loadLanguage } from 'libs/translation'
 
 const Control = ({ title }: { title: string }) => (
   <label>
@@ -90,3 +91,93 @@ test('search matches aliases, leaves real controls editable and restores scroll'
     screen.queryByRole('combobox', { name: 'Jump to section' }),
   ).not.toBeInTheDocument()
 })
+
+test('returns focus to search when a language change filters out the focused control', async () => {
+  const originalFetch = globalThis.fetch
+  const spanish = (await import('../../../locales/es.json')).default
+  const japanese = (await import('../../../locales/ja.json')).default
+  globalThis.fetch = jest
+    .fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => spanish })
+    .mockResolvedValueOnce({ ok: true, json: async () => japanese })
+
+  try {
+    await loadLanguage('es', 'en-US')
+    const stateRef = { current: { scrollTop: 0 } }
+    render(
+      <SettingsNavigation stateRef={stateRef} uiPreset="modern">
+        {[
+          <Panel key="appearance" sectionId="appearance" title="Appearance">
+            <Control title="Language" />
+          </Panel>,
+        ]}
+      </SettingsNavigation>,
+    )
+    const search = screen.getByRole('textbox', {
+      name: spanish['Search settings'],
+    })
+    fireEvent.change(search, { target: { value: spanish.Language } })
+    const language = screen.getByRole('textbox', { name: 'Language' })
+    act(() => language.focus())
+
+    await act(async () => {
+      await loadLanguage('ja', 'en-US')
+    })
+
+    expect(language).not.toBeInTheDocument()
+    expect(search).toHaveValue(spanish.Language)
+    expect(search).toHaveFocus()
+  } finally {
+    act(() => {
+      loadLanguage('en', 'en-US')
+    })
+    globalThis.fetch = originalFetch
+  }
+})
+
+test.each(['es', 'zh-Hans', 'zh-Hant'] as const)(
+  'finds Show URLs with the acronym and English text in %s Settings',
+  async (locale) => {
+    const originalFetch = globalThis.fetch
+    const catalog = (await import(`../../../locales/${locale}.json`)).default
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => catalog,
+    })
+
+    try {
+      await loadLanguage(locale, 'en-US')
+      const stateRef = { current: { scrollTop: 0 } }
+      render(
+        <SettingsNavigation stateRef={stateRef} uiPreset="modern">
+          {[
+            <Panel
+              key="tab-details"
+              sectionId="tab-details"
+              title="Tab details"
+            >
+              <Control title="Show URLs" />
+            </Panel>,
+          ]}
+        </SettingsNavigation>,
+      )
+      const search = screen.getByRole('textbox', {
+        name: catalog['Search settings'],
+      })
+      for (const query of [
+        'URL',
+        'Show URLs',
+        'address links',
+        'Tab details',
+      ]) {
+        fireEvent.change(search, { target: { value: query } })
+        expect(screen.getByRole('textbox', { name: 'Show URLs' })).toBeVisible()
+      }
+    } finally {
+      act(() => {
+        loadLanguage('en', 'en-US')
+      })
+      globalThis.fetch = originalFetch
+    }
+  },
+)

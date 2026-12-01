@@ -16,6 +16,8 @@ import {
 } from 'icons/materialIcons'
 import { useAppTheme } from 'libs/appTheme'
 import CommandPaletteIcon from 'components/CommandPaletteIcon'
+import { plural, t } from 'libs/translation'
+import { getTabSelectionLabel } from 'libs/tabSelectionLabel'
 
 const selectionCommandIds = new Set([
   'reload-selection',
@@ -43,10 +45,9 @@ export default observer(function ToolbarActionsMenu({
   const { tabStore, searchStore, arrangeStore, windowStore, actionStore } =
     useStore()
   const theme = useAppTheme()
-  const matchCount = searchStore.matchedTabs.length
-  const duplicateCount = selection
-    ? 0
-    : windowStore.getDuplicateTabsToRemoveCount()
+  const matchCount = menu.open ? searchStore.matchedTabs.length : 0
+  const duplicateCount =
+    selection || !menu.open ? 0 : windowStore.getDuplicateTabsToRemoveCount()
   const closeMenu = () => {
     menu.onClose()
     onOpenChange(false)
@@ -79,9 +80,9 @@ export default observer(function ToolbarActionsMenu({
   return (
     <>
       <IconButton
-        aria-label={
-          selection ? 'Selected tab actions menu' : 'More toolbar actions'
-        }
+        aria-label={t(
+          selection ? 'Selected tab actions menu' : 'More toolbar actions',
+        )}
         aria-haspopup="menu"
         aria-expanded={menu.open}
         onClick={(event) => {
@@ -104,7 +105,7 @@ export default observer(function ToolbarActionsMenu({
       >
         {selection ? (
           <>
-            <span>Actions</span>
+            <span>{t('Actions')}</span>
             <ExpandMoreIcon fontSize={20} />
           </>
         ) : (
@@ -112,77 +113,87 @@ export default observer(function ToolbarActionsMenu({
         )}
       </IconButton>
       <Menu {...menu} onClose={closeMenu}>
-        {selection ? (
-          <>
-            <MenuSection>
-              {tabStore.selection.size} selected{' '}
-              {tabStore.selection.size === 1 ? 'tab' : 'tabs'}
-            </MenuSection>
-            {selectionCommands.map((command) => (
+        {menu.open &&
+          (selection ? (
+            <>
+              <MenuSection>
+                {plural(tabStore.selection.size, {
+                  one: '{count} selected tab',
+                  other: '{count} selected tabs',
+                })}
+              </MenuSection>
+              {selectionCommands.map((command) => (
+                <MenuItem
+                  key={command.id}
+                  disabled={!!command.disabledReason}
+                  onClick={() => {
+                    if (command.keepOpen) actionStore.openPalette()
+                    else closeMenu()
+                    void actionStore.execute(command)
+                  }}
+                >
+                  <CommandPaletteIcon name={command.icon} />
+                  {command.label}
+                </MenuItem>
+              ))}
+            </>
+          ) : (
+            <>
+              <MenuSection>{t('Selection')}</MenuSection>
               <MenuItem
-                key={command.id}
-                disabled={!!command.disabledReason}
-                onClick={() => {
-                  if (command.keepOpen) actionStore.openPalette()
-                  else closeMenu()
-                  void actionStore.execute(command)
+                disabled={!matchCount}
+                onClick={run(() => searchStore.toggleSelectAll())}
+              >
+                {iconSpace}
+                {getTabSelectionLabel(
+                  matchCount,
+                  searchStore.allTabSelected,
+                  matching,
+                )}
+              </MenuItem>
+              <MenuDivider />
+              <MenuSection>{t('Across windows')}</MenuSection>
+              {canMoveTabs && (
+                <MenuItem onClick={run(() => arrangeStore.groupTabs())}>
+                  <FilterListIcon fontSize={18} />{' '}
+                  {t(
+                    'Gather ungrouped tabs by site across windows, then sort all tabs',
+                  )}
+                </MenuItem>
+              )}
+              <MenuItem
+                disabled={!duplicateCount}
+                onClick={run(() => windowStore.cleanDuplicatedTabs())}
+                style={{
+                  color:
+                    theme.mode === 'dark'
+                      ? theme.palette.danger.hoverColor
+                      : theme.palette.danger.activeColor,
                 }}
               >
-                <CommandPaletteIcon name={command.icon} />
-                {command.label}
+                <DeleteSweepIcon fontSize={18} />{' '}
+                {plural(duplicateCount, {
+                  one: 'Close {count} duplicate tab',
+                  other: 'Close {count} duplicate tabs',
+                })}
               </MenuItem>
-            ))}
-          </>
-        ) : (
-          <>
-            <MenuSection>Selection</MenuSection>
-            <MenuItem
-              disabled={!matchCount}
-              onClick={run(() => searchStore.toggleSelectAll())}
-            >
-              {iconSpace}
-              {searchStore.allTabSelected ? 'Deselect' : 'Select'} all{' '}
-              {matchCount} {matching ? 'matching ' : ''}
-              {matchCount === 1 ? 'tab' : 'tabs'}
-            </MenuItem>
-            <MenuDivider />
-            <MenuSection>Across windows</MenuSection>
-            {canMoveTabs && (
-              <MenuItem onClick={run(() => arrangeStore.groupTabs())}>
-                <FilterListIcon fontSize={18} /> Cluster ungrouped &amp; sort
-                tabs
+              <MenuDivider />
+              <MenuSection>{t('Application')}</MenuSection>
+              <MenuItem onClick={() => actionStore.openPalette()}>
+                {iconSpace}
+                <span className="flex-1">{t('Command palette')}</span>
+                <kbd className="ml-4 text-xs opacity-70">
+                  {getCommandPaletteShortcutLabel()}
+                </kbd>
               </MenuItem>
-            )}
-            <MenuItem
-              disabled={!duplicateCount}
-              onClick={run(() => windowStore.cleanDuplicatedTabs())}
-              style={{
-                color:
-                  theme.mode === 'dark'
-                    ? theme.palette.danger.hoverColor
-                    : theme.palette.danger.activeColor,
-              }}
-            >
-              <DeleteSweepIcon fontSize={18} /> Close {duplicateCount} duplicate{' '}
-              {duplicateCount === 1 ? 'tab' : 'tabs'}
-            </MenuItem>
-            <MenuDivider />
-            <MenuSection>Application</MenuSection>
-            <MenuItem onClick={() => actionStore.openPalette()}>
-              {iconSpace}
-              <span className="flex-1">Command palette</span>
-              <kbd className="ml-4 text-xs opacity-70">
-                {getCommandPaletteShortcutLabel()}
-              </kbd>
-            </MenuItem>
-            <MenuItem onClick={openDialog('settings')}>
-              <SettingsSharpIcon fontSize={18} /> Settings
-            </MenuItem>
-            <MenuItem onClick={openDialog('help')}>
-              <HelpIcon fontSize={18} /> Keyboard shortcuts
-            </MenuItem>
-          </>
-        )}
+              <MenuItem onClick={openDialog('settings')}>
+                <SettingsSharpIcon fontSize={18} /> {t('Settings')}
+              </MenuItem>
+              <MenuItem onClick={openDialog('help')}>
+                <HelpIcon fontSize={18} /> {t('Keyboard shortcuts')}
+              </MenuItem>
+            </>
+          ))}
       </Menu>
     </>
   )

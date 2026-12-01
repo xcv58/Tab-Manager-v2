@@ -7,6 +7,8 @@ import { useStore } from './hooks/useStore'
 import Window from './Window'
 import { KeyboardArrowLeftIcon, ViewColumnIcon } from 'icons/materialIcons'
 import { useAppTheme } from 'libs/appTheme'
+import { useTranslation } from './hooks/useTranslation'
+import { t } from 'libs/translation'
 
 const EMPTY_COLUMN_MIN_HEIGHT = 160
 
@@ -36,9 +38,12 @@ const EmptyColumnRelayout = ({
   width,
 }: EmptyColumnRelayoutProps) => {
   const theme = useAppTheme()
+  const { plural, t } = useTranslation()
   const isDark = theme.mode === 'dark'
-  const emptyColumnLabel =
-    columnCount === 1 ? 'Empty column' : `${columnCount} empty columns`
+  const emptyColumnLabel = plural(columnCount, {
+    one: 'Empty column',
+    other: '{count} empty columns',
+  })
   const style = {
     '--empty-column-background-active': theme.palette.action.hover,
     '--empty-column-card-background': theme.palette.background.paper,
@@ -93,7 +98,7 @@ const EmptyColumnRelayout = ({
           {emptyColumnLabel}
         </span>
         <span className="empty-column-relayout-helper text-sm">
-          Relayout all columns
+          {t('Relayout all columns')}
         </span>
       </span>
     </button>
@@ -379,7 +384,7 @@ export default observer(() => {
         {windowLoadState === 'failed' ? (
           <div className="px-4 text-center" data-testid="window-load-error">
             <h2 className="text-base font-semibold" role="alert">
-              Couldn’t refresh your tabs
+              {t('Couldn’t refresh your tabs')}
             </h2>
             <button
               type="button"
@@ -396,7 +401,7 @@ export default observer(() => {
                 })
               }
             >
-              Retry
+              {t('Retry')}
             </button>
           </div>
         ) : (
@@ -415,15 +420,17 @@ export default observer(() => {
       >
         <div className="max-w-sm text-center" data-testid="empty-workspace">
           <h2 className="text-base font-semibold" role="status">
-            {filtering ? 'No matching tabs' : 'No windows to display'}
+            {t(filtering ? 'No matching tabs' : 'No windows to display')}
           </h2>
           <p
             className="mt-2 text-sm"
             style={{ color: theme.palette.text.secondary }}
           >
-            {filtering
-              ? 'Try a different search or clear it to see your tabs.'
-              : 'Sync your browser windows or check your view settings.'}
+            {t(
+              filtering
+                ? 'Try a different search or clear it to see your tabs.'
+                : 'Sync your browser windows or check your view settings.',
+            )}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button
@@ -439,7 +446,7 @@ export default observer(() => {
                 else void windowStore.syncAllWindows()
               }}
             >
-              {filtering ? 'Clear search' : 'Sync windows'}
+              {t(filtering ? 'Clear search' : 'Sync windows')}
             </button>
             <button
               type="button"
@@ -451,7 +458,7 @@ export default observer(() => {
               }}
               onClick={userStore.openDialog}
             >
-              Settings
+              {t('Settings')}
             </button>
           </div>
         </div>

@@ -345,7 +345,7 @@ describeFirefox('Firefox extension grouped tabs integration', () => {
       const move = await driver.wait(
         until.elementLocated(
           By.xpath(
-            '//*[@role="menuitem" and contains(., "Open same container tabs in a new window")]',
+            '//*[@role="menuitem" and contains(., "Move tabs from the same container to a new window")]',
           ),
         ),
         30000,

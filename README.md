@@ -39,7 +39,7 @@ Tab Manager v2 turns crowded browser sessions into a searchable workspace. Find 
 | Open command palette                      | `Command+K` (macOS), `Alt+K` (Windows/Linux), or `>` |
 | Move focus                                | `h`, `j`, `k`, `l` or arrow keys                     |
 | Select focused tab                        | `x` or `Space`                                       |
-| Open selected tabs in a new window        | `Shift+N`                                            |
+| Move selected tabs to a new window        | `Shift+N`                                            |
 | Create a new tab group from selected tabs | `Alt+Shift+G`                                        |
 | Toggle theme                              | `Ctrl+I`                                             |
 | Open settings                             | `Ctrl+,`                                             |
@@ -179,7 +179,7 @@ assets from `docs/`, with the interactive demo at `/demo/`, the privacy policy
 at `/privacy/`, and help at `/support/`. All pages share the main page's header,
 navigation, styles, theme, and language controller. Website theme
 and language persist when switching pages or resetting a sample workspace;
-the embedded extension has its own independent theme and displays its UI in English.
+the embedded extension has its own theme and language settings.
 The shared **Install** link returns to the website's install buttons.
 The content-page HTML templates use a shared-header marker; the site build and
 demo dev server render that marker from the main page's header markup.

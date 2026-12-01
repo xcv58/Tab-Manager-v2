@@ -550,7 +550,10 @@ export default class DragStore {
     for (const source of sources) {
       const info = treeStore.getTreeInfo(source.id)
       if (!info)
-        return { blockedHint: 'Tree Style Tab has not loaded these tabs' }
+        return {
+          blockedHint:
+            'Tree Style Tab has no hierarchy information for these tabs',
+        }
       if (!info.ancestorIds.some((id) => selectedIds.has(id)))
         roots.push(source)
     }
@@ -564,7 +567,10 @@ export default class DragStore {
     const branch = [root, ...descendants]
     const branchIds = new Set(branch.map((tab) => tab.id))
     if (sources.some((source) => !branchIds.has(source.id))) {
-      return { blockedHint: 'Tree Style Tab has not loaded these tabs' }
+      return {
+        blockedHint:
+          'Tree Style Tab has no hierarchy information for these tabs',
+      }
     }
     return { branch }
   }
@@ -585,7 +591,7 @@ export default class DragStore {
     const noGroup = this.getNoGroupId()
     const targetGroup = target.groupId ?? noGroup
     if (branch.some((source) => (source.groupId ?? noGroup) !== targetGroup)) {
-      return 'Nest tabs within the same Firefox tab group'
+      return 'The source and destination tabs must share a Firefox tab group or all be ungrouped'
     }
   }
 
@@ -596,7 +602,10 @@ export default class DragStore {
     const plan = this.treeDropBranch
     if ('blockedHint' in plan) return plan
     if (!target.treeInfo) {
-      return { blockedHint: 'Tree Style Tab has not loaded these tabs' }
+      return {
+        blockedHint:
+          'Tree Style Tab has no hierarchy information for these tabs',
+      }
     }
     const blockedHint =
       this.getTreeDropBlockedHint(target, plan.branch) ||

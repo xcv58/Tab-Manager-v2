@@ -23,6 +23,12 @@ import Store from 'stores'
 import debounce from 'lodash.debounce'
 import log from 'libs/log'
 import {
+  DEFAULT_LANGUAGE_PREFERENCE,
+  normalizeLanguagePreference,
+  type LanguagePreference,
+} from 'libs/language'
+import { loadLanguage } from 'libs/translation'
+import {
   captureDialogFocusTarget,
   restoreDialogFocusTarget,
 } from 'libs/dialogFocus'
@@ -52,6 +58,7 @@ const DEFAULT_SETTINGS = {
   useSystemTheme: true,
   darkTheme: false,
   uiPreset: 'modern' as UiPreset,
+  language: DEFAULT_LANGUAGE_PREFERENCE as LanguagePreference,
   tabWidth: 20,
   showTabIcon: true,
   fontSize: 14,
@@ -80,6 +87,7 @@ export const stripLegacySettings = (settings: { [key: string]: unknown }) => {
   nextSettings.actionTabCountMode = normalizeActionTabCountMode(
     nextSettings.actionTabCountMode,
   )
+  nextSettings.language = normalizeLanguagePreference(nextSettings.language)
   nextSettings.windowOrder = normalizeWindowOrder(nextSettings.windowOrder)
   nextSettings.tabTooltipTitleLines = normalizeTabTooltipTitleLines(
     nextSettings.tabTooltipTitleLines,
@@ -139,6 +147,7 @@ export default class UserStore {
       toolbarVisible: observable,
       darkTheme: observable,
       uiPreset: observable,
+      language: observable,
       useSystemTheme: observable,
       tabWidth: observable,
       showTabIcon: observable,
@@ -152,6 +161,7 @@ export default class UserStore {
       theme: computed,
       selectTheme: action,
       selectUiPreset: action,
+      selectLanguage: action,
       selectActionTabCountMode: action,
       selectWindowOrder: action,
       selectTabTooltipTitleLines: action,
@@ -278,6 +288,7 @@ export default class UserStore {
       ) {
         this.useTreeStyleTab = useTreeStyleTab === true
       }
+      void this.applyLanguage()
       if (
         this.store.windowStore &&
         (this.fontSize !== previousFontSize ||
@@ -324,6 +335,7 @@ export default class UserStore {
   useSystemTheme = true
   darkTheme = false
   uiPreset: UiPreset = 'modern'
+  language: LanguagePreference = DEFAULT_LANGUAGE_PREFERENCE
   tabWidth = 20
   fontSize = 14
   showTabIcon = true
@@ -360,6 +372,18 @@ export default class UserStore {
 
   selectUiPreset = (uiPreset: UiPreset) => {
     this.uiPreset = uiPreset
+    this.save()
+  }
+
+  get browserLocale() {
+    return browser.i18n?.getUILanguage?.() || navigator.language
+  }
+
+  applyLanguage = () => loadLanguage(this.language, this.browserLocale)
+
+  selectLanguage = (language: LanguagePreference) => {
+    this.language = language
+    void this.applyLanguage()
     this.save()
   }
 

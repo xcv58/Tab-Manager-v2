@@ -4,6 +4,7 @@ import Snackbar from 'components/ui/Snackbar'
 import { useStore } from 'components/hooks/useStore'
 import useReduceMotion from 'libs/useReduceMotion'
 import { defaultTransitionDuration } from 'libs/transition'
+import { t } from 'libs/translation'
 
 export default observer(() => {
   const { shortcutStore, actionStore, userStore } = useStore()
@@ -20,7 +21,7 @@ export default observer(() => {
   return (
     <Snackbar
       open={toastOpen}
-      message={<h6>{combo}</h6>}
+      message={<h6>{combo && t(combo)}</h6>}
       anchorOrigin={{
         vertical: 'bottom',
         horizontal: 'center',

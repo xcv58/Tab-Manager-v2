@@ -7,12 +7,16 @@ import GroupRow from '../GroupRow'
 
 const mockUseDrop = jest.fn()
 const mockDrop = jest.fn()
+const mockGroupEditor = jest.fn()
 let lastDropSpec: any = null
 
 jest.mock('react-dnd', () => ({
   useDrop: (...args) => mockUseDrop(...args),
 }))
-jest.mock('../GroupEditorPopover', () => () => null)
+jest.mock('../GroupEditorPopover', () => (props: { initialTitle: string }) => {
+  mockGroupEditor(props)
+  return null
+})
 jest.mock('../GroupDragHandle', () => () => (
   <div data-testid="group-drag-handle" />
 ))
@@ -60,6 +64,7 @@ const renderGroupRow = (
   dropAt: any,
   searchStoreOverrides = {},
   dragging = true,
+  group: { title?: string } = { title: 'My group' },
 ) => {
   const groupRow = {
     isFocused: false,
@@ -75,7 +80,7 @@ const renderGroupRow = (
       getTabGroup: jest.fn(() => ({
         id: 100,
         color: 'blue',
-        title: 'My group',
+        ...group,
         collapsed: false,
       })),
       getTabsForGroup: jest.fn(() => [
@@ -125,7 +130,7 @@ const renderGroupRow = (
     collapsed: false,
     tabIds: [1, 2],
     matchedCount: 2,
-    title: 'My group',
+    title: group.title || 'Unnamed group',
   }
   const win = {
     id: 1,
@@ -154,6 +159,7 @@ const renderGroupRow = (
 describe('GroupRow', () => {
   beforeEach(() => {
     mockDrop.mockClear()
+    mockGroupEditor.mockClear()
     mockUseDrop.mockReset()
     lastDropSpec = null
     mockUseDrop.mockImplementation((spec) => {
@@ -161,6 +167,20 @@ describe('GroupRow', () => {
       return [{ canDrop: true, isOver: false }, mockDrop]
     })
   })
+
+  it.each([
+    [{}, ''],
+    [{ title: 'Unnamed group' }, 'Unnamed group'],
+  ] as const)(
+    'uses the saved group title in the editor for %j',
+    (group, initialTitle) => {
+      renderGroupRow('tab-row', jest.fn(), {}, false, group)
+
+      expect(mockGroupEditor).toHaveBeenLastCalledWith(
+        expect.objectContaining({ initialTitle }),
+      )
+    },
+  )
 
   it('keeps native toggle focus while syncing logical focus state', () => {
     const focus = jest.fn()
@@ -253,7 +273,7 @@ describe('GroupRow', () => {
     expect(dropAt).not.toHaveBeenCalled()
   })
 
-  it.each(['Group actions', 'Close group'])(
+  it.each(['Group actions', 'Close all tabs in this group'])(
     'syncs group focus from %s without moving native button focus',
     (name) => {
       const { groupRow, focus } = renderGroupRow('tab-row', jest.fn())

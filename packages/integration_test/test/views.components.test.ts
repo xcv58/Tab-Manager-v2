@@ -231,7 +231,7 @@ test.describe('The Extension page should', () => {
     await expect(toolbar).toBeVisible()
     await expect(
       toolbar.getByRole('button', {
-        name: 'Cluster Ungrouped & Sort Tabs',
+        name: 'Gather ungrouped tabs by site across windows, then sort all tabs',
         exact: true,
       }),
     ).toBeVisible()

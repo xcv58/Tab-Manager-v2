@@ -1,4 +1,9 @@
 import UserStore, { stripLegacySettings } from 'stores/UserStore'
+import {
+  getTranslation,
+  isLanguageLoading,
+  loadLanguage,
+} from 'libs/translation'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -27,6 +32,49 @@ describe('UserStore', () => {
 
     expect(userStore.loaded).toBe(true)
     expect(initSearch).toHaveBeenCalledTimes(1)
+  })
+
+  it('initializes search while the catalog loads and ignores it after switching to English', async () => {
+    const initSearch = jest.fn()
+    const userStore = new UserStore({
+      searchStore: { init: initSearch },
+    } as any)
+    await flush()
+    initSearch.mockClear()
+    userStore.loaded = false
+    jest
+      .spyOn(userStore, 'readSettings')
+      .mockResolvedValueOnce({ language: 'es' })
+
+    const originalFetch = globalThis.fetch
+    let respond: (response: Response) => void
+    const response = new Promise<Response>((resolve) => {
+      respond = resolve
+    })
+    const catalog = { ok: true, json: async () => ({}) } as Response
+    const fetchCatalog = jest.fn(() => response)
+    globalThis.fetch = fetchCatalog
+    try {
+      const settings = userStore.init()
+      await flush()
+      expect(userStore.loaded).toBe(true)
+      expect(initSearch).toHaveBeenCalledTimes(1)
+      expect(isLanguageLoading()).toBe(true)
+      expect(getTranslation().language).toBe('en')
+
+      const loading = userStore.applyLanguage()
+      expect(fetchCatalog).toHaveBeenCalledTimes(1)
+      loadLanguage('en', 'en-US')
+      expect(isLanguageLoading()).toBe(false)
+      respond!(catalog)
+      await loading
+      await settings
+      expect(getTranslation().language).toBe('en')
+    } finally {
+      loadLanguage('en', 'en-US')
+      respond!(catalog)
+      globalThis.fetch = originalFetch
+    }
   })
 
   it('should repack layout when tab width or font size changes', async () => {
@@ -368,14 +416,12 @@ describe('UserStore', () => {
     expect(writeSettings).toHaveBeenCalledWith({ tabTooltipTitleLines: 'full' })
     userStore.selectTabTooltipTitleLines(1)
     expect(writeSettings).toHaveBeenLastCalledWith({ tabTooltipTitleLines: 1 })
-    jest
-      .spyOn(userStore, 'readSettings')
-      .mockResolvedValue(
-        stripLegacySettings({
-          tabTooltipTitleLines: 5,
-          tabTooltipUrlLines: 'full',
-        }).settings,
-      )
+    jest.spyOn(userStore, 'readSettings').mockResolvedValue(
+      stripLegacySettings({
+        tabTooltipTitleLines: 5,
+        tabTooltipUrlLines: 'full',
+      }).settings,
+    )
     await userStore.init()
     expect(userStore.tabTooltipTitleLines).toBe(5)
     expect(userStore.tabTooltipUrlLines).toBe('full')

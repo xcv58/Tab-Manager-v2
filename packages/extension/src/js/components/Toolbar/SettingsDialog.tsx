@@ -44,6 +44,8 @@ import {
 import SettingsPopupPreview from './SettingsPopupPreview'
 import WebsiteIconAccess from './WebsiteIconAccess'
 import { websiteIcons } from 'libs/websiteIcons'
+import { getLanguageChoices, normalizeLanguagePreference } from 'libs/language'
+import { plural, t } from 'libs/translation'
 import SettingsNavigation, {
   type SettingsNavigationState,
   type SettingsSectionId,
@@ -101,37 +103,39 @@ const SettingsPanel = ({
   style: React.CSSProperties
   testId?: string
   className?: string
-}) => (
-  <section
-    id={`settings-section-${sectionId}`}
-    aria-labelledby={`settings-heading-${sectionId}`}
-    className={`settings-section ${className || ''}`}
-    data-section-id={sectionId}
-    style={style}
-    data-testid={testId}
-  >
-    <div className="settings-section-header">
-      <div className="settings-section-heading">
-        <h2
-          id={`settings-heading-${sectionId}`}
-          tabIndex={-1}
-          style={panelTitleStyle}
-        >
-          {title}
-        </h2>
+}) => {
+  return (
+    <section
+      id={`settings-section-${sectionId}`}
+      aria-labelledby={`settings-heading-${sectionId}`}
+      className={`settings-section ${className || ''}`}
+      data-section-id={sectionId}
+      style={style}
+      data-testid={testId}
+    >
+      <div className="settings-section-header">
+        <div className="settings-section-heading">
+          <h2
+            id={`settings-heading-${sectionId}`}
+            tabIndex={-1}
+            style={panelTitleStyle}
+          >
+            {t(title)}
+          </h2>
+        </div>
+        {description && (
+          <p
+            className="settings-section-description"
+            style={panelDescriptionStyle}
+          >
+            {t(description)}
+          </p>
+        )}
       </div>
-      {description && (
-        <p
-          className="settings-section-description"
-          style={panelDescriptionStyle}
-        >
-          {description}
-        </p>
-      )}
-    </div>
-    <div className="settings-section-content">{children}</div>
-  </section>
-)
+      <div className="settings-section-content">{children}</div>
+    </section>
+  )
+}
 
 const clampValue = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value))
@@ -256,15 +260,17 @@ const DensityControl = ({
     <div className="settings-option" style={style} data-testid={testId}>
       <div className="settings-density-heading">
         <div className="min-w-0">
-          <h5 style={controlTitleStyle}>{title}</h5>
-          {description && <p style={controlDescriptionStyle}>{description}</p>}
+          <h5 style={controlTitleStyle}>{t(title)}</h5>
+          {description && (
+            <p style={controlDescriptionStyle}>{t(description)}</p>
+          )}
         </div>
-        <div className="settings-stepper" role="group" aria-label={title}>
+        <div className="settings-stepper" role="group" aria-label={t(title)}>
           <button
             type="button"
             className="settings-stepper-button"
             aria-disabled={value <= min}
-            aria-label={decrementAriaLabel}
+            aria-label={t(decrementAriaLabel)}
             onClick={() => {
               if (value > min) commitValue(value - step)
             }}
@@ -317,7 +323,7 @@ const DensityControl = ({
                   event.stopPropagation()
                 }
               }}
-              aria-label={inputAriaLabel}
+              aria-label={t(inputAriaLabel)}
               inputMode="numeric"
               style={{
                 width: '100%',
@@ -351,7 +357,7 @@ const DensityControl = ({
             type="button"
             className="settings-stepper-button"
             aria-disabled={value >= max}
-            aria-label={incrementAriaLabel}
+            aria-label={t(incrementAriaLabel)}
             onClick={() => {
               if (value < max) commitValue(value + step)
             }}
@@ -370,7 +376,10 @@ const DensityControl = ({
           { value: min, label: unit ? `${min}${unit}` : String(min) },
           {
             value: defaultValue,
-            label: `Default: ${defaultValue}${unit || ''}`,
+            label: t('Default: {value}{unit}', {
+              value: defaultValue,
+              unit: unit || '',
+            }),
           },
           { value: max, label: unit ? `${max}${unit}` : String(max) },
         ]}
@@ -381,7 +390,7 @@ const DensityControl = ({
           setDraftValue(String(nextValue))
           onChange(nextValue)
         }}
-        aria-label={sliderAriaLabel}
+        aria-label={t(sliderAriaLabel)}
         className="settings-density-slider"
       />
     </div>
@@ -410,14 +419,16 @@ const RowDetailsOption = ({
     <div data-testid={testId} className="settings-option" style={style}>
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={switchId} className="min-w-0 cursor-pointer">
-          <h5 style={controlTitleStyle}>{title}</h5>
-          {description && <p style={controlDescriptionStyle}>{description}</p>}
+          <h5 style={controlTitleStyle}>{t(title)}</h5>
+          {description && (
+            <p style={controlDescriptionStyle}>{t(description)}</p>
+          )}
         </label>
         <Switch
           size="settings"
           checked={checked}
           onChange={onChange}
-          inputProps={{ id: switchId, 'aria-label': title }}
+          inputProps={{ id: switchId, 'aria-label': t(title) }}
           style={{ flexShrink: 0 }}
         />
       </div>
@@ -468,16 +479,16 @@ const SettingsSwitchOption = ({
           minHeight: 36,
         }}
         aria-labelledby={containerAriaLabelledBy}
-        aria-label={containerAriaLabel}
+        aria-label={containerAriaLabel && t(containerAriaLabel)}
         onClick={handleContainerClick}
       >
         <label htmlFor={switchId} className="min-w-0 pr-3 cursor-pointer">
           <h5 id={titleId} style={controlTitleStyle}>
-            {title}
+            {t(title)}
           </h5>
           {description && (
             <p id={descriptionId} style={controlDescriptionStyle}>
-              {description}
+              {t(description)}
             </p>
           )}
         </label>
@@ -487,7 +498,7 @@ const SettingsSwitchOption = ({
           onChange={onChange}
           inputProps={{
             id: switchId,
-            'aria-label': title,
+            'aria-label': t(title),
             'aria-labelledby': titleId,
             'aria-describedby': description ? descriptionId : undefined,
           }}
@@ -501,18 +512,19 @@ const SettingsSwitchOption = ({
   )
 }
 
-const TREE_STYLE_TAB_DESCRIPTION =
-  'Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.'
-
 const getTreeStyleTabDescription = (enabled: boolean, status?: string) => {
-  if (!enabled) return TREE_STYLE_TAB_DESCRIPTION
-  if (status === 'connected') {
-    return `${TREE_STYLE_TAB_DESCRIPTION} Connected.`
-  }
-  if (status === 'unavailable') {
-    return `${TREE_STYLE_TAB_DESCRIPTION} Not connected: install or enable Tree Style Tab, and make sure its API is enabled.`
-  }
-  return `${TREE_STYLE_TAB_DESCRIPTION} Connecting…`
+  const description = t(
+    'Indent tabs like the Tree Style Tab sidebar and hide collapsed branches. Requires the Tree Style Tab add-on.',
+  )
+  if (!enabled) return description
+  const connectionStatus = t(
+    status === 'connected'
+      ? 'Connected.'
+      : status === 'unavailable'
+        ? 'Not connected: install or enable Tree Style Tab, and make sure its API is enabled.'
+        : 'Connecting…',
+  )
+  return `${description} ${connectionStatus}`
 }
 
 /* -------------------------------------------------------------------------- */
@@ -573,9 +585,16 @@ export default observer(() => {
     toggleUseTreeStyleTab,
     uiPreset,
     selectUiPreset,
+    language,
+    browserLocale,
+    selectLanguage,
     theme,
     selectTheme,
   } = userStore
+  const languageChoices = React.useMemo(
+    () => getLanguageChoices(browserLocale),
+    [browserLocale],
+  )
   const reduceMotion = useReduceMotion()
   const tooltipTitleLinesId = React.useId()
   const tooltipUrlLinesId = React.useId()
@@ -683,7 +702,7 @@ export default observer(() => {
       }
     >
       <span id={dialogTitleId} className="sr-only">
-        Settings
+        {t('Settings')}
       </span>
       <SettingsNavigation
         stateRef={settingsNavigationState}
@@ -698,6 +717,40 @@ export default observer(() => {
         >
           <SettingsPreviewLayout>
             <div className="settings-options">
+              <label
+                className="settings-option block"
+                style={rowDetailOptionStyle}
+                data-setting-search="Language"
+              >
+                <span className="settings-choice-row">
+                  <span style={controlTitleStyle}>{t('Language')}</span>
+                  <select
+                    className="min-w-0 max-w-full rounded border px-2 py-1"
+                    style={{
+                      backgroundColor: uiColors.settingsDialogSurface,
+                      borderColor: settingsBorderColor,
+                      color: muiTheme.palette.text.primary,
+                      colorScheme: muiTheme.mode,
+                    }}
+                    value={language}
+                    onChange={(event) =>
+                      selectLanguage(
+                        normalizeLanguagePreference(event.target.value),
+                      )
+                    }
+                  >
+                    <option value="browser">
+                      {t('Browser language')} (
+                      {languageChoices.browserLanguageName})
+                    </option>
+                    {languageChoices.options.map(({ value, label, lang }) => (
+                      <option key={value} value={value} lang={lang}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              </label>
               <div
                 className="settings-option"
                 style={rowDetailOptionStyle}
@@ -706,14 +759,14 @@ export default observer(() => {
               >
                 <div className="settings-choice-row">
                   <div className="min-w-0">
-                    <h5 style={controlTitleStyle}>Interface style</h5>
+                    <h5 style={controlTitleStyle}>{t('Interface style')}</h5>
                     <p style={controlDescriptionStyle}>
-                      Choose Modern or a compact Classic layout.
+                      {t('Choose Modern or a compact Classic layout.')}
                     </p>
                   </div>
                   <ToggleGroup
                     value={uiPreset}
-                    aria-label="Choose interface style"
+                    aria-label={t('Choose interface style')}
                     onChange={(nextPreset) => {
                       if (!nextPreset) {
                         return
@@ -726,7 +779,11 @@ export default observer(() => {
                       <ToggleButton
                         key={option.value}
                         value={option.value}
-                        aria-label={`Use ${option.value} interface style`}
+                        aria-label={t(
+                          option.value === 'modern'
+                            ? 'Use modern interface style'
+                            : 'Use classic interface style',
+                        )}
                         style={{
                           minWidth: 72,
                           ...(uiPreset === option.value
@@ -734,7 +791,7 @@ export default observer(() => {
                             : unselectedPillStyle),
                         }}
                       >
-                        {option.label}
+                        {t(option.label)}
                       </ToggleButton>
                     ))}
                   </ToggleGroup>
@@ -747,10 +804,10 @@ export default observer(() => {
                 data-setting-search="Theme"
               >
                 <div className="settings-choice-row">
-                  <h5 style={controlTitleStyle}>Theme</h5>
+                  <h5 style={controlTitleStyle}>{t('Theme')}</h5>
                   <ToggleGroup
                     value={theme}
-                    aria-label="Choose theme"
+                    aria-label={t('Choose theme')}
                     onChange={(nextTheme) => {
                       if (!nextTheme) {
                         return
@@ -763,7 +820,13 @@ export default observer(() => {
                       <ToggleButton
                         key={option.value}
                         value={option.value}
-                        aria-label={`Use ${option.value} theme`}
+                        aria-label={t(
+                          option.value === 'system'
+                            ? 'Use system theme'
+                            : option.value === 'dark'
+                              ? 'Use dark theme'
+                              : 'Use light theme',
+                        )}
                         style={{
                           paddingLeft: 5,
                           paddingRight: 5,
@@ -773,7 +836,7 @@ export default observer(() => {
                         }}
                       >
                         <option.icon fontSize={16} />
-                        <span>{option.label}</span>
+                        <span>{t(option.label)}</span>
                       </ToggleButton>
                     ))}
                   </ToggleGroup>
@@ -851,15 +914,16 @@ export default observer(() => {
               >
                 <div className="settings-choice-row">
                   <div className="min-w-0">
-                    <h5 style={controlTitleStyle}>Window order</h5>
+                    <h5 style={controlTitleStyle}>{t('Window order')}</h5>
                     <p style={controlDescriptionStyle}>
-                      Use the browser’s window order, or put recently used
-                      windows first.
+                      {t(
+                        'Use the browser’s window order, or put recently used windows first.',
+                      )}
                     </p>
                   </div>
                   <ToggleGroup
                     value={windowOrder}
-                    aria-label="Choose window order"
+                    aria-label={t('Choose window order')}
                     onChange={(nextWindowOrder) => {
                       if (!nextWindowOrder) {
                         return
@@ -872,7 +936,11 @@ export default observer(() => {
                       <ToggleButton
                         key={option.value}
                         value={option.value}
-                        aria-label={`Use ${option.label.toLowerCase()} window order`}
+                        aria-label={t(
+                          option.value === 'lastUsed'
+                            ? 'Use last used window order'
+                            : 'Use default window order',
+                        )}
                         style={{
                           minWidth: 78,
                           ...(windowOrder === option.value
@@ -880,7 +948,7 @@ export default observer(() => {
                             : unselectedPillStyle),
                         }}
                       >
-                        {option.label}
+                        {t(option.label)}
                       </ToggleButton>
                     ))}
                   </ToggleGroup>
@@ -991,7 +1059,7 @@ export default observer(() => {
                             htmlFor={option.id}
                             style={controlDescriptionStyle}
                           >
-                            {option.label}
+                            {t(option.label)}
                           </label>
                           <select
                             id={option.id}
@@ -1018,8 +1086,11 @@ export default observer(() => {
                             {option.options.map((lines) => (
                               <option key={lines} value={lines}>
                                 {lines === 'full'
-                                  ? option.fullLabel
-                                  : `${lines} ${lines === 1 ? 'line' : 'lines'}`}
+                                  ? t(option.fullLabel)
+                                  : plural(lines, {
+                                      one: '{count} line',
+                                      other: '{count} lines',
+                                    })}
                               </option>
                             ))}
                           </select>
@@ -1030,8 +1101,9 @@ export default observer(() => {
                       id={tooltipLinesHintId}
                       style={{ ...controlDescriptionStyle, marginTop: 6 }}
                     >
-                      Expand clipped text in the tooltip. Copy always keeps the
-                      complete title or URL.
+                      {t(
+                        'Expand clipped text in the tooltip. Copy always keeps the complete title or URL.',
+                      )}
                     </p>
                   </div>
                 }
@@ -1105,7 +1177,7 @@ export default observer(() => {
         >
           <SettingsPreviewLayout>
             <div className="settings-options">
-              <h3 className="settings-subheading">Toolbar</h3>
+              <h3 className="settings-subheading">{t('Toolbar')}</h3>
               <SettingsSwitchOption
                 title="Keep toolbar visible"
                 description="Always show the bottom-right toolbar."
@@ -1114,7 +1186,7 @@ export default observer(() => {
                 style={rowDetailOptionStyle}
                 containerAriaLabel="Toggle Always Show Toolbar"
               />
-              <h3 className="settings-subheading">Browser popup</h3>
+              <h3 className="settings-subheading">{t('Browser popup')}</h3>
               <SettingsSwitchOption
                 title="Use lite popup mode"
                 description={
@@ -1135,14 +1207,16 @@ export default observer(() => {
               >
                 <div className="settings-choice-row">
                   <div className="min-w-0">
-                    <h5 style={controlTitleStyle}>Extension icon count</h5>
+                    <h5 style={controlTitleStyle}>
+                      {t('Extension icon count')}
+                    </h5>
                     <p style={controlDescriptionStyle}>
-                      Show a tab count on the browser extension icon.
+                      {t('Show a tab count on the browser extension icon.')}
                     </p>
                   </div>
                   <ToggleGroup
                     value={actionTabCountMode}
-                    aria-label="Choose extension icon tab count mode"
+                    aria-label={t('Choose extension icon tab count mode')}
                     onChange={(nextMode) => {
                       if (!nextMode) {
                         return
@@ -1155,7 +1229,13 @@ export default observer(() => {
                       <ToggleButton
                         key={option.value}
                         value={option.value}
-                        aria-label={`Show extension icon count for ${option.label.toLowerCase()} tabs`}
+                        aria-label={t(
+                          option.value === 'off'
+                            ? 'Show extension icon count for off tabs'
+                            : option.value === 'currentWindow'
+                              ? 'Show extension icon count for this window tabs'
+                              : 'Show extension icon count for all windows tabs',
+                        )}
                         style={{
                           minWidth: 54,
                           ...(actionTabCountMode === option.value
@@ -1163,13 +1243,13 @@ export default observer(() => {
                             : unselectedPillStyle),
                         }}
                       >
-                        {option.label}
+                        {t(option.label)}
                       </ToggleButton>
                     ))}
                   </ToggleGroup>
                 </div>
               </div>
-              <h3 className="settings-subheading">Keyboard feedback</h3>
+              <h3 className="settings-subheading">{t('Keyboard feedback')}</h3>
               <SettingsSwitchOption
                 title="Show shortcut hints"
                 description="Show the shortcut and its action when a shortcut is pressed."
@@ -1199,7 +1279,7 @@ export default observer(() => {
           </span>
         </div>
         <button type="button" className="settings-done" onClick={closeDialog}>
-          Done
+          {t('Done')}
         </button>
       </div>
     </Dialog>

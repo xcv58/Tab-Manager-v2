@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite'
 import { useStore } from 'components/hooks/useStore'
 import { websiteIcons } from 'libs/websiteIcons'
 import { websiteOriginPattern } from 'libs/websiteOriginPattern'
+import { t } from 'libs/translation'
 
 export default observer(function WebsiteIconAccess() {
   const { userStore, windowStore } = useStore()
@@ -115,11 +116,13 @@ export default observer(function WebsiteIconAccess() {
       style={{ color: 'var(--settings-muted)' }}
     >
       <p id={descriptionId} className="m-0">
-        {websiteIcons?.isDemo
-          ? 'Preview Safari website access with sample icons. No websites are contacted.'
-          : missing
-            ? 'Allow website access in Safari to display website icons.'
-            : 'Safari has not shared website details for some tabs. Built-in Safari pages may also have no website details.'}
+        {t(
+          websiteIcons?.isDemo
+            ? 'Preview Safari website access with sample icons. No websites are contacted.'
+            : missing
+              ? 'Allow website access in Safari to display website icons.'
+              : 'Safari has not shared website details for some tabs. Built-in Safari pages may also have no website details.',
+        )}
       </p>
       {missing && (
         <button
@@ -129,24 +132,23 @@ export default observer(function WebsiteIconAccess() {
           aria-describedby={descriptionId}
           className="mt-2 rounded border border-slate-300 px-3 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
         >
-          {busy ? 'Waiting for website access…' : 'Allow website access'}
+          {t(busy ? 'Waiting for website access…' : 'Allow website access')}
         </button>
       )}
       {(!websiteIcons.isDemo || hasHiddenUrls) && (
         <details className="mt-2">
           <summary className="cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
-            {missing ? 'How to allow access' : 'Check Safari website access'}
+            {t(missing ? 'How to allow access' : 'Check Safari website access')}
           </summary>
           <p className="mt-1 mb-0">
-            In Safari Settings → Extensions → Tab Manager v2 → Edit Websites,
-            choose Allow for the websites you want. If a site uses a separate
-            icon host, it also needs access. Missing or unavailable icons use
-            the default icon.
+            {t(
+              'In Safari Settings → Extensions → Tab Manager v2 → Edit Websites, choose Allow for the websites you want. If a site uses a separate icon host, it also needs access. Missing or unavailable icons use the default icon.',
+            )}
           </p>
         </details>
       )}
       <p role="status" className="mt-1 mb-0">
-        {message}
+        {t(message)}
       </p>
     </div>
   )

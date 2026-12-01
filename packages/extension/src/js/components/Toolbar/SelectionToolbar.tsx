@@ -1,15 +1,18 @@
 import React, { useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useStore } from 'components/hooks/useStore'
+import { usePaletteListScroll } from 'components/hooks/usePaletteListScroll'
 import IconButton from 'components/ui/IconButton'
 import { useCombobox } from 'components/ui/Combobox'
 import CommandPaletteIcon from 'components/CommandPaletteIcon'
 import { useAppTheme } from 'libs/appTheme'
-import { matchCommandItems } from 'libs/commandMatching'
+import { matchPaletteCommands } from 'libs/paletteSearch'
 import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
 import { SearchIcon } from 'icons/actionIcons'
 import { ExpandMoreIcon, KeyboardArrowLeftIcon } from 'icons/materialIcons'
 import type { PaletteCommand } from 'stores/ActionStore'
+import { isImeKey } from 'libs/ime'
+import { getTranslation, plural, t } from 'libs/translation'
 
 const actionOrder = [
   'new-window-selection',
@@ -25,17 +28,6 @@ const actionOrder = [
   'export-selection',
   'close-selection',
 ]
-const actionLabels: Record<string, string> = {
-  'new-window-selection': 'Move to new window',
-  'move-selection': 'Move to window or group…',
-  'reload-selection': 'Reload',
-  'pin-selection': 'Toggle pin',
-  'copy-selection': 'Copy links',
-  'copy-titles-selection': 'Copy titles',
-  'copy-titles-urls-selection': 'Copy titles and links',
-  'copy-format-selection': 'Copy as…',
-  'export-selection': 'Export…',
-}
 function focusWorkspaceToolbar() {
   const fallback =
     document.querySelector<HTMLElement>(
@@ -51,15 +43,15 @@ export default observer(function SelectionToolbar() {
   const expanded = actionStore.selectionPaletteOpen
   const rootRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<HTMLButtonElement>(null)
-  const listRef = useRef<HTMLUListElement>(null)
   const recoveryRef = useRef<HTMLButtonElement>(null)
   const hadFocus = useRef(false)
   const escapeStartedHere = useRef(false)
   const focusFrame = useRef<number | null>(null)
   const panelId = useId()
+  const { formatAction } = actionStore
   const step = actionStore.choosingDestination
     ? 'destinations'
-    : actionStore.formatAction || 'actions'
+    : formatAction || 'actions'
   const previousFocusState = useRef({
     step,
     busy: actionStore.busy,
@@ -76,12 +68,8 @@ export default observer(function SelectionToolbar() {
         return [
           {
             ...command,
-            label:
-              actionLabels[id] ||
-              (id === 'close-selection'
-                ? `Close ${count} ${count === 1 ? 'tab' : 'tabs'}`
-                : command.label),
-            aliases: `${command.label} ${command.aliases || ''}`,
+            label: command.selectionLabel ?? command.label,
+            workspaceLabel: command.label,
             section: command.danger
               ? 'Close'
               : id.startsWith('copy-') || id === 'export-selection'
@@ -90,16 +78,20 @@ export default observer(function SelectionToolbar() {
           },
         ]
       })
-  const keys = ['label', 'aliases', 'detail']
+  const matches = matchPaletteCommands(ordered, query, {
+    choosingStep,
+    selection: true,
+    english:
+      expanded && query.trim() && getTranslation().language !== 'en'
+        ? actionStore.englishSelectionCommandsById
+        : undefined,
+  })
   const items = actionStore.choosingDestination
     ? ['group', 'window'].flatMap((icon) =>
-        matchCommandItems(
-          ordered.filter((command) => command.icon === icon),
-          query,
-          keys,
-        ),
+        matches.filter((command) => command.icon === icon),
       )
-    : matchCommandItems(ordered, query, keys)
+    : matches
+  const resultKey = `${step}:${items.map((command) => command.id).join(',')}`
   const runCommand = async (command: PaletteCommand) => {
     if (actionStore.busy) return
     rootRef.current
@@ -131,8 +123,12 @@ export default observer(function SelectionToolbar() {
     onSelect: runCommand,
     isItemDisabled: (command) => actionStore.busy || !!command.disabledReason,
     isOpen: expanded,
-    highlightResetKey: step,
+    autoHighlight:
+      Boolean(formatAction) || (!choosingStep && Boolean(query.trim())),
+    highlightOnHover: false,
+    highlightResetKey: resultKey,
   })
+  const listRef = usePaletteListScroll(query, step, highlightedIndex, resultKey)
   const rootProps = getRootProps()
   const inputProps = getInputProps()
   const listboxProps = getListboxProps()
@@ -185,29 +181,16 @@ export default observer(function SelectionToolbar() {
     actionStore.failedMove,
     step,
   ])
-  useEffect(() => {
-    const list = listRef.current
-    const item = list?.querySelector<HTMLElement>('[aria-selected="true"]')
-    // Scroll only the command list, never the workspace under this dock.
-    if (list && item) {
-      const itemRect = item.getBoundingClientRect()
-      const listRect = list.getBoundingClientRect()
-      if (itemRect.top < listRect.top)
-        list.scrollTop -= listRect.top - itemRect.top
-      else if (itemRect.bottom > listRect.bottom)
-        list.scrollTop += itemRect.bottom - listRect.bottom
-    }
-  }, [highlightedIndex, query, step])
-  useEffect(() => {
-    if (listRef.current) listRef.current.scrollTop = 0
-  }, [query, step])
   if (!count && !(expanded && (actionStore.busy || actionStore.error)))
     return null
-  const inputLabel = actionStore.choosingDestination
-    ? 'Search selection destinations'
-    : actionStore.formatAction
-      ? 'Search selection formats'
-      : 'Search selected-tab actions'
+  const inputLabel = t(
+    actionStore.choosingDestination
+      ? 'Search selection destinations'
+      : formatAction
+        ? 'Search selection formats'
+        : 'Search selected-tab actions',
+  )
+  const selectedCount = t('{count} selected', { count })
   return (
     <div
       {...rootProps}
@@ -218,9 +201,13 @@ export default observer(function SelectionToolbar() {
       data-selection-palette
       className="selection-toolbar-content"
       role="group"
-      aria-label="Selected tab actions"
+      aria-label={t('Selected tab actions')}
       style={{ color: theme.palette.text.primary }}
       onKeyDown={(event) => {
+        if (isImeKey(event.nativeEvent)) {
+          escapeStartedHere.current = false
+          return
+        }
         if (event.key === 'Escape') {
           escapeStartedHere.current = true
           event.preventDefault()
@@ -229,6 +216,7 @@ export default observer(function SelectionToolbar() {
           event.stopPropagation()
       }}
       onKeyUp={(event) => {
+        if (isImeKey(event.nativeEvent)) return
         if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
         if (event.key === 'Escape') {
           event.preventDefault()
@@ -259,10 +247,15 @@ export default observer(function SelectionToolbar() {
         <IconButton
           ref={handleRef}
           data-selection-palette-handle
-          aria-label={`Expand actions for ${count} selected ${count === 1 ? 'tab' : 'tabs'}`}
+          aria-label={plural(count, {
+            one: 'Expand actions for {count} selected tab',
+            other: 'Expand actions for {count} selected tabs',
+          })}
           aria-expanded={false}
           aria-controls={panelId}
-          title={`Selection actions (${TOOLBAR_FOCUS_SHORTCUT_LABEL})`}
+          title={t('Selection actions ({shortcut})', {
+            shortcut: TOOLBAR_FOCUS_SHORTCUT_LABEL,
+          })}
           onClick={actionStore.focusToolbar}
           style={{
             width: '100%',
@@ -275,7 +268,7 @@ export default observer(function SelectionToolbar() {
           }}
         >
           <span className="selection-toolbar-count" role="status">
-            {count} selected
+            {selectedCount}
           </span>
           <ExpandMoreIcon
             fontSize={20}
@@ -299,15 +292,24 @@ export default observer(function SelectionToolbar() {
                 aria-label={inputLabel}
                 aria-controls={listboxProps.id}
                 aria-describedby={`${panelId}-count`}
-                placeholder={
+                placeholder={t(
                   choosingStep
                     ? actionStore.choosingDestination
                       ? 'Find a destination…'
                       : 'Find a format…'
-                    : 'Find an action…'
-                }
+                    : 'Find an action…',
+                )}
                 readOnly={actionStore.busy}
                 onKeyDown={(event) => {
+                  if (
+                    formatAction &&
+                    event.key === 'Enter' &&
+                    event.repeat &&
+                    !isImeKey(event.nativeEvent)
+                  ) {
+                    event.preventDefault()
+                    return
+                  }
                   if (event.key !== 'Escape') inputProps.onKeyDown(event)
                 }}
               />
@@ -316,10 +318,13 @@ export default observer(function SelectionToolbar() {
                 role="status"
                 className="selection-toolbar-count"
               >
-                {count} selected
+                {selectedCount}
               </span>
               <IconButton
-                aria-label={`Collapse actions for ${count} selected ${count === 1 ? 'tab' : 'tabs'}`}
+                aria-label={plural(count, {
+                  one: 'Collapse actions for {count} selected tab',
+                  other: 'Collapse actions for {count} selected tabs',
+                })}
                 aria-expanded
                 aria-controls={panelId}
                 disabled={actionStore.busy}
@@ -336,12 +341,12 @@ export default observer(function SelectionToolbar() {
                 disabled={actionStore.busy}
                 onClick={actionStore.back}
               >
-                <KeyboardArrowLeftIcon fontSize={16} /> Back to actions
+                <KeyboardArrowLeftIcon fontSize={16} /> {t('Back to actions')}
               </button>
             )}
             {actionStore.choosingDestination && (
               <div className="selection-palette-position">
-                <span>Window position</span>
+                <span>{t('Window position')}</span>
                 {(['beginning', 'end'] as const).map((edge) => (
                   <button
                     key={edge}
@@ -357,7 +362,7 @@ export default observer(function SelectionToolbar() {
                           : undefined,
                     }}
                   >
-                    {edge === 'beginning' ? 'Beginning' : 'End'}
+                    {t(edge === 'beginning' ? 'Beginning' : 'End')}
                   </button>
                 ))}
               </div>
@@ -366,13 +371,13 @@ export default observer(function SelectionToolbar() {
               {...listboxProps}
               ref={listRef}
               className="selection-palette-list"
-              aria-label={
+              aria-label={t(
                 choosingStep
                   ? actionStore.choosingDestination
                     ? 'Selection destinations'
                     : 'Selection formats'
-                  : 'Selection actions'
-              }
+                  : 'Selection actions',
+              )}
               aria-busy={actionStore.busy}
             >
               {items.map((command, index) => (
@@ -422,7 +427,7 @@ export default observer(function SelectionToolbar() {
                         className="selection-palette-detail"
                         style={{ color: theme.palette.text.secondary }}
                       >
-                        {command.disabledReason}
+                        {t(command.disabledReason)}
                       </span>
                     )}
                   </span>
@@ -435,23 +440,24 @@ export default observer(function SelectionToolbar() {
               ))}
               {!items.length && (
                 <li role="status" className="selection-palette-empty">
-                  No matching{' '}
-                  {choosingStep
-                    ? actionStore.choosingDestination
-                      ? 'destinations'
-                      : 'formats'
-                    : 'actions'}
+                  {t(
+                    choosingStep
+                      ? actionStore.choosingDestination
+                        ? 'No matching destinations'
+                        : 'No matching formats'
+                      : 'No matching actions',
+                  )}
                 </li>
               )}
             </ul>
             {actionStore.feedback && (
               <p role="status" className="selection-palette-feedback">
-                {actionStore.feedback}
+                {t(actionStore.feedback)}
               </p>
             )}
             {actionStore.error && (
               <div className="selection-palette-error">
-                <p role="alert">{actionStore.error}</p>
+                <p role="alert">{t(actionStore.error)}</p>
                 <div className="flex gap-2 mt-2">
                   {actionStore.failedMove && (
                     <button
@@ -465,9 +471,11 @@ export default observer(function SelectionToolbar() {
                           : actionStore.chooseAnotherMoveDestination
                       }
                     >
-                      {actionStore.moveDestinationAvailable
-                        ? 'Retry'
-                        : 'Choose another destination'}
+                      {t(
+                        actionStore.moveDestinationAvailable
+                          ? 'Retry'
+                          : 'Choose another destination',
+                      )}
                     </button>
                   )}
                   <button
@@ -476,7 +484,7 @@ export default observer(function SelectionToolbar() {
                     disabled={actionStore.busy}
                     onClick={() => collapse(true)}
                   >
-                    Cancel
+                    {t('Cancel')}
                   </button>
                 </div>
               </div>
@@ -489,9 +497,9 @@ export default observer(function SelectionToolbar() {
               }}
             >
               <span>
-                {actionStore.busy ? 'Working…' : '↑ ↓ navigate · Enter run'}
+                {t(actionStore.busy ? 'Working…' : '↑ ↓ navigate · Enter run')}
               </span>
-              <span>Esc {choosingStep ? 'back' : 'collapse'}</span>
+              <span>{t(choosingStep ? 'Esc back' : 'Esc collapse')}</span>
             </div>
           </>
         )}
