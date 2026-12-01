@@ -1306,25 +1306,26 @@ export default class WindowsStore {
       return
     }
     log.debug('tabs.onRemoved:', { id, windowId, isWindowClosing })
-    // Safari advances focus after browser removal, skipping other tabs in
-    // pending close requests when choosing a neighbor.
-    const removedNow = isSafari
-      ? this.windows.flatMap((win) =>
-          win.tabs.filter((tab) =>
-            isWindowClosing ? win.id === windowId : tab.id === id,
-          ),
-        )
+    const { focusStore, tabStore } = this.store
+    const checkFocus =
+      isSafari ||
+      focusStore?.focusedTabId === id ||
+      (isWindowClosing && focusStore?.focusedWindow?.id === windowId)
+    const removedNow = checkFocus
+      ? this.windows
+          .find((win) => win.id === windowId)
+          ?.tabs.filter((tab) => isWindowClosing || tab.id === id) || []
       : []
     const affectedFocus =
-      isSafari &&
-      this.store._isItemAffectedByTabs(
-        this.store.focusStore.focusedItem,
-        removedNow,
-      )
+      removedNow.length &&
+      this.store._isItemAffectedByTabs(focusStore.focusedItem, removedNow)
+    const pending = isSafari
+      ? safariState.removingTabIDs
+      : tabStore.closingTabIds
     const nextFocusedItem = affectedFocus
       ? this.store.prepareFocusForRemovedTabs([
           ...removedNow,
-          ...this.tabs.filter((tab) => safariState.removingTabIDs.has(tab.id)),
+          ...this.tabs.filter((tab) => pending.has(tab.id)),
         ])
       : null
     this.store.tabStore.selection.delete(id)

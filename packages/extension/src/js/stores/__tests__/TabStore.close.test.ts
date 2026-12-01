@@ -33,15 +33,18 @@ function setup() {
   }
   const prepareFocusForRemovedTabs = jest.fn(() => tabs[3])
   const restoreDomFocusAfterRemoval = jest.fn()
+  const focusStore = { focusedTabId: null as number | null }
   const tabStore = new TabStore({
     shortcutStore,
     windowStore,
+    focusStore,
     prepareFocusForRemovedTabs,
     restoreDomFocusAfterRemoval,
   } as unknown as Store)
   return {
     tabs,
     tabStore,
+    focusStore,
     windowStore,
     shortcutStore,
     prepareFocusForRemovedTabs,
@@ -79,6 +82,23 @@ it('updates the list and focus once while issuing individual close requests', as
   // A resolved request without a removal event can mean Stay on Page.
   expect([...tabStore.selection.keys()]).toEqual([1, 2, 3, 4])
   expect(query).not.toHaveBeenCalled()
+})
+
+it('keeps the focused target available until the browser confirms removal', async () => {
+  const {
+    tabs,
+    tabStore,
+    focusStore,
+    windowStore,
+    prepareFocusForRemovedTabs,
+  } = setup()
+  focusStore.focusedTabId = tabs[1].id
+  await tabStore.closeTabs(tabs.slice(0, 3))
+  expect(windowStore.removeTabs).toHaveBeenCalledWith([1, 3])
+  expect(prepareFocusForRemovedTabs).toHaveBeenCalledWith([tabs[0], tabs[2]])
+  await tabStore.closeTabs([tabs[1]])
+  expect(remove.mock.calls).toEqual([[1], [2], [3], [2]])
+  expect(windowStore.removeTabs).toHaveBeenCalledTimes(1)
 })
 
 it('continues past a missing tab without showing a failure or refreshing the list', async () => {

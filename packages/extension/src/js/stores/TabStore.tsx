@@ -40,13 +40,18 @@ export default class TabStore {
       shortcutStore.closeToast()
     }
     this.closeFailureHint = null
-    const nextFocus = this.store.prepareFocusForRemovedTabs(targets)
     ids.forEach((id) => this.closingTabIds.add(id))
     try {
       // Firefox can resolve tabs.remove even when the user chooses Stay.
-      // Keep checked tabs selected until onRemoved or a live snapshot clears them.
-      windowStore.removeTabs(ids)
-      this.store.restoreDomFocusAfterRemoval(nextFocus)
+      // Keep the focused row available for retry until onRemoved advances focus.
+      const immediate = targets.filter(
+        (tab) => tab.id !== this.store.focusStore.focusedTabId,
+      )
+      if (immediate.length) {
+        const nextFocus = this.store.prepareFocusForRemovedTabs(immediate)
+        windowStore.removeTabs(immediate.map((tab) => tab.id))
+        this.store.restoreDomFocusAfterRemoval(nextFocus)
+      }
       const failed = await Promise.all(
         targets.map(async (tab) => {
           try {

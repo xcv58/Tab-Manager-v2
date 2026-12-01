@@ -166,6 +166,9 @@ export default class Tab extends Focusable {
 
   remove = ({ preserveFocus = true }: { preserveFocus?: boolean } = {}) => {
     if (isSafari) return browser.tabs.remove(this.id)
+    if (preserveFocus && this.store.focusStore.focusedTabId === this.id) {
+      return this.store.tabStore.closeTabs([this])
+    }
     const nextFocusedItem = preserveFocus
       ? this.store.prepareFocusForRemovedTabs([this])
       : null
