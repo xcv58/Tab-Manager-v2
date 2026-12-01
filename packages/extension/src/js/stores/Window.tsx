@@ -252,7 +252,15 @@ export default class Window extends Focusable {
     if (index < 0 || index > this.tabs.length + 1) {
       throw new Error(`[Window-Store.add] get invalid index: "${index}"!`)
     }
-    this.tabs.splice(index, 0, tab)
+    const position = Math.min(index, this.tabs.length)
+    this.tabs.splice(position, 0, tab)
+    if (!isSafari) this.reindexTabs(position)
+  }
+
+  private reindexTabs(start: number, end = this.tabs.length) {
+    for (let index = start; index < end; index++) {
+      this.tabs[index].index = index
+    }
   }
 
   remove = (tab: Tab) => {
@@ -317,53 +325,57 @@ export default class Window extends Focusable {
     if (toIndex < 0 || toIndex >= this.tabs.length) {
       return false
     }
+    const start = Math.min(fromIndex, toIndex)
+    const end = Math.max(fromIndex, toIndex) + 1
+    // A sparse Safari snapshot cannot map these native positions to array slots.
+    if (
+      isSafari &&
+      this.tabs.slice(start, end).some((tab, i) => tab.index !== start + i)
+    ) {
+      return false
+    }
     this.tabs.splice(fromIndex, 1)
     this.tabs.splice(toIndex, 0, fromTab)
-    const start = Math.min(fromIndex, toIndex)
-    const end = Math.max(fromIndex, toIndex)
-    for (let index = start; index <= end; index += 1) {
-      const tab = this.tabs[index]
-      tab.index = index
-    }
+    this.reindexTabs(start, end)
     return true
   }
 
   onDetached = (tabId: number, detachInfo) => {
     const { oldPosition } = detachInfo
-    const oldTab = this.getTab(oldPosition)
-    if (oldTab && oldTab.id === tabId) {
-      this.tabs.splice(oldPosition, 1)
-      this.pruneGroupRows()
-      return
-    }
-    const existingIndex = this.tabs.findIndex((tab) => tab.id === tabId)
-    if (existingIndex !== -1) {
-      this.tabs.splice(existingIndex, 1)
-      this.pruneGroupRows()
-    }
+    const position =
+      this.getTab(oldPosition)?.id === tabId
+        ? oldPosition
+        : this.tabs.findIndex((tab) => tab.id === tabId)
+    if (position === -1) return
+    this.tabs.splice(position, 1)
+    if (!isSafari) this.reindexTabs(position)
+    this.pruneGroupRows()
   }
 
   onAttched = async (tabId: number, attachInfo) => {
-    const { newPosition } = attachInfo
-    let targetPosition = Math.max(0, Math.min(newPosition, this.tabs.length))
-    const existingIndex = this.tabs.findIndex((tab) => tab.id === tabId)
-    if (existingIndex === targetPosition) {
-      return
-    }
-    let tabToInsert: Tab | null = null
-    if (existingIndex !== -1) {
-      ;[tabToInsert] = this.tabs.splice(existingIndex, 1)
-      if (existingIndex < targetPosition) {
-        targetPosition -= 1
-      }
-    } else {
+    let { newPosition } = attachInfo
+    let existingIndex = this.tabs.findIndex((tab) => tab.id === tabId)
+    let tabToInsert = this.tabs[existingIndex]
+    if (!tabToInsert) {
       const tabInfo = await browser.tabs.get(tabId)
-      if (!tabInfo) {
-        return false
-      }
-      tabToInsert = new Tab(tabInfo, this.store, this)
+      if (!tabInfo || tabInfo.windowId !== this.id) return false
+      // A snapshot may already have inserted the tab while the read was pending.
+      existingIndex = this.tabs.findIndex((tab) => tab.id === tabId)
+      tabToInsert =
+        this.tabs[existingIndex] || new Tab(tabInfo, this.store, this)
+      newPosition = tabInfo.index
     }
+    if (existingIndex === newPosition) return
+    if (existingIndex !== -1) this.tabs.splice(existingIndex, 1)
+    const targetPosition = Math.max(0, Math.min(newPosition, this.tabs.length))
     this.tabs.splice(targetPosition, 0, tabToInsert)
+    if (!isSafari) {
+      this.reindexTabs(
+        existingIndex === -1
+          ? targetPosition
+          : Math.min(existingIndex, targetPosition),
+      )
+    }
   }
 
   toggleHide = (options: FocusRequestOptions = {}) => {

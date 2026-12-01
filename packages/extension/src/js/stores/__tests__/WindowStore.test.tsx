@@ -724,6 +724,34 @@ describe('WindowStore layout policy', () => {
     expect(windowStore.store.focusStore.reconcileFocusedItem).toHaveBeenCalled()
   })
 
+  it('updates tab indexes on middle insertion, detach and attach without a snapshot refresh', async () => {
+    const windowStore = createWindowStore()
+    const makeWindow = (windowId: number, ids: number[]) =>
+      new Window(
+        { id: windowId, tabs: ids.map((id, index) => ({ id, index, windowId })) },
+        windowStore.store,
+      )
+    const positions = (win: Window) =>
+      win.tabs.map(({ id, index }) => [id, index])
+    const source = makeWindow(1, [11, 13])
+    const destination = makeWindow(2, [21, 22])
+    windowStore.windows = [source, destination]
+
+    windowStore.onCreated({ id: 12, windowId: 1, index: 1 } as any)
+    expect(positions(source)).toEqual([[11, 0], [12, 1], [13, 2]])
+
+    windowStore.onDetached(12, { oldWindowId: 1, oldPosition: 1 })
+    expect(positions(source)).toEqual([[11, 0], [13, 1]])
+
+    ;(browser.tabs.get as jest.Mock).mockResolvedValueOnce({
+      id: 12,
+      windowId: 2,
+      index: 1,
+    })
+    await windowStore.onAttached(12, { newWindowId: 2, newPosition: 1 })
+    expect(positions(destination)).toEqual([[21, 0], [12, 1], [22, 2]])
+  })
+
   it('releases cached group rows when a refreshed window no longer contains the group', async () => {
     const windowStore = createWindowStore()
     const info = {
@@ -1802,6 +1830,27 @@ describe('WindowStore layout policy', () => {
     expect(windowStore.windows).toHaveLength(0)
     windowStore.onRemoved(12, { windowId: 1, isWindowClosing: true })
     expect(selection.size).toBe(0)
+  })
+
+  it('preserves survivor indexes when a metadata update arrives before an optimistic close is confirmed', () => {
+    const windowStore = createWindowStore()
+    const tabs = [11, 12, 13].map((id, index) => ({
+      id,
+      index,
+      windowId: 1,
+      groupId: -1,
+      title: 'Original',
+      url: 'about:blank',
+    }))
+    const win = new Window({ id: 1, tabs }, windowStore.store)
+    windowStore.windows = [win]
+    windowStore.removeTabs([11])
+    const title = 'Updated while closing'
+    windowStore.onUpdated(12, { title }, { ...tabs[1], title } as any)
+    expect(win.getTabById(12).title).toBe(title)
+    expect(win.tabs.map((tab) => tab.index)).toEqual([0, 1])
+    windowStore.onRemoved(11, { windowId: 1, isWindowClosing: false })
+    expect(win.tabs.map((tab) => tab.index)).toEqual([0, 1])
   })
 
   it('retains URL updates while a window is collapsed for duplicate cleanup', () => {

@@ -1361,7 +1361,14 @@ export default class WindowsStore {
       const previousTitle = queryActive ? getTabLabel(tab) : undefined
       const previousUrl = tab.url
       const previousWindowId = tab.windowId
-      Object.assign(tab, newTab)
+      // Chrome and Firefox send the whole tab even for a title or mute change.
+      // Its index can predate an optimistic removal. Structural events own order.
+      Object.assign(
+        tab,
+        isSafari || newTab.index === tab.index
+          ? newTab
+          : { ...newTab, index: tab.index },
+      )
       tab.setUrlIcon()
       if (previousGroupId !== tab.groupId) {
         tab.win.pruneGroupRows()
