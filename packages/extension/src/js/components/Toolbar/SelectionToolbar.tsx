@@ -48,9 +48,10 @@ export default observer(function SelectionToolbar() {
   const escapeStartedHere = useRef(false)
   const focusFrame = useRef<number | null>(null)
   const panelId = useId()
+  const { formatAction } = actionStore
   const step = actionStore.choosingDestination
     ? 'destinations'
-    : actionStore.formatAction || 'actions'
+    : formatAction || 'actions'
   const previousFocusState = useRef({
     step,
     busy: actionStore.busy,
@@ -122,7 +123,8 @@ export default observer(function SelectionToolbar() {
     onSelect: runCommand,
     isItemDisabled: (command) => actionStore.busy || !!command.disabledReason,
     isOpen: expanded,
-    autoHighlight: !choosingStep && Boolean(query.trim()),
+    autoHighlight:
+      Boolean(formatAction) || (!choosingStep && Boolean(query.trim())),
     highlightOnHover: false,
     highlightResetKey: resultKey,
   })
@@ -184,7 +186,7 @@ export default observer(function SelectionToolbar() {
   const inputLabel = t(
     actionStore.choosingDestination
       ? 'Search selection destinations'
-      : actionStore.formatAction
+      : formatAction
         ? 'Search selection formats'
         : 'Search selected-tab actions',
   )
@@ -299,6 +301,15 @@ export default observer(function SelectionToolbar() {
                 )}
                 readOnly={actionStore.busy}
                 onKeyDown={(event) => {
+                  if (
+                    formatAction &&
+                    event.key === 'Enter' &&
+                    event.repeat &&
+                    !isImeKey(event.nativeEvent)
+                  ) {
+                    event.preventDefault()
+                    return
+                  }
                   if (event.key !== 'Escape') inputProps.onKeyDown(event)
                 }}
               />

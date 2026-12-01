@@ -50,7 +50,7 @@ for (const lite of [false, true]) {
   })
 }
 
-test('TSV and Markdown downloads retain the selection and format picker', async () => {
+test('default and filtered format downloads retain the selection and picker', async () => {
   const { browserContext, page, extensionURL } = await initBrowserWithExtension(
     { headless: true },
   )
@@ -82,20 +82,34 @@ test('TSV and Markdown downloads retain the selection and format picker', async 
       process.platform === 'darwin' ? 'Meta+k' : 'Alt+k',
     )
     const palette = page.getByTestId('command-palette')
-    await palette
-      .getByRole('combobox', { name: 'Search commands' })
-      .fill('export')
-    await palette
-      .getByRole('option', { name: 'Export 2 selected tabs…' })
-      .click()
+    const commands = palette.getByRole('combobox', { name: 'Search commands' })
+    await commands.fill('export tsv')
+    await expect(
+      palette.getByRole('option', { name: 'Export 2 selected tabs…' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    await commands.press('Enter')
+    const formats = palette.getByRole('combobox', { name: 'Search formats' })
+    await expect(formats).toHaveValue('')
     await expect(palette.getByRole('option')).toHaveCount(4)
+    await expect(
+      palette.getByRole('option', { name: /^Export CSV / }),
+    ).toHaveAttribute('aria-selected', 'true')
+    const [defaultDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      formats.press('Enter'),
+    ])
+    expect(defaultDownload.suggestedFilename()).toMatch(/\.csv$/)
 
     for (const format of ['TSV', 'Markdown']) {
+      await formats.fill(format)
+      await expect(
+        palette.getByRole('option', {
+          name: new RegExp('^Export ' + format + ' '),
+        }),
+      ).toHaveAttribute('aria-selected', 'true')
       const [download] = await Promise.all([
         page.waitForEvent('download'),
-        palette
-          .getByRole('option', { name: new RegExp('^Export ' + format + ' ') })
-          .click(),
+        formats.press('Enter'),
       ])
       expect(download.suggestedFilename()).toMatch(
         format === 'TSV' ? /\.tsv$/ : /\.md$/,

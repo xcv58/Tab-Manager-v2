@@ -80,7 +80,7 @@ const PaletteDialog = observer(function PaletteDialog() {
       onSelect: actionStore.execute,
       isItemDisabled: isDisabled,
       isOpen: actionStore.paletteOpen,
-      autoHighlight: !choosingStep && Boolean(query),
+      autoHighlight: Boolean(formatAction) || (!choosingStep && Boolean(query)),
       highlightOnHover: false,
       highlightResetKey: resultKey,
     })
@@ -207,6 +207,15 @@ const PaletteDialog = observer(function PaletteDialog() {
             )}
             disabled={actionStore.busy}
             onKeyDown={(event) => {
+              if (
+                formatAction &&
+                event.key === 'Enter' &&
+                event.repeat &&
+                !isImeKey(event.nativeEvent)
+              ) {
+                event.preventDefault()
+                return
+              }
               if (event.key !== 'Escape') inputProps.onKeyDown(event)
             }}
             style={{

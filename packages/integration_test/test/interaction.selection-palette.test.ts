@@ -138,8 +138,14 @@ test('searches actions, keeps native editing local and routes modifier actions f
   await expect(copyFormats).toHaveAttribute('aria-selected', 'true')
   await query().press('Enter')
   await expect(query()).toHaveAccessibleName('Search selection formats')
-  await query().fill('csv')
-  await expect(query()).not.toHaveAttribute('aria-activedescendant', /.+/)
+  await expect(query()).toHaveValue('')
+  await expect(
+    panel().getByRole('option', { name: /^Copy as CSV/ }),
+  ).toHaveAttribute('aria-selected', 'true')
+  await query().fill('tsv')
+  await expect(
+    panel().getByRole('option', { name: /^Copy for spreadsheets/ }),
+  ).toHaveAttribute('aria-selected', 'true')
   // Install a browser API probe in this isolated test extension only.
   await page.evaluate(() => {
     const original = chrome.tabs.reload
@@ -173,9 +179,13 @@ test('searches actions, keeps native editing local and routes modifier actions f
 test('Escape backs out of formats before collapsing and modal palette returns to the handle', async () => {
   await select(0)
   await focusActions()
-  await query().fill('export')
+  await query().fill('export tsv')
   await query().press('Enter')
   await expect(panel().getByRole('option')).toHaveCount(4)
+  await expect(query()).toHaveValue('')
+  await expect(
+    panel().getByRole('option', { name: /^Export CSV/ }),
+  ).toHaveAttribute('aria-selected', 'true')
   await query().press('Escape')
   await expect(query()).toHaveAccessibleName('Search selected-tab actions')
   await page.keyboard.press('Alt+k')
