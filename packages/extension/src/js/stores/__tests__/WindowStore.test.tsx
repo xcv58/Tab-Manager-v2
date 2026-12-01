@@ -1790,10 +1790,18 @@ describe('WindowStore layout policy', () => {
     ]
     const clearWindow = jest.fn(windowStore.clearWindow)
     windowStore.clearWindow = clearWindow
+    const { selection } = windowStore.store.tabStore
+    windowStore.windows[0].tabs.forEach((tab) => selection.set(tab.id, tab))
     windowStore.removeTabs([11])
     windowStore.onRemoved(11, { windowId: 1, isWindowClosing: false })
     expect(clearWindow).toHaveBeenCalledTimes(1)
     expect(windowStore.windows[0].tabs.map((tab) => tab.id)).toEqual([12])
+    expect([...selection.keys()]).toEqual([12])
+
+    windowStore.removeTabs([12])
+    expect(windowStore.windows).toHaveLength(0)
+    windowStore.onRemoved(12, { windowId: 1, isWindowClosing: true })
+    expect(selection.size).toBe(0)
   })
 
   it('retains URL updates while a window is collapsed for duplicate cleanup', () => {

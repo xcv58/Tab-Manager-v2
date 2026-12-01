@@ -73,9 +73,11 @@ it('updates the list and focus once while issuing individual close requests', as
   expect(windowStore.removeTabs.mock.calls).toEqual([[[1, 2, 3]]])
   expect(prepareFocusForRemovedTabs.mock.calls).toEqual([[targets]])
   expect(restoreDomFocusAfterRemoval.mock.calls).toEqual([[tabs[3]]])
-  expect([...tabStore.selection.keys()]).toEqual([4])
+  expect([...tabStore.selection.keys()]).toEqual([1, 2, 3, 4])
   finish!()
   await close
+  // A resolved request without a removal event can mean Stay on Page.
+  expect([...tabStore.selection.keys()]).toEqual([1, 2, 3, 4])
   expect(query).not.toHaveBeenCalled()
 })
 
@@ -90,13 +92,10 @@ it('continues past a missing tab without showing a failure or refreshing the lis
   expect(shortcutStore.showMoveHint).not.toHaveBeenCalled()
 })
 
-it('restores still-open targets and their previous selection, then clears the warning on retry', async () => {
+it('retains the selection of still-open targets, then clears the warning on retry', async () => {
   const { tabs, tabStore, windowStore, shortcutStore } = setup()
   tabStore.selectAll([tabs[0], tabs[1], tabs[3]])
-  remove
-    .mockResolvedValueOnce(undefined)
-    .mockRejectedValueOnce(new Error())
-    .mockRejectedValueOnce(new Error())
+  remove.mockRejectedValue(new Error())
   query.mockResolvedValue(tabs.slice(1))
   await tabStore.closeTabs(tabs.slice(0, 3))
 
@@ -107,9 +106,10 @@ it('restores still-open targets and their previous selection, then clears the wa
     '2 tabs could not be closed.',
   )
 
+  remove.mockResolvedValue(undefined)
   await tabStore.closeTabs([tabs[1], tabs[2]])
   expect(remove.mock.calls).toEqual([[1], [2], [3], [2], [3]])
-  expect([...tabStore.selection.keys()]).toEqual([4])
+  expect([...tabStore.selection.keys()].sort()).toEqual([2, 4])
   expect(shortcutStore.clearCombo).toHaveBeenCalledTimes(1)
   expect(shortcutStore.closeToast).toHaveBeenCalledTimes(1)
 })

@@ -31,7 +31,6 @@ export default class TabStore {
     const targets = tabs.filter((tab) => !this.closingTabIds.has(tab.id))
     if (!targets.length) return
     const ids = targets.map((tab) => tab.id)
-    const selected = new Set(ids.filter((id) => this.selection.has(id)))
     const { shortcutStore, windowStore } = this.store
     if (
       this.closeFailureHint &&
@@ -44,7 +43,8 @@ export default class TabStore {
     const nextFocus = this.store.prepareFocusForRemovedTabs(targets)
     ids.forEach((id) => this.closingTabIds.add(id))
     try {
-      this.unselectAll(targets)
+      // Firefox can resolve tabs.remove even when the user chooses Stay.
+      // Keep checked tabs selected until onRemoved or a live snapshot clears them.
       windowStore.removeTabs(ids)
       this.store.restoreDomFocusAfterRemoval(nextFocus)
       const failed = await Promise.all(
@@ -58,23 +58,21 @@ export default class TabStore {
         }),
       )
       const rejected = failed.filter((tab): tab is Tab => tab !== null)
-      if (rejected.length) await this.recoverFailedCloses(rejected, selected)
+      if (rejected.length) await this.recoverFailedCloses(rejected)
     } finally {
       ids.forEach((id) => this.closingTabIds.delete(id))
     }
   }
 
-  recoverFailedCloses = async (rejected: Tab[], selected: Set<number>) => {
+  recoverFailedCloses = async (rejected: Tab[]) => {
     let hint: string
     try {
       const open: { id?: number }[] = await browser.tabs.query({})
       const openIds = new Set(open.map((tab) => tab.id))
       const survivors = rejected.filter((tab) => openIds.has(tab.id))
+      this.unselectAll(rejected.filter((tab) => !openIds.has(tab.id)))
       if (!survivors.length) return
 
-      // The refresh rebinds selected IDs to fresh tab models. Providing the
-      // retry selection first also preserves a selected, hidden app window.
-      this.selectAll(survivors.filter((tab) => selected.has(tab.id)))
       await this.store.windowStore.loadAllWindows({ repackPolicy: 'never' })
       hint = plural(survivors.length, {
         one: '{count} tab could not be closed.',
