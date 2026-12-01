@@ -188,7 +188,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.arrangeStore.sortTabs()
       },
-      'Sort tabs',
+      'Sort tabs within each window',
     ],
     [
       'shift+ctrl+s',
@@ -196,14 +196,16 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.arrangeStore.groupTabs()
       },
-      'Cluster ungrouped tabs by domain and sort',
+      'Gather ungrouped tabs by site across windows, then sort all tabs',
     ],
     [
       ['d d'],
       () => {
         this.store.remove()
       },
-      'Close tab',
+      isSafari
+        ? 'Close selected tabs or the focused tab or window'
+        : 'Close selected tabs or the focused tab, group, or window',
     ],
     [
       ['* c', 'shift+ctrl+c'],
@@ -380,7 +382,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.focusStore.groupTab()
       },
-      'Cluster same domain ungrouped tabs to this window',
+      'Move ungrouped tabs from this site to the start of this window',
     ],
     [
       ['x', 'ctrl+x'],
@@ -408,7 +410,9 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.focusStore.selectWindow()
       },
-      'Toggle Select Window',
+      isSafari
+        ? 'Toggle selection in the focused window'
+        : 'Toggle selection in the focused group or window',
     ],
     [
       ['alt+d'],
@@ -432,7 +436,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.searchStore.invertSelect()
       },
-      'Invert select tabs',
+      'Invert selection of matching tabs',
     ],
     [
       ['* a', 'ctrl+8'],
@@ -440,7 +444,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.searchStore.toggleSelectAll()
       },
-      'Select/Unselect all tab(s)',
+      'Select or deselect all matching tabs',
     ],
     [
       ['* n', 'ctrl+n'],
@@ -464,7 +468,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.dragStore.dropToNewWindow()
       },
-      'Open selected tab(s) in a new window',
+      'Move selected tabs to a new window',
     ],
     [
       ['ctrl+i'],
@@ -472,7 +476,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.userStore.selectNextTheme()
       },
-      'Toggle dark theme',
+      'Cycle through system, dark, and light themes',
     ],
     [
       ['?', 'ctrl+/'],
@@ -568,7 +572,7 @@ export default class ShortcutStore {
         preventDefault(event)
         this.store.containerStore.groupTabsByContainer()
       },
-      'Group tabs by container',
+      'Gather tabs into one window per Firefox container',
     ],
     [
       ['alt+shift+g'],

@@ -8,7 +8,7 @@ import IconButton from 'components/ui/IconButton'
 import { TOOLTIP_DELAY } from 'libs'
 import { useStore } from 'components/hooks/useStore'
 
-const TITLE = 'Cluster Ungrouped & Sort Tabs'
+const TITLE = 'Gather ungrouped tabs by site across windows, then sort all tabs'
 
 export default observer(() => {
   const { arrangeStore } = useStore()

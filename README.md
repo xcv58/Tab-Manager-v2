@@ -39,7 +39,7 @@ Tab Manager v2 turns crowded browser sessions into a searchable workspace. Find 
 | Open command palette                      | `Command+K` (macOS), `Alt+K` (Windows/Linux), or `>` |
 | Move focus                                | `h`, `j`, `k`, `l` or arrow keys                     |
 | Select focused tab                        | `x` or `Space`                                       |
-| Open selected tabs in a new window        | `Shift+N`                                            |
+| Move selected tabs to a new window        | `Shift+N`                                            |
 | Create a new tab group from selected tabs | `Alt+Shift+G`                                        |
 | Toggle theme                              | `Ctrl+I`                                             |
 | Open settings                             | `Ctrl+,`                                             |

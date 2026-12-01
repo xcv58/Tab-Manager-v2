@@ -156,7 +156,9 @@ export default observer(function ToolbarActionsMenu({
               {canMoveTabs && (
                 <MenuItem onClick={run(() => arrangeStore.groupTabs())}>
                   <FilterListIcon fontSize={18} />{' '}
-                  {t('Cluster ungrouped & sort tabs')}
+                  {t(
+                    'Gather ungrouped tabs by site across windows, then sort all tabs',
+                  )}
                 </MenuItem>
               )}
               <MenuItem

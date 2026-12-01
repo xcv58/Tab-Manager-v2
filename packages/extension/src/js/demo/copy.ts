@@ -222,7 +222,7 @@ const scenarioCopy: Record<
       label: '清理重複項目',
       title: '跨視窗的重複分頁',
       description: '固定分頁和分頁群組中包含重複網址及不同網址片段。',
-      hint: '搜尋「Jenny」、查看重複標記，再使用工具列中的 Close duplicate tabs 關閉重複分頁。選取符合項目來體驗跨視窗批次操作。',
+      hint: '搜尋「Jenny」並查看重複標記，再使用工具列上的關閉重複分頁按鈕。選取符合搜尋條件的分頁，即可試用跨視窗批次操作。',
     },
     large: {
       label: '大型工作區',

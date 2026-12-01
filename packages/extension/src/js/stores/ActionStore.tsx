@@ -246,8 +246,9 @@ export default class ActionStore {
       {
         id: 'theme',
         icon: 'theme',
-        label: t('Change appearance'),
+        label: t('Cycle theme'),
         section: 'Application',
+        aliases: t('theme system dark light appearance'),
         run: this.store.userStore.selectNextTheme,
       },
     ]
@@ -1214,7 +1215,7 @@ export default class ActionStore {
       {
         id: 'sort-all',
         icon: 'sort',
-        label: t('Sort tabs across windows'),
+        label: t('Sort tabs within each window'),
         section: 'Across windows',
         disabledReason: !hasTabs ? t('No tabs to sort') : undefined,
         shortcut: 'Ctrl S',
@@ -1223,7 +1224,9 @@ export default class ActionStore {
       {
         id: 'cluster-all',
         icon: 'cluster',
-        label: t('Cluster ungrouped tabs by site and sort'),
+        label: t(
+          'Gather ungrouped tabs by site across windows, then sort all tabs',
+        ),
         section: 'Across windows',
         disabledReason: !hasTabs ? t('No tabs to organize') : undefined,
         aliases: t('domain organize'),
@@ -1271,7 +1274,7 @@ export default class ActionStore {
       {
         id: 'theme',
         icon: 'theme',
-        label: t('Change appearance'),
+        label: t('Cycle theme'),
         detail: t('Current: {theme}', {
           theme: t(
             userStore.theme === 'system'
@@ -1513,7 +1516,9 @@ export default class ActionStore {
         {
           id: 'bring-same-site',
           icon: 'cluster',
-          label: t('Bring ungrouped tabs from this site here'),
+          label: t(
+            'Move ungrouped tabs from this site to the start of this window',
+          ),
           section: 'Focused tab',
           shortcut: 'Ctrl G',
           aliases: t('domain gather cluster'),
@@ -1584,10 +1589,10 @@ export default class ActionStore {
           id: 'close-group',
           icon: 'close',
           label: plural(focusedGroupTabs.length, {
-            one: 'Close this group · {count} tab',
-            other: 'Close this group · {count} tabs',
+            one: 'Close {count} tab in this group',
+            other: 'Close all {count} tabs in this group',
           }),
-          menuLabel: t('Close group'),
+          menuLabel: t('Close all tabs in this group'),
           section: 'Focused group',
           danger: true,
           run: () => {
@@ -1726,7 +1731,7 @@ export default class ActionStore {
         {
           id: 'new-window-container',
           icon: 'new-window',
-          label: t('Open tabs from this Firefox container in a new window'),
+          label: t('Move tabs from this Firefox container to a new window'),
           section: 'Focused tab',
           disabledReason: !tab ? t('Focus a tab first') : undefined,
           run: () => tab.openSameContainerTabs(),
@@ -1743,7 +1748,7 @@ export default class ActionStore {
         {
           id: 'group-containers',
           icon: 'group',
-          label: t('Group tabs by Firefox container'),
+          label: t('Gather tabs into one window per Firefox container'),
           section: 'Across windows',
           shortcut: 'Alt C',
           disabledReason: !hasTabs ? t('No tabs to organize') : undefined,

@@ -363,6 +363,35 @@ describe('ActionStore palette', () => {
     },
   )
 
+  it.each([
+    ['ja', '書き出し', ['export-selection']],
+    ['ko', '마크다운', ['copy-format-selection', 'export-selection']],
+    ['zh-Hans', '关闭重复标签页', ['clean-duplicates']],
+    ['zh-Hant', '關閉重複分頁', ['clean-duplicates']],
+  ] as const)('finds %s action labels for %s', async (locale, query, ids) => {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => (await import(`../../locales/${locale}.json`)).default,
+    })
+
+    try {
+      await loadLanguage(locale, 'en-US')
+      const { actions } = setup()
+      const matches = matchCommandItems(actions.commands, query, [
+        'label',
+        'selectionLabel',
+        'aliases',
+      ])
+      expect(matches.map((item) => item.id)).toEqual(
+        expect.arrayContaining([...ids]),
+      )
+    } finally {
+      loadLanguage('en', 'en-US')
+      globalThis.fetch = originalFetch
+    }
+  })
+
   it.each(['copy CSV', 'CSV or Excel'])(
     'finds no export formats for %s',
     (query) => {
@@ -462,7 +491,7 @@ describe('ActionStore palette', () => {
       expect(command(focused).icon).toBe(command(selected).icon)
     }
     expect(command('theme')).toMatchObject({
-      label: 'Change appearance',
+      label: 'Cycle theme',
       detail: 'Current: System',
     })
     store.userStore.theme = 'dark'

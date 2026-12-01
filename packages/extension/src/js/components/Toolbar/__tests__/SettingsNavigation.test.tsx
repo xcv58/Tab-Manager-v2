@@ -96,11 +96,7 @@ test('returns focus to search when a language change filters out the focused con
   const originalFetch = globalThis.fetch
   globalThis.fetch = jest.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({
-      Language: 'Idioma',
-      'Search settings': 'Buscar en la configuración',
-      'browser language languages locale translation': 'idioma traducción',
-    }),
+    json: async () => (await import('../../../locales/es.json')).default,
   })
 
   try {
@@ -133,3 +129,43 @@ test('returns focus to search when a language change filters out the focused con
     globalThis.fetch = originalFetch
   }
 })
+
+test.each(['es', 'zh-Hans', 'zh-Hant'] as const)(
+  'finds Show URLs by the acronym in %s Settings',
+  async (locale) => {
+    const originalFetch = globalThis.fetch
+    const catalog = (await import(`../../../locales/${locale}.json`)).default
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => catalog,
+    })
+
+    try {
+      await loadLanguage(locale, 'en-US')
+      const stateRef = { current: { scrollTop: 0 } }
+      render(
+        <SettingsNavigation stateRef={stateRef} uiPreset="modern">
+          {[
+            <Panel
+              key="tab-details"
+              sectionId="tab-details"
+              title="Tab details"
+            >
+              <Control title="Show URLs" />
+            </Panel>,
+          ]}
+        </SettingsNavigation>,
+      )
+      fireEvent.change(
+        screen.getByRole('textbox', { name: catalog['Search settings'] }),
+        { target: { value: 'URL' } },
+      )
+      expect(screen.getByRole('textbox', { name: 'Show URLs' })).toBeVisible()
+    } finally {
+      act(() => {
+        loadLanguage('en', 'en-US')
+      })
+      globalThis.fetch = originalFetch
+    }
+  },
+)

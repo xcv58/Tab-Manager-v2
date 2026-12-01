@@ -457,7 +457,7 @@ describe('ShortcutStore help actions', () => {
     const run = jest.fn()
     const { shortcuts } = makeStore({
       id: 'sort-all',
-      label: 'Sort tabs across windows',
+      label: 'Sort tabs within each window',
       disabledReason: 'No tabs to sort',
       run,
     })

@@ -311,7 +311,7 @@ export default observer((props: Props) => {
               <CloseButton
                 onClick={onCloseGroup}
                 size="compact"
-                aria-label={t('Close group')}
+                aria-label={t('Close all tabs in this group')}
               />
             </RowActionSlot>
           </RowActionRail>

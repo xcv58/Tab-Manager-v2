@@ -273,7 +273,7 @@ describe('GroupRow', () => {
     expect(dropAt).not.toHaveBeenCalled()
   })
 
-  it.each(['Group actions', 'Close group'])(
+  it.each(['Group actions', 'Close all tabs in this group'])(
     'syncs group focus from %s without moving native button focus',
     (name) => {
       const { groupRow, focus } = renderGroupRow('tab-row', jest.fn())

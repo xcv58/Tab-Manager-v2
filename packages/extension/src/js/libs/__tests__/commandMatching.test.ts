@@ -1,18 +1,18 @@
 import { matchCommandItems } from '../commandMatching'
 
 const commands = [
-  { label: 'Sort tabs across windows', aliases: 'arrange' },
+  { label: 'Sort tabs within each window', aliases: 'arrange' },
   { label: 'Move selected tabs', aliases: 'window group destination' },
   { label: 'Open Settings', aliases: 'preferences' },
 ]
 
 it('matches command words in any order', () => {
   const keys = ['label', 'aliases']
-  expect(matchCommandItems(commands, 'sort windows', keys)).toEqual([
+  expect(matchCommandItems(commands, 'sort window', keys)).toEqual([
     commands[0],
   ])
-  expect(matchCommandItems(commands, 'windows sort', keys)).toEqual(
-    matchCommandItems(commands, 'sort windows', keys),
+  expect(matchCommandItems(commands, 'window sort', keys)).toEqual(
+    matchCommandItems(commands, 'sort window', keys),
   )
 })
 

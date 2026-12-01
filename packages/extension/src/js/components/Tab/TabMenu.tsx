@@ -185,9 +185,12 @@ export default observer(
               {canMoveTabs && sameDomainTabs?.length > 1 && (
                 <MenuItem onClick={run(tab.groupTab)}>
                   <OpenInNewIcon fontSize={18} />{' '}
-                  {t('Bring {count} ungrouped tabs from this site here', {
-                    count: sameDomainTabs.length,
-                  })}
+                  {t(
+                    'Move {count} ungrouped tabs from this site to the start of this window',
+                    {
+                      count: sameDomainTabs.length,
+                    },
+                  )}
                 </MenuItem>
               )}
               {canMoveTabs && (
@@ -236,7 +239,7 @@ export default observer(
                     )}
                   </MenuItem>
                   <MenuItem onClick={run(tab.openSameContainerTabs)}>
-                    {t('Open same container tabs in a new window')}
+                    {t('Move tabs from the same container to a new window')}
                   </MenuItem>
                 </>
               )}

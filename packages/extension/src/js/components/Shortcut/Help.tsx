@@ -95,7 +95,7 @@ export default observer((props: { search: string }) => {
       <p className="mb-4 text-sm">
         {t(
           isSafari
-            ? 'While Safari is active: Control+W opens the popup, Control+T toggles the Tab Manager window, Control+O opens a tab, and Option+B cycles recently used tabs. Customize these in Safari Extension Settings. Vim keys below are pressed in sequence; uppercase means Shift.'
+            ? 'When Safari is active, Control+W opens the popup. Control+T opens or focuses the Tab Manager window, or returns focus to the browser window. Control+O opens Tab Manager in a browser tab. Option+B cycles through recently used tabs. Customize these shortcuts in Safari Extension Settings. Press Vim keys in sequence. Uppercase means Shift.'
             : 'To move tabs, select them, focus the destination tab or window, then use a move shortcut. Vim keys are pressed in sequence; uppercase means Shift.',
         )}
       </p>

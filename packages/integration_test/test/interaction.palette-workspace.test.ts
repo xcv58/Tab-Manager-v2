@@ -262,7 +262,7 @@ test('typing keeps the highlighted command visible at the same result index', as
     const query = palette.getByRole('combobox', { name: 'Search commands' })
     const highlighted = palette.locator('[role="option"][aria-selected="true"]')
     await query.fill('win')
-    await expect(highlighted).toContainText('Sort tabs across windows')
+    await expect(highlighted).toContainText('Sort tabs within each window')
     await expect(highlighted).toBeInViewport({ ratio: 0.99 })
     const activeId = (await highlighted.getAttribute('id')) ?? ''
 

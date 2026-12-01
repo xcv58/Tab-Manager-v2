@@ -96,7 +96,7 @@ test.describe('The Extension page should', () => {
     await page.getByRole('button', { name: 'More toolbar actions' }).click()
     await page
       .getByRole('menuitem', {
-        name: 'Cluster ungrouped & sort tabs',
+        name: 'Gather ungrouped tabs by site across windows, then sort all tabs',
         exact: true,
       })
       .click()

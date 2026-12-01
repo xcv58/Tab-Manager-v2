@@ -126,7 +126,9 @@ function DemoError() {
   const { t } = useTranslation()
   return (
     <p role="alert">
-      {t('The demo could not load. Use Start over to reset it.')}
+      {t(
+        'The demo could not load. Open the workspace information and use the reset button.',
+      )}
     </p>
   )
 }

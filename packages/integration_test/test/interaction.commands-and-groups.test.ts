@@ -348,7 +348,7 @@ test.describe('The Extension page should', () => {
     await page.getByRole('button', { name: 'More toolbar actions' }).click()
     await page
       .getByRole('menuitem', {
-        name: 'Cluster ungrouped & sort tabs',
+        name: 'Gather ungrouped tabs by site across windows, then sort all tabs',
         exact: true,
       })
       .click()
@@ -405,7 +405,7 @@ test.describe('The Extension page should', () => {
     await page.getByRole('button', { name: 'More toolbar actions' }).click()
     await page
       .getByRole('menuitem', {
-        name: 'Cluster ungrouped & sort tabs',
+        name: 'Gather ungrouped tabs by site across windows, then sort all tabs',
         exact: true,
       })
       .click()
@@ -542,7 +542,7 @@ test.describe('The Extension page should', () => {
       name: 'Search tabs or URLs',
     })
     await searchInput.fill('blank')
-    await searchInput.fill('>sort tabs across windows')
+    await searchInput.fill('>sort tabs within each window')
 
     const palette = page.getByRole('dialog', {
       name: 'Command palette',
@@ -551,7 +551,7 @@ test.describe('The Extension page should', () => {
     await expect(palette).toBeVisible()
     await palette
       .getByRole('option', {
-        name: 'Sort tabs across windows Ctrl S',
+        name: 'Sort tabs within each window Ctrl S',
         exact: true,
       })
       .click()
@@ -620,7 +620,7 @@ test.describe('The Extension page should', () => {
     expect(reorderedOptions).toEqual(canonicalOptions)
     expect(
       reorderedOptions.some((text) =>
-        text.includes('Sort tabs across windows'),
+        text.includes('Sort tabs within each window'),
       ),
     ).toBe(true)
   })
