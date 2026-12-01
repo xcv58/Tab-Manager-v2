@@ -58,6 +58,7 @@
   "End": "最后面",
   "No matching destinations": "未找到匹配的移动目标",
   "No matching formats": "未找到匹配的格式",
+  "Could not load {requested}. Showing {active}.": "无法加载“{requested}”，当前显示语言为“{active}”。",
   "Retry": "重试",
   "Choose another destination": "选择其他移动目标",
   "Cancel": "取消",

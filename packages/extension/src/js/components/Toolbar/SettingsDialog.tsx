@@ -44,8 +44,12 @@ import {
 import SettingsPopupPreview from './SettingsPopupPreview'
 import WebsiteIconAccess from './WebsiteIconAccess'
 import { websiteIcons } from 'libs/websiteIcons'
-import { getLanguageChoices, normalizeLanguagePreference } from 'libs/language'
-import { plural, t } from 'libs/translation'
+import {
+  getLanguageChoices,
+  LANGUAGE_NAMES,
+  normalizeLanguagePreference,
+} from 'libs/language'
+import { getFailedLanguage, getTranslation, plural, t } from 'libs/translation'
 import SettingsNavigation, {
   type SettingsNavigationState,
   type SettingsSectionId,
@@ -588,6 +592,7 @@ export default observer(() => {
     language,
     browserLocale,
     selectLanguage,
+    applyLanguage,
     theme,
     selectTheme,
   } = userStore
@@ -595,6 +600,15 @@ export default observer(() => {
     () => getLanguageChoices(browserLocale),
     [browserLocale],
   )
+  const failedLanguage = getFailedLanguage()
+  const languageErrorMessage = failedLanguage
+    ? t('Could not load {requested}. Showing {active}.', {
+        requested: LANGUAGE_NAMES[failedLanguage],
+        active: LANGUAGE_NAMES[getTranslation().language],
+      })
+    : ''
+  const languageErrorId = React.useId()
+  const languageSelectRef = React.useRef<HTMLSelectElement>(null)
   const reduceMotion = useReduceMotion()
   const tooltipTitleLinesId = React.useId()
   const tooltipUrlLinesId = React.useId()
@@ -704,6 +718,14 @@ export default observer(() => {
       <span id={dialogTitleId} className="sr-only">
         {t('Settings')}
       </span>
+      <span
+        id={languageErrorId}
+        role="status"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {languageErrorMessage}
+      </span>
       <SettingsNavigation
         stateRef={settingsNavigationState}
         uiPreset={uiPreset}
@@ -717,14 +739,18 @@ export default observer(() => {
         >
           <SettingsPreviewLayout>
             <div className="settings-options">
-              <label
+              <div
                 className="settings-option block"
                 style={rowDetailOptionStyle}
                 data-setting-search="Language"
               >
-                <span className="settings-choice-row">
+                <label className="settings-choice-row">
                   <span style={controlTitleStyle}>{t('Language')}</span>
                   <select
+                    ref={languageSelectRef}
+                    aria-describedby={
+                      failedLanguage ? languageErrorId : undefined
+                    }
                     className="min-w-0 max-w-full rounded border px-2 py-1"
                     style={{
                       backgroundColor: uiColors.settingsDialogSurface,
@@ -749,8 +775,28 @@ export default observer(() => {
                       </option>
                     ))}
                   </select>
-                </span>
-              </label>
+                </label>
+                {failedLanguage && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span aria-hidden="true" style={controlDescriptionStyle}>
+                      {languageErrorMessage}
+                    </span>
+                    <button
+                      type="button"
+                      className="rounded border px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2"
+                      aria-describedby={languageErrorId}
+                      onClick={() => {
+                        languageSelectRef.current?.focus({
+                          preventScroll: true,
+                        })
+                        void applyLanguage({ retry: true })
+                      }}
+                    >
+                      {t('Retry')}
+                    </button>
+                  </div>
+                )}
+              </div>
               <div
                 className="settings-option"
                 style={rowDetailOptionStyle}

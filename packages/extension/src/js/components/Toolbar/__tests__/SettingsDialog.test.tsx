@@ -1,7 +1,15 @@
 import React from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { AppThemeContext, darkAppTheme, lightAppTheme } from 'libs/appTheme'
 import { browser } from 'libs'
+import { loadLanguage } from 'libs/translation'
 import SettingsDialog from '../SettingsDialog'
 import { useStore } from 'components/hooks/useStore'
 
@@ -133,6 +141,70 @@ describe('SettingsDialog', () => {
       expect(control).toHaveFocus()
     }
   })
+
+  it.each(['language', 'retry'])(
+    'announces repeated language failures and preserves focus with the "%s" filter',
+    async (query) => {
+      const originalFetch = globalThis.fetch
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      globalThis.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 })
+      const applyLanguage = jest.fn((options: { retry: boolean }) =>
+        loadLanguage('es', 'en-US', options),
+      )
+      try {
+        renderSettingsDialog(lightAppTheme, { language: 'es', applyLanguage })
+        const dialog = within(screen.getByRole('dialog'))
+        const status = dialog.getByRole('status')
+        const error = 'Could not load Español. Showing English.'
+        expect(status).toHaveAttribute('aria-atomic', 'true')
+        expect(status).toBeEmptyDOMElement()
+
+        const search = screen.getByRole('textbox', { name: 'Search settings' })
+        await waitFor(() => expect(search).toHaveFocus())
+        fireEvent.change(search, { target: { value: 'contrast' } })
+        expect(dialog.queryByRole('combobox', { name: 'Language' })).toBeNull()
+
+        const done = dialog.getByRole('button', { name: 'Done' })
+        act(() => done.focus())
+        await act(async () => {
+          await loadLanguage('es', 'en-US')
+        })
+        expect(status).toBeInTheDocument()
+        expect(status).toHaveTextContent(error)
+        expect(done).toHaveFocus()
+
+        fireEvent.change(search, { target: { value: query } })
+        const picker = screen.getByRole('combobox', { name: 'Language' })
+        const retry = screen.getByRole('button', { name: 'Retry' })
+        expect(picker).toHaveAccessibleDescription(error)
+        expect(retry).toHaveAccessibleDescription(error)
+        act(() => retry.focus())
+        fireEvent.click(retry)
+
+        expect(applyLanguage).toHaveBeenCalledWith({ retry: true })
+        expect(retry).not.toBeInTheDocument()
+        expect(status).toBeInTheDocument()
+        expect(status).toBeEmptyDOMElement()
+        expect(query === 'retry' ? search : picker).toHaveFocus()
+        expect(search).toHaveValue(query)
+
+        act(() => done.focus())
+        await act(async () => {
+          await applyLanguage.mock.results[0].value
+        })
+        expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+        expect(status).toBeInTheDocument()
+        expect(status).toHaveTextContent(error)
+        expect(done).toHaveFocus()
+      } finally {
+        act(() => {
+          loadLanguage('en', 'en-US')
+        })
+        globalThis.fetch = originalFetch
+        warn.mockRestore()
+      }
+    },
+  )
 
   it('uses themed foreground colors when the dark settings dialog is open', () => {
     renderSettingsDialog(darkAppTheme)
