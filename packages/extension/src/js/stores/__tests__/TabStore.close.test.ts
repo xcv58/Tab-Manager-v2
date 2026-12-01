@@ -112,6 +112,25 @@ it('continues past a missing tab without showing a failure or refreshing the lis
   expect(shortcutStore.showMoveHint).not.toHaveBeenCalled()
 })
 
+it('respects a newer selection while a rejected close is being reconciled', async () => {
+  const { tabs, tabStore } = setup()
+  tabStore.selectAll([tabs[0], tabs[1]])
+  let reportOpenTabs: (open: Tab[]) => void
+  query.mockReturnValueOnce(
+    new Promise<Tab[]>((resolve) => {
+      reportOpenTabs = resolve
+    }),
+  )
+  remove.mockRejectedValueOnce(new Error())
+  const close = tabStore.closeTabs([tabs[0]])
+  tabStore.unselectAll()
+  tabStore.select(tabs[2])
+  reportOpenTabs!(tabs)
+  await close
+
+  expect([...tabStore.selection.keys()]).toEqual([tabs[2].id])
+})
+
 it('retains the selection of still-open targets, then clears the warning on retry', async () => {
   const { tabs, tabStore, windowStore, shortcutStore } = setup()
   tabStore.selectAll([tabs[0], tabs[1], tabs[3]])
