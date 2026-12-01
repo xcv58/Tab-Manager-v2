@@ -516,6 +516,48 @@ test.describe('The Extension page should', () => {
     await expect(settings).toBeHidden()
   })
 
+  test('retry a failed preview translation once on the next preference change', async () => {
+    await page.locator('button[aria-label="Settings"]').first().click()
+    const frame = page.frameLocator('.settings-popup-iframe')
+    await expect(frame.getByTestId('tab-row-9300')).toBeAttached()
+    const html = frame.locator('html')
+    await html.evaluate((root) => {
+      const fetchCatalog = window.fetch.bind(window)
+      let requests = 0
+      window.fetch = (input, init) => {
+        if (input === 'locale-es.json') {
+          root.setAttribute('data-catalog-requests', String(++requests))
+          if (requests <= 3)
+            return Promise.resolve(new Response(null, { status: 503 }))
+        }
+        return fetchCatalog(input, init)
+      }
+    })
+
+    const language = page.locator('[data-setting-search="Language"] select')
+    const fontSize = page
+      .getByTestId('settings-font-size-control')
+      .getByRole('textbox')
+    await language.selectOption('es')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+    await expect(html).toHaveAttribute('data-catalog-requests', '1')
+    await fontSize.fill('15')
+    await expect(html).toHaveAttribute('data-catalog-requests', '2')
+    await fontSize.fill('16')
+    await expect(html).toHaveCSS('font-size', '16px')
+    await expect(html).toHaveAttribute('data-catalog-requests', '2')
+    await expect(html).toHaveAttribute('lang', 'en')
+
+    await language.selectOption('de')
+    await expect(html).toHaveAttribute('lang', 'de')
+    await language.selectOption('es')
+    await expect(html).toHaveAttribute('data-catalog-requests', '3')
+    await expect(html).toHaveAttribute('lang', 'de')
+    await fontSize.fill('17')
+    await expect(html).toHaveAttribute('lang', 'es')
+    await expect(html).toHaveAttribute('data-catalog-requests', '4')
+  })
+
   test('show one-tab app windows in the real workspace layout sample', async () => {
     await page.locator('button[aria-label="Settings"]').first().click()
     await selectSettingsSection(page, 'Windows & layout')

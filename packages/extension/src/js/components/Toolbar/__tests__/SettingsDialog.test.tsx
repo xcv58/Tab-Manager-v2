@@ -1,7 +1,8 @@
 import React from 'react'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppThemeContext, darkAppTheme, lightAppTheme } from 'libs/appTheme'
 import { browser } from 'libs'
+import { loadLanguage } from 'libs/translation'
 import SettingsDialog from '../SettingsDialog'
 import { useStore } from 'components/hooks/useStore'
 
@@ -133,6 +134,48 @@ describe('SettingsDialog', () => {
       expect(control).toHaveFocus()
     }
   })
+
+  it.each(['language', 'retry'])(
+    'keeps keyboard focus in Settings when retrying with the "%s" filter',
+    async (query) => {
+      const originalFetch = globalThis.fetch
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      globalThis.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 })
+      const applyLanguage = jest.fn((options: { retry: boolean }) =>
+        loadLanguage('es', 'en-US', options),
+      )
+      try {
+        await loadLanguage('es', 'en-US')
+        renderSettingsDialog(lightAppTheme, { language: 'es', applyLanguage })
+        const search = screen.getByRole('textbox', { name: 'Search settings' })
+        await waitFor(() => expect(search).toHaveFocus())
+        fireEvent.change(search, { target: { value: query } })
+        const picker = screen.getByRole('combobox', { name: 'Language' })
+        const retry = screen.getByRole('button', { name: 'Retry' })
+        act(() => retry.focus())
+        fireEvent.click(retry)
+
+        expect(applyLanguage).toHaveBeenCalledWith({ retry: true })
+        expect(retry).not.toBeInTheDocument()
+        expect(query === 'retry' ? search : picker).toHaveFocus()
+        expect(search).toHaveValue(query)
+
+        const done = screen.getByRole('button', { name: 'Done' })
+        act(() => done.focus())
+        await act(async () => {
+          await applyLanguage.mock.results[0].value
+        })
+        expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+        expect(done).toHaveFocus()
+      } finally {
+        act(() => {
+          loadLanguage('en', 'en-US')
+        })
+        globalThis.fetch = originalFetch
+        warn.mockRestore()
+      }
+    },
+  )
 
   it('uses themed foreground colors when the dark settings dialog is open', () => {
     renderSettingsDialog(darkAppTheme)

@@ -12,7 +12,7 @@ import { store, useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { isImeKey } from 'libs/ime'
-import { t } from 'libs/translation'
+import { getFailedLanguage, t } from 'libs/translation'
 import { getDemoSnapshot, subscribeDemo } from './demo/browser'
 import { sanitizePreferences } from './demo/preferences'
 import '../css/popup.css'
@@ -34,12 +34,23 @@ const sendState = () => {
   )
 }
 
+let retriedPreviewLanguage = false
+
 window.addEventListener('message', async (event) => {
   if (event.source !== window.parent || event.origin !== window.location.origin)
     return
   if (event.data?.type === 'settings-preview:preferences') {
     await store.userStore.initPromise
     const settings = sanitizePreferences(event.data.settings)
+    // The parent sends its active locale. Retry a failed frame request once,
+    // when a later preferences message arrives for that same locale.
+    const language = settings.language ?? store.userStore.language
+    if (language !== store.userStore.language) {
+      retriedPreviewLanguage = false
+    } else if (!retriedPreviewLanguage && getFailedLanguage() === language) {
+      retriedPreviewLanguage = true
+      void store.userStore.applyLanguage({ retry: true })
+    }
     // These writes go only to the frame's in-memory adapter, including in the
     // installed extension. Use the normal setting path for toolbar/layout state.
     await store.userStore.writeSettings({

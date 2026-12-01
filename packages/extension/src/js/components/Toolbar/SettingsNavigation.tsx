@@ -238,25 +238,32 @@ export default function SettingsNavigation({
       savedScroll.current = stateRef.current.scrollTop
     const queryChanged = previousQuery.current !== normalizedQuery
     const languageChanged = previousLanguage.current !== language
+    previousLanguage.current = language
     if (queryChanged) {
       container.scrollTop = normalizedQuery ? 0 : savedScroll.current
       previousQuery.current = normalizedQuery
     }
-    if (languageChanged) {
-      previousLanguage.current = language
-      const target = document.activeElement
-      if (
-        target === document.body &&
-        focusedSetting.current?.isConnected === false
-      ) {
-        focusedSetting.current = null
-        searchRef.current?.focus({ preventScroll: true })
-      } else if (target instanceof HTMLElement) {
-        keepFocusVisible(target)
-      }
+    // Retrying can remove a search match before the new language loads.
+    const target = document.activeElement
+    if (
+      (normalizedQuery || languageChanged) &&
+      target === document.body &&
+      focusedSetting.current?.isConnected === false
+    ) {
+      focusedSetting.current = null
+      searchRef.current?.focus({ preventScroll: true })
+    } else if (languageChanged && target instanceof HTMLElement) {
+      keepFocusVisible(target)
     }
-    if (queryChanged || languageChanged) measureViewport()
-  }, [language, normalizedQuery, keepFocusVisible, measureViewport, stateRef])
+    measureViewport()
+  }, [
+    count,
+    language,
+    normalizedQuery,
+    keepFocusVisible,
+    measureViewport,
+    stateRef,
+  ])
   return (
     <div className="settings-layout" data-ui-preset={uiPreset}>
       <div className="settings-search-tools">
