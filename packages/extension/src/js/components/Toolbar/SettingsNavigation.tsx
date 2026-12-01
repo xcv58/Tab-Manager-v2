@@ -39,6 +39,13 @@ const matches = (text: string, query: string) => {
   const normalized = normalizeSearchText(text.normalize('NFKC'))
   return query.split(/\s+/).every((word) => normalized.includes(word))
 }
+const searchableTranslation = (
+  message: string,
+  t: (message: string) => string,
+) => {
+  const localized = t(message)
+  return localized === message ? message : `${localized} ${message}`
+}
 
 // Short views pin only the title; spacious views pin its description too.
 const stickyHeadings = (container: Element) =>
@@ -77,7 +84,16 @@ function filterControls(
       if (
         query &&
         !matches(
-          `${t(title)} ${typeof description === 'string' ? t(description) : ''} ${t(aliases[title] || '')} ${controlText((node.props.details || node.props.children) as React.ReactNode)}`,
+          [
+            searchableTranslation(title, t),
+            typeof description === 'string'
+              ? searchableTranslation(description, t)
+              : '',
+            searchableTranslation(aliases[title] || '', t),
+            controlText(
+              (node.props.details || node.props.children) as React.ReactNode,
+            ),
+          ].join(' '),
           query,
         )
       )
@@ -137,7 +153,9 @@ export default function SettingsNavigation({
   let count = 0
   const panels = children.flatMap((panel) => {
     const sectionQuery =
-      normalizedQuery && matches(t(panel.props.title), normalizedQuery)
+      normalizedQuery &&
+      (matches(t(panel.props.title), normalizedQuery) ||
+        matches(panel.props.title, normalizedQuery))
         ? ''
         : normalizedQuery
     const result = filterControls(panel.props.children, sectionQuery, t)

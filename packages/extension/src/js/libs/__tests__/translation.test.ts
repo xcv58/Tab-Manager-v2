@@ -1,3 +1,31 @@
+import { getLanguageChoices } from '../language'
+
+test('shows native language names plus their names in the browser language', () => {
+  const english = getLanguageChoices('en-US')
+  expect(english.browserLanguageName).toBe('English')
+  expect(english.options.map(({ label }) => label)).toEqual([
+    'English',
+    'Español (Spanish)',
+    '日本語 (Japanese)',
+    '한국어 (Korean)',
+    'Deutsch (German)',
+    '简体中文 (Simplified Chinese)',
+    '繁體中文 (Traditional Chinese)',
+  ])
+  const spanish = getLanguageChoices('es-MX')
+  expect(spanish.options.find(({ value }) => value === 'es')?.label).toBe(
+    'Español',
+  )
+  expect(spanish.options.find(({ value }) => value === 'ja')?.label).toBe(
+    '日本語 (japonés)',
+  )
+  const french = getLanguageChoices('fr-CA')
+  expect(french.browserLanguageName).toBe('anglais')
+  expect(french.options.find(({ value }) => value === 'ja')?.label).toBe(
+    '日本語 (japonais)',
+  )
+})
+
 it.each([[null], [[]], [{ '{count} tabs': { one: '{count} tab' } }]])(
   'falls back to English for a malformed catalog and allows retry: %j',
   async (catalog) => {

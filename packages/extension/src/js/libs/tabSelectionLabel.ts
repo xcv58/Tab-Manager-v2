@@ -4,8 +4,9 @@ export const getTabSelectionLabel = (
   count: number,
   allSelected: boolean,
   matching: boolean,
+  translatePlural = plural,
 ) =>
-  plural(
+  translatePlural(
     count,
     allSelected
       ? matching

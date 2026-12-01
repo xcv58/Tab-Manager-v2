@@ -70,11 +70,11 @@ const createTranslation = (language: Language, catalog: Catalog = {}) => {
   }
 }
 
-const english = createTranslation('en')
-const active = observable.box(english, { deep: false })
+export const englishTranslation = createTranslation('en')
+const active = observable.box(englishTranslation, { deep: false })
 const loading = observable.box(false)
 const translations = new Map<Language, ReturnType<typeof createTranslation>>([
-  ['en', english],
+  ['en', englishTranslation],
 ])
 const catalogTimeoutMs = 10_000
 let pending:
@@ -139,7 +139,7 @@ export const loadLanguage = (
     .catch((error) => {
       if (pending?.controller !== controller) return
       console.warn(`Could not load the ${language} translation`, error)
-      apply(english)
+      apply(englishTranslation)
     })
     .finally(() => {
       clearTimeout(deadline)

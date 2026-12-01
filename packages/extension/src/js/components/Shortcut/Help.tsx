@@ -9,6 +9,9 @@ import { matchesShortcutSearch } from 'libs/shortcutLabel'
 import { normalizeSearchText } from 'libs/searchMatching'
 import { t } from 'libs/translation'
 
+const matchesDescription = (description: string, query: string) =>
+  normalizeSearchText(description.normalize('NFKC')).includes(query)
+
 export default observer((props: { search: string }) => {
   const { search } = props
   const theme = useAppTheme()
@@ -16,12 +19,14 @@ export default observer((props: { search: string }) => {
   const { shortcuts } = shortcutStore
 
   const content = shortcuts
-    .filter(
-      ([keys, _, description]) =>
-        normalizeSearchText(
-          t(getDescription(description)).normalize('NFKC'),
-        ).includes(search) || matchesShortcutSearch(keys, search),
-    )
+    .filter(([keys, _, description]) => {
+      const english = getDescription(description)
+      return (
+        matchesDescription(english, search) ||
+        matchesDescription(t(english), search) ||
+        matchesShortcutSearch(keys, search)
+      )
+    })
     .map(([keys, _, description], i) => {
       const action = shortcutStore.getHelpAction?.(keys)
       const label = t(getDescription(description))

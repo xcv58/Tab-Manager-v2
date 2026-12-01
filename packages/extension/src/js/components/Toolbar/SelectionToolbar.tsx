@@ -6,13 +6,13 @@ import IconButton from 'components/ui/IconButton'
 import { useCombobox } from 'components/ui/Combobox'
 import CommandPaletteIcon from 'components/CommandPaletteIcon'
 import { useAppTheme } from 'libs/appTheme'
-import { matchCommandItems } from 'libs/commandMatching'
+import { matchPaletteCommands } from 'libs/paletteSearch'
 import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
 import { SearchIcon } from 'icons/actionIcons'
 import { ExpandMoreIcon, KeyboardArrowLeftIcon } from 'icons/materialIcons'
 import type { PaletteCommand } from 'stores/ActionStore'
 import { isImeKey } from 'libs/ime'
-import { plural, t } from 'libs/translation'
+import { getTranslation, plural, t } from 'libs/translation'
 
 const actionOrder = [
   'new-window-selection',
@@ -77,13 +77,14 @@ export default observer(function SelectionToolbar() {
           },
         ]
       })
-  const keys = ['label', 'workspaceLabel', 'aliases', 'detail']
-  const matches = matchCommandItems(
-    ordered,
-    query,
-    keys,
-    choosingStep ? [] : ['label', 'workspaceLabel'],
-  )
+  const matches = matchPaletteCommands(ordered, query, {
+    choosingStep,
+    selection: true,
+    english:
+      expanded && query.trim() && getTranslation().language !== 'en'
+        ? actionStore.englishSelectionCommandsById
+        : undefined,
+  })
   const items = actionStore.choosingDestination
     ? ['group', 'window'].flatMap((icon) =>
         matches.filter((command) => command.icon === icon),

@@ -1,5 +1,6 @@
 import { withActionStore } from '__testutils__/actionStore'
 import { matchCommandItems } from 'libs/commandMatching'
+import { matchPaletteCommands } from 'libs/paletteSearch'
 import { loadLanguage, t } from 'libs/translation'
 import { observable, runInAction } from 'mobx'
 import type { PaletteCommand } from 'stores/ActionStore'
@@ -298,9 +299,26 @@ describe('ActionStore palette', () => {
         expect(matchCommandItems(commands, command.label, keys)).toContain(
           command,
         )
+        const exactEnglish = matchPaletteCommands(commands, 'Close this tab', {
+          choosingStep: false,
+          english: actions.englishCommandsById,
+        })[0]
+        expect(exactEnglish.id).toBe('close-tab')
+        expect(exactEnglish.label).toBe(t('Close this tab'))
         expect(actions.selectionCommands.some((item) => item.id === id)).toBe(
           true,
         )
+        const copyLinks = matchPaletteCommands(
+          actions.selectionCommands,
+          'Copy links',
+          {
+            choosingStep: false,
+            selection: true,
+            english: actions.englishSelectionCommandsById,
+          },
+        )[0]
+        expect(copyLinks.id).toBe('copy-selection')
+        expect(copyLinks.selectionLabel).toBe(t('Copy links'))
         expect(
           commands.find((item) => item.id === 'copy-selection')?.selectionLabel,
         ).toBe(t('Copy links'))
@@ -338,6 +356,12 @@ describe('ActionStore palette', () => {
         expect(actions.query).toBe('')
         const formats: PaletteCommand[] = actions.commands
         expect(formats).toHaveLength(4)
+        expect(
+          matchPaletteCommands(formats, 'spreadsheet columns', {
+            choosingStep: true,
+            english: actions.englishCommandsById,
+          }).map((item) => item.id),
+        ).toEqual([`${operation}-tsv`])
         for (const query of spreadsheetQueries) {
           expect(
             matchCommandItems(formats, query, keys).map((item) => item.id),

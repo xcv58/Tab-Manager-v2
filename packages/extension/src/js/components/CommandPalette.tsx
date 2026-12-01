@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
-import { matchCommandItems } from 'libs/commandMatching'
+import { matchPaletteCommands } from 'libs/paletteSearch'
 import Dialog from 'components/ui/Dialog'
 import ControlIconButton from 'components/ControlIconButton'
 import { useCombobox } from 'components/ui/Combobox'
@@ -15,7 +15,7 @@ import type { PaletteCommand } from 'stores/ActionStore'
 import TabGroupRow from 'stores/TabGroupRow'
 import CommandPaletteIcon from './CommandPaletteIcon'
 import { isImeKey } from 'libs/ime'
-import { plural, t } from 'libs/translation'
+import { getTranslation, plural, t } from 'libs/translation'
 
 const isDisabled = (command: PaletteCommand) => Boolean(command.disabledReason)
 
@@ -56,19 +56,13 @@ const PaletteDialog = observer(function PaletteDialog() {
         : 'Commands',
   )
   const query = actionStore.query.trim()
-  const keys = [
-    'label',
-    'selectionLabel',
-    'aliases',
-    (command: PaletteCommand) => t(command.section),
-    'detail',
-  ]
-  const matches = matchCommandItems(
-    commands,
-    query,
-    keys,
-    choosingStep ? [] : ['label', 'selectionLabel', 'menuLabel'],
-  )
+  const matches = matchPaletteCommands(commands, query, {
+    choosingStep,
+    english:
+      query && getTranslation().language !== 'en'
+        ? actionStore.englishCommandsById
+        : undefined,
+  })
   const items = actionStore.choosingDestination
     ? ['group', 'window'].flatMap((icon) =>
         matches.filter((command) => command.icon === icon),

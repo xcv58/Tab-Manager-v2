@@ -375,11 +375,11 @@ export default class UserStore {
     this.save()
   }
 
-  applyLanguage = () =>
-    loadLanguage(
-      this.language,
-      browser.i18n?.getUILanguage?.() || navigator.language,
-    )
+  get browserLocale() {
+    return browser.i18n?.getUILanguage?.() || navigator.language
+  }
+
+  applyLanguage = () => loadLanguage(this.language, this.browserLocale)
 
   selectLanguage = (language: LanguagePreference) => {
     this.language = language

@@ -94,12 +94,15 @@ test('search matches aliases, leaves real controls editable and restores scroll'
 
 test('returns focus to search when a language change filters out the focused control', async () => {
   const originalFetch = globalThis.fetch
-  globalThis.fetch = jest.fn().mockResolvedValue({
-    ok: true,
-    json: async () => (await import('../../../locales/es.json')).default,
-  })
+  const spanish = (await import('../../../locales/es.json')).default
+  const japanese = (await import('../../../locales/ja.json')).default
+  globalThis.fetch = jest
+    .fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => spanish })
+    .mockResolvedValueOnce({ ok: true, json: async () => japanese })
 
   try {
+    await loadLanguage('es', 'en-US')
     const stateRef = { current: { scrollTop: 0 } }
     render(
       <SettingsNavigation stateRef={stateRef} uiPreset="modern">
@@ -110,17 +113,19 @@ test('returns focus to search when a language change filters out the focused con
         ]}
       </SettingsNavigation>,
     )
-    const search = screen.getByRole('textbox', { name: 'Search settings' })
-    fireEvent.change(search, { target: { value: 'Language' } })
+    const search = screen.getByRole('textbox', {
+      name: spanish['Search settings'],
+    })
+    fireEvent.change(search, { target: { value: spanish.Language } })
     const language = screen.getByRole('textbox', { name: 'Language' })
     act(() => language.focus())
 
     await act(async () => {
-      await loadLanguage('es', 'en-US')
+      await loadLanguage('ja', 'en-US')
     })
 
     expect(language).not.toBeInTheDocument()
-    expect(search).toHaveValue('Language')
+    expect(search).toHaveValue(spanish.Language)
     expect(search).toHaveFocus()
   } finally {
     act(() => {
@@ -131,7 +136,7 @@ test('returns focus to search when a language change filters out the focused con
 })
 
 test.each(['es', 'zh-Hans', 'zh-Hant'] as const)(
-  'finds Show URLs by the acronym in %s Settings',
+  'finds Show URLs with the acronym and English text in %s Settings',
   async (locale) => {
     const originalFetch = globalThis.fetch
     const catalog = (await import(`../../../locales/${locale}.json`)).default
@@ -156,11 +161,18 @@ test.each(['es', 'zh-Hans', 'zh-Hant'] as const)(
           ]}
         </SettingsNavigation>,
       )
-      fireEvent.change(
-        screen.getByRole('textbox', { name: catalog['Search settings'] }),
-        { target: { value: 'URL' } },
-      )
-      expect(screen.getByRole('textbox', { name: 'Show URLs' })).toBeVisible()
+      const search = screen.getByRole('textbox', {
+        name: catalog['Search settings'],
+      })
+      for (const query of [
+        'URL',
+        'Show URLs',
+        'address links',
+        'Tab details',
+      ]) {
+        fireEvent.change(search, { target: { value: query } })
+        expect(screen.getByRole('textbox', { name: 'Show URLs' })).toBeVisible()
+      }
     } finally {
       act(() => {
         loadLanguage('en', 'en-US')

@@ -42,6 +42,22 @@ it('puts the exact localized command ahead of partial matches', () => {
   ).toEqual([commands[1], commands[0], commands[2]])
 })
 
+it('puts exact English names ahead of partial matches and after exact localized names', () => {
+  const localized = [
+    { label: 'After help', english: 'Help and shortcuts' },
+    { label: 'Ayuda', english: 'Help' },
+    { label: 'Help', english: 'Keyboard shortcut help' },
+    { label: 'Preferencias', english: 'Help settings' },
+  ]
+  expect(
+    matchCommandItems(localized, 'Help', ['label'], ['label'], {
+      getItem: (item) => ({ label: item.english }),
+      keys: ['label'],
+      exactLabelKeys: ['label'],
+    }),
+  ).toEqual([localized[2], localized[1], localized[0], localized[3]])
+})
+
 it('prioritizes exact menu names over partial and alias matches', () => {
   const commands = [
     { label: '关闭此窗口中其他 9 个标签页', aliases: '关闭此窗口' },

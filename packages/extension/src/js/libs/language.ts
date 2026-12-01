@@ -1,3 +1,5 @@
+/// <reference lib="es2021.intl" />
+
 export const LANGUAGE_NAMES = {
   en: 'English',
   es: 'Español',
@@ -34,4 +36,31 @@ export const resolveLanguage = (locale: string): Language => {
   }
   const supported = normalizeLanguagePreference(language)
   return supported === 'browser' ? 'en' : supported
+}
+
+export const getLanguageChoices = (browserLocale = 'en') => {
+  const locale = browserLocale.replace(/_/g, '-')
+  const options = { type: 'language' } as const
+  let names: Intl.DisplayNames
+  try {
+    names = new Intl.DisplayNames([locale, 'en'], options)
+  } catch {
+    names = new Intl.DisplayNames('en', options)
+  }
+  const displayLocale = names.resolvedOptions().locale
+  const browserLanguageName =
+    names.of(resolveLanguage(browserLocale)) || LANGUAGE_NAMES.en
+  return {
+    browserLanguageName,
+    options: Object.entries(LANGUAGE_NAMES).map(([value, nativeName]) => {
+      const browserName = names.of(value)
+      const showBrowserName =
+        browserName && browserName.toLowerCase() !== nativeName.toLowerCase()
+      return {
+        value,
+        label: showBrowserName ? `${nativeName} (${browserName})` : nativeName,
+        lang: showBrowserName ? displayLocale : value,
+      }
+    }),
+  }
 }

@@ -44,7 +44,7 @@ import {
 import SettingsPopupPreview from './SettingsPopupPreview'
 import WebsiteIconAccess from './WebsiteIconAccess'
 import { websiteIcons } from 'libs/websiteIcons'
-import { LANGUAGE_NAMES, normalizeLanguagePreference } from 'libs/language'
+import { getLanguageChoices, normalizeLanguagePreference } from 'libs/language'
 import { plural, t } from 'libs/translation'
 import SettingsNavigation, {
   type SettingsNavigationState,
@@ -586,10 +586,15 @@ export default observer(() => {
     uiPreset,
     selectUiPreset,
     language,
+    browserLocale,
     selectLanguage,
     theme,
     selectTheme,
   } = userStore
+  const languageChoices = React.useMemo(
+    () => getLanguageChoices(browserLocale),
+    [browserLocale],
+  )
   const reduceMotion = useReduceMotion()
   const tooltipTitleLinesId = React.useId()
   const tooltipUrlLinesId = React.useId()
@@ -720,7 +725,7 @@ export default observer(() => {
                 <span className="settings-choice-row">
                   <span style={controlTitleStyle}>{t('Language')}</span>
                   <select
-                    className="max-w-full rounded border px-2 py-1"
+                    className="min-w-0 max-w-full rounded border px-2 py-1"
                     style={{
                       backgroundColor: uiColors.settingsDialogSurface,
                       borderColor: settingsBorderColor,
@@ -734,9 +739,12 @@ export default observer(() => {
                       )
                     }
                   >
-                    <option value="browser">{t('Browser language')}</option>
-                    {Object.entries(LANGUAGE_NAMES).map(([value, label]) => (
-                      <option key={value} value={value} lang={value}>
+                    <option value="browser">
+                      {t('Browser language')} (
+                      {languageChoices.browserLanguageName})
+                    </option>
+                    {languageChoices.options.map(({ value, label, lang }) => (
+                      <option key={value} value={value} lang={lang}>
                         {label}
                       </option>
                     ))}

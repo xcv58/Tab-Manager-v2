@@ -18,7 +18,7 @@ import TabGroupRow from './TabGroupRow'
 import { getWindowLabel } from 'libs/windowLabel'
 import { getMountedTabDetailsSurface } from 'libs/tabTooltip'
 import { TOOLBAR_FOCUS_SHORTCUT_LABEL } from 'libs/toolbarFocusShortcut'
-import { plural, t } from 'libs/translation'
+import { englishTranslation, getTranslation, t } from 'libs/translation'
 
 export type ActionMenuAnchor = {
   key: string
@@ -204,6 +204,7 @@ export default class ActionStore {
 
   getLiteCommands = (
     tab = this.store.focusStore.focusedTab,
+    { t } = getTranslation(),
   ): PaletteCommand[] => {
     const commands: PaletteCommand[] = [
       {
@@ -727,8 +728,9 @@ export default class ActionStore {
 
   getCommands = (
     options: { includeSteps?: boolean; selectionOnly?: boolean } = {},
+    translation = getTranslation(),
   ) =>
-    this.getUnfilteredCommands(options).filter(
+    this.getUnfilteredCommands(options, translation).filter(
       (command) =>
         isSupportedCommand(command.id) && this.canUseCommand(command.id),
     )
@@ -741,7 +743,28 @@ export default class ActionStore {
     return this.getCommands({ selectionOnly: true })
   }
 
+  get englishCommandsById() {
+    return new Map(
+      this.getCommands({}, englishTranslation).map((command) => [
+        command.id,
+        command,
+      ]),
+    )
+  }
+
+  get englishSelectionCommandsById() {
+    return new Map(
+      this.getCommands({ selectionOnly: true }, englishTranslation).map(
+        (command) => [command.id, command],
+      ),
+    )
+  }
+
   get selectionControls(): PaletteCommand[] {
+    return this.getSelectionControls()
+  }
+
+  getSelectionControls({ t } = getTranslation()): PaletteCommand[] {
     const { tabStore, searchStore } = this.store
     return [
       {
@@ -771,11 +794,12 @@ export default class ActionStore {
     ]
   }
 
-  getUnfilteredCommands({
-    selectionOnly = false,
-    includeSteps = true,
-  } = {}): PaletteCommand[] {
-    if (this.liteMode) return this.getLiteCommands()
+  getUnfilteredCommands(
+    { selectionOnly = false, includeSteps = true } = {},
+    translation = getTranslation(),
+  ): PaletteCommand[] {
+    const { t, plural } = translation
+    if (this.liteMode) return this.getLiteCommands(undefined, translation)
     const {
       tabStore,
       focusStore,
@@ -850,7 +874,6 @@ export default class ActionStore {
       }))
     }
     if (includeSteps && this.choosingDestination) {
-      const windowTitle = getWindowLabel
       const windows = new Map(windowStore.windows.map((win) => [win.id, win]))
       // Group metadata includes collapsed groups whose tab rows are hidden.
       const groups: PaletteCommand[] = Array.from(
@@ -860,7 +883,7 @@ export default class ActionStore {
         .map((group) => {
           const parent = windows.get(group.windowId)!
           const tabs = tabGroupStore.getTabsForGroup(group.id)
-          const parentTitle = windowTitle(parent)
+          const parentTitle = getWindowLabel(parent, t)
           return {
             id: `move-group-${group.id}`,
             icon: 'group',
@@ -893,7 +916,7 @@ export default class ActionStore {
         (win) => ({
           id: `move-window-${win.id}`,
           icon: 'window',
-          label: windowTitle(win),
+          label: getWindowLabel(win, t),
           detail: [
             plural(win.tabs.length, {
               one: '{count} tab',
@@ -1053,7 +1076,8 @@ export default class ActionStore {
         this.query = ''
       },
     })
-    if (selectionOnly) return [...commands, ...this.selectionControls]
+    const selectionControls = this.getSelectionControls(translation)
+    if (selectionOnly) return [...commands, ...selectionControls]
     const duplicateCount = windowStore.getDuplicateTabsToRemoveCount()
     const hasTabs = windowStore.windows.some((window) => window.tabs?.length)
     if (tab) {
@@ -1188,6 +1212,7 @@ export default class ActionStore {
           searchStore.matchedTabs.length,
           searchStore.allTabSelected,
           searchStore.queryActive,
+          plural,
         ),
         section: 'Selection',
         disabledReason: !searchStore.matchedTabs.length
@@ -1197,7 +1222,7 @@ export default class ActionStore {
           : undefined,
         run: () => searchStore.toggleSelectAll(),
       },
-      this.selectionControls[0],
+      selectionControls[0],
       {
         id: 'clean-duplicates',
         icon: 'clean-duplicates',
