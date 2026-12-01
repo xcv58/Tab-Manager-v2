@@ -859,7 +859,7 @@ test.describe('The Extension page should', () => {
     await targetMenuButton.click({ force: true })
 
     const sameDomainAction = page.getByRole('menuitem', {
-      name: 'Bring 2 ungrouped tabs from this site here',
+      name: 'Move 2 ungrouped tabs from this site to the start of this window',
     })
     await expect(sameDomainAction).toBeVisible()
     await sameDomainAction.click()

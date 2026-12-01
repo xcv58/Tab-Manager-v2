@@ -86,7 +86,7 @@ describe('Tree Style Tab drops', () => {
     {
       source: makeTab(1, 1, { groupId: 10 }),
       target: makeTab(3, 1, { groupId: 20 }),
-      hint: 'same Firefox tab group',
+      hint: 'share a Firefox tab group or all be ungrouped',
     },
   ])(
     'leaves tabs untouched when the drop crosses a boundary ($hint)',
@@ -136,7 +136,7 @@ describe('Tree Style Tab drops', () => {
     )
 
     await expect(dragStore.dropIntoTreeTab(target)).resolves.toContain(
-      'same Firefox tab group',
+      'share a Firefox tab group or all be ungrouped',
     )
     expect(attachBranch).not.toHaveBeenCalled()
   })
@@ -184,7 +184,7 @@ describe('Tree Style Tab drops', () => {
     ])
 
     await expect(dragStore.dropIntoTreeTab(target)).resolves.toContain(
-      'same Firefox tab group',
+      'share a Firefox tab group or all be ungrouped',
     )
     expect(attachBranch).not.toHaveBeenCalled()
   })
