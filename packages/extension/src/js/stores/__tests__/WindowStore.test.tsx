@@ -1,5 +1,7 @@
 import WindowStore from 'stores/WindowStore'
 import Window from 'stores/Window'
+import WindowSnapshotChanges from 'stores/WindowSnapshotChanges'
+import * as browserCapabilities from 'libs/browserCapabilities'
 import { browser, getLastFocusedWindowId } from 'libs'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { loadLanguage } from 'libs/translation'
@@ -768,6 +770,49 @@ describe('WindowStore layout policy', () => {
     ])
   })
 
+  it('preserves omitted Safari tab positions during live and pending Sync creates', async () => {
+    jest.replaceProperty(browserCapabilities, 'isSafari', true)
+    const store = createWindowStore()
+    const tab = (id: number, index: number) =>
+      ({ id, index, windowId: 1 }) as chrome.tabs.Tab
+    const snapshot = {
+      id: 1,
+      tabs: [tab(11, 1), tab(12, 2)],
+    } as chrome.windows.Window
+    const win = new Window(snapshot, store.store)
+    store.windows = [win]
+    const changes = new WindowSnapshotChanges()
+    const positions = (tabs: { id?: number; index: number }[]) =>
+      tabs.map(({ id, index }) => [id, index])
+
+    for (const created of [tab(13, 1), tab(14, 7), tab(15, 1)]) {
+      store.onCreated(created)
+      changes.recordCreated(created)
+    }
+
+    const expected = [
+      [15, 1],
+      [13, 2],
+      [11, 3],
+      [12, 4],
+      [14, 8],
+    ]
+    expect(positions(win.tabs)).toEqual(expected)
+    for (let read = 0; read < 2; read++) {
+      expect(positions(changes.apply([snapshot])[0].tabs)).toEqual(expected)
+    }
+    expect(positions(snapshot.tabs)).toEqual([
+      [11, 1],
+      [12, 2],
+    ])
+
+    win.onDetached(15, { oldPosition: 1 })
+    const incoming = tab(16, 1)
+    ;(browser.tabs.get as jest.Mock).mockResolvedValueOnce(incoming)
+    expect(await win.onAttached(incoming.id, { newPosition: 1 })).toBe(true)
+    expect(positions(win.tabs)).toEqual([[16, 1], ...expected.slice(1)])
+  })
+
   it('keeps native order when a new tab arrives while an incoming tab is being read', async () => {
     const store = createWindowStore()
     const info = (id: number, index: number) => ({ id, index, windowId: 2 })
@@ -849,6 +894,46 @@ describe('WindowStore layout policy', () => {
       [11, 2],
       [22, 3],
     ])
+  })
+
+  it('shares an in-flight window load across arrivals in an unknown destination', async () => {
+    const store = createWindowStore()
+    store.windowLoadState = 'ready'
+    const getAll = browser.windows.getAll as jest.Mock
+    let resolveSnapshot: (windows: chrome.windows.Window[]) => void
+    const tabs = [11, 12, 13].map((id, index) => ({ id, index, windowId: 2 }))
+    getAll
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSnapshot = resolve
+          }),
+      )
+      .mockResolvedValueOnce([{ id: 2, tabs }])
+
+    const load = store.loadAllWindows({ repackPolicy: 'never' })
+    await store.onAttached(tabs[0].id, { newWindowId: 2, newPosition: 0 })
+    // The windows.onCreated lookup can publish the first tab before the rest arrive.
+    ;(browser.windows.get as jest.Mock).mockResolvedValueOnce({
+      id: 2,
+      tabs: [tabs[0]],
+    })
+    await store.onWindowsCreated({ id: 2 } as Window)
+    const getTab = browser.tabs.get as jest.Mock
+    getTab.mockClear()
+    for (const tab of tabs.slice(1)) {
+      await store.onAttached(tab.id, { newWindowId: 2, newPosition: tab.index })
+    }
+    expect(getTab).not.toHaveBeenCalled()
+    expect(getAll).toHaveBeenCalledTimes(1)
+    resolveSnapshot([])
+    await load
+
+    expect(getAll).toHaveBeenCalledTimes(2)
+    expect(store.getTargetWindow(2).tabs.map(({ id }) => id)).toEqual([
+      11, 12, 13,
+    ])
+    expect(store.columnLayout.flat()).toContain(2)
   })
 
   it('leaves a newer snapshot in place when an older attach event arrives', async () => {
@@ -1620,6 +1705,7 @@ describe('WindowStore layout policy', () => {
     windowStore.onCreated(early as chrome.tabs.Tab)
     const late = tab(14, 1)
     windowStore.onCreated(late as chrome.tabs.Tab)
+    windowStore.onCreated(late as chrome.tabs.Tab)
     const url = 'https://example.com/new'
     windowStore.onUpdated(late.id, { url }, { ...late, url } as any)
     windowStore.onUpdated(late.id, { title: 'new title' }, {
@@ -1668,6 +1754,43 @@ describe('WindowStore layout policy', () => {
     expect(windowStore.getTargetWindow(3).type).toBe('popup')
     expect(windowStore.getTargetWindow(3).tabs.map((t) => t.id)).toEqual([31])
   })
+
+  it.each([
+    ['Invoice', false],
+    ['Untitled tab', false],
+    ['Untitled tab', true],
+  ] as const)(
+    'keeps the Safari title %s and its availability together during Sync (unavailable=%s)',
+    async (title, titleUnavailable) => {
+      jest.replaceProperty(browserCapabilities, 'isSafari', true)
+      const windowStore = createWindowStore()
+      const stale = {
+        id: 11,
+        index: 0,
+        windowId: 1,
+        url: 'about:blank',
+        title: 'Untitled tab',
+        titleUnavailable: !titleUnavailable,
+      }
+      const getAll = browser.windows.getAll as jest.Mock
+      getAll.mockResolvedValue([{ id: 1, tabs: [stale] }])
+      await windowStore.loadAllWindows()
+      const sync = windowStore.syncAllWindows()
+      // Safari reports the current title on the full tab even if the changed
+      // fields only mention its URL.
+      const url = 'https://example.com/invoice'
+      windowStore.onUpdated(stale.id, { url }, {
+        ...stale,
+        url,
+        title,
+        titleUnavailable,
+      } as any)
+      await sync
+      expect(windowStore.getTargetWindow(1).getTabById(stale.id)).toMatchObject(
+        { url, title, titleUnavailable },
+      )
+    },
+  )
 
   it('coalesces closes during Sync and discards a reread that overlaps another close', async () => {
     const windowStore = createWindowStore()

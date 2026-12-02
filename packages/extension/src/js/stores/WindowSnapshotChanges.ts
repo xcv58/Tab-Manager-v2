@@ -1,8 +1,13 @@
+import { isSafari } from 'libs/browserCapabilities'
+import { insertTabAtNativeIndex } from './insertTabAtNativeIndex'
+
+type TabUpdate = chrome.tabs.OnUpdatedInfo & { titleUnavailable?: boolean }
+
 // Events can arrive after the browser captures a populated window list but
 // before Sync applies it. Keep this data only for the lifetime of that read.
 export default class WindowSnapshotChanges {
   created = new Map<number, chrome.tabs.Tab[]>()
-  updated = new Map<number, Map<number, chrome.tabs.OnUpdatedInfo>>()
+  updated = new Map<number, Map<number, TabUpdate>>()
   activated = new Map<number, number>()
 
   recordCreated(tab: chrome.tabs.Tab) {
@@ -12,13 +17,8 @@ export default class WindowSnapshotChanges {
     if (tab.active) this.activated.set(tab.windowId, tab.id)
   }
 
-  recordUpdated(
-    windowId: number,
-    tabId: number,
-    change: chrome.tabs.OnUpdatedInfo,
-  ) {
-    const updates =
-      this.updated.get(windowId) || new Map<number, chrome.tabs.OnUpdatedInfo>()
+  recordUpdated(windowId: number, tabId: number, change: TabUpdate) {
+    const updates = this.updated.get(windowId) || new Map<number, TabUpdate>()
     updates.set(tabId, { ...updates.get(tabId), ...change })
     this.updated.set(windowId, updates)
   }
@@ -41,13 +41,23 @@ export default class WindowSnapshotChanges {
       let tabs = win.tabs || []
       if (created) {
         const ids = new Set(tabs.map((tab) => tab.id))
-        const missing = created.filter((tab) => !ids.has(tab.id))
+        const missing = created.filter((tab) => {
+          if (ids.has(tab.id)) return false
+          ids.add(tab.id)
+          return true
+        })
         if (missing.length) {
           tabs = [...tabs].sort((a, b) => a.index - b.index)
-          for (const tab of missing) tabs.splice(tab.index, 0, tab)
-          tabs = tabs.map((tab, index) =>
-            tab.index === index ? tab : { ...tab, index },
-          )
+          if (isSafari) {
+            // The browser snapshot and recorded events may both be reused.
+            tabs = tabs.map((tab) => ({ ...tab }))
+            for (const tab of missing) insertTabAtNativeIndex(tabs, { ...tab })
+          } else {
+            for (const tab of missing) tabs.splice(tab.index, 0, tab)
+            tabs = tabs.map((tab, index) =>
+              tab.index === index ? tab : { ...tab, index },
+            )
+          }
         }
       }
       return {

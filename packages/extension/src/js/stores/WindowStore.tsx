@@ -275,6 +275,8 @@ export default class WindowsStore {
 
   private pendingSnapshotChanges?: WindowSnapshotChanges
 
+  private pendingAttachWindows = new Set<number>()
+
   private tabSnapshotRevision = 0
 
   lifecycleListenersBound = false
@@ -1243,6 +1245,12 @@ export default class WindowsStore {
     const win = this.windows.find((win) => win.id === newWindowId)
     if (!win) {
       this.markWindowLastUsed(newWindowId)
+      this.pendingAttachWindows.add(newWindowId)
+    }
+    // A window lookup can publish the destination partway through the move.
+    // Let the pending workspace read reconcile all its incoming tabs.
+    if (!win || this.pendingAttachWindows.has(newWindowId)) {
+      if (this.pendingSnapshotChanges) return
       return this.getAllWindows({
         repackPolicy: 'always',
         reason: 'window-change',
@@ -1358,7 +1366,7 @@ export default class WindowsStore {
         this.reconcileFocusedModels()
         return
       }
-      this.windows[index].tabs = []
+      this.windows[index].replaceTabs([])
       const result = this.clearWindow()
       if (!result.repacked) {
         this.markLayoutDirtyIfNeeded('tab-browser-event', windowId)
@@ -1369,11 +1377,19 @@ export default class WindowsStore {
   }
 
   onUpdated = (tabId: number, changeInfo, newTab: Tab) => {
-    this.pendingSnapshotChanges?.recordUpdated(
-      newTab?.windowId,
-      tabId,
-      changeInfo,
-    )
+    if (newTab) {
+      this.pendingSnapshotChanges?.recordUpdated(
+        newTab.windowId,
+        tabId,
+        isSafari
+          ? {
+              ...changeInfo,
+              title: newTab.title,
+              titleUnavailable: newTab.titleUnavailable,
+            }
+          : changeInfo,
+      )
+    }
     if (this.suspendTabEvents) {
       return
     }
@@ -1452,9 +1468,9 @@ export default class WindowsStore {
       this.repackLayout('window-change')
     } else {
       // A snapshot can already contain the tab before onCreated is delivered.
-      if (win.tabs.some((existing) => existing.id === tab.id)) return
+      if (win.getTabById(tab.id)) return
       if (!isSafari && index > win.tabs.length) return this.updateAllWindows()
-      win.add(new Tab(tab, this.store, win), index)
+      win.add(new Tab(tab, this.store, win))
       this.markLayoutDirtyIfNeeded('tab-browser-event', windowId)
     }
   }
@@ -2369,8 +2385,10 @@ export default class WindowsStore {
 
     if (
       policy === 'always' ||
+      this.pendingAttachWindows.size > 0 ||
       (wasInitialLoading && shouldApplyWindowLastUsedLayout)
     ) {
+      this.pendingAttachWindows.clear()
       if (!applyWindowLastUsedLayoutIfAvailable()) {
         this.repackLayout(resolvedRepackReason)
       }
