@@ -364,7 +364,7 @@ export default class Window extends Focusable {
     const existing = this.getTabById(tabId)
     if (existing) return existing.index === newPosition
 
-    const tabInfo = await browser.tabs.get(tabId).catch(() => null)
+    const tabInfo = await browser.tabs.get(tabId).catch((): null => null)
     // A later transfer can change the native index before this read completes.
     // Its position is meaningful only in the browser's complete tab list.
     if (

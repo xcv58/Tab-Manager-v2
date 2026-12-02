@@ -1,14 +1,17 @@
 import Store from 'stores'
+import TabGroupStore from 'stores/TabGroupStore'
 import Window from 'stores/Window'
 
 function createGroupedWindow() {
   const store = new Store()
-  store.tabGroupStore = {
-    isNoGroupId: (id: number) => id === -1,
-    getTabGroup: () => ({ collapsed: true }),
-    hasTabGroupsApi: () => true,
-    getRowsForWindow: () => [{ kind: 'group', groupId: 7 }],
-  }
+  store.tabGroupStore ??= new TabGroupStore(store)
+  store.tabGroupStore.hasTabGroupsApi = () => true
+  store.tabGroupStore.tabGroupMap.set(7, {
+    id: 7,
+    windowId: 1,
+    color: 'blue',
+    collapsed: true,
+  })
   const win = new Window(
     { id: 1, tabs: [{ id: 11, windowId: 1, groupId: 7 }] },
     store,
@@ -27,7 +30,7 @@ it('clears focus when a palette closes a search result inside a collapsed group'
     focusTab: () => false,
   }
   expect(store.focusStore.focusedTab).toBe(tab)
-  expect(win.focusableRows).not.toContain(tab)
+  expect(win.focusableRows).toEqual([win.getGroupRow(7)])
   store.windowStore.onRemoved(tab.id, { windowId: 1, isWindowClosing: false })
   expect(store.focusStore.focusedTabId).toBeNull()
   expect(store.tabStore.selection.has(tab.id)).toBe(false)
