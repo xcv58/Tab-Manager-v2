@@ -1,5 +1,7 @@
 import { observable, makeAutoObservable } from 'mobx'
-import { activateTab } from 'libs'
+import { activateTab, browser } from 'libs'
+import { isSafari } from 'libs/browserCapabilities'
+import { plural } from 'libs/translation'
 import Store from 'stores'
 import log from 'libs/log'
 import Tab from './Tab'
@@ -7,13 +9,93 @@ import Tab from './Tab'
 export default class TabStore {
   store: Store
 
+  // A foreground refresh can expose an optimistically removed tab before its
+  // native request settles. A second command should skip that pending ID.
+  closingTabIds = new Set<number>()
+  closeFailureHint: string | null = null
+
   constructor(store: Store) {
-    makeAutoObservable(this)
+    makeAutoObservable(this, { closingTabIds: false, closeFailureHint: false })
 
     this.store = store
   }
 
   selection = observable.map()
+
+  closeTabs = async (tabs: Tab[]) => {
+    if (!tabs.length) return
+    // Safari validates the entire selection's profile access and advances
+    // focus only after the browser confirms removal.
+    if (isSafari) return browser.tabs.remove(tabs.map((tab) => tab.id))
+
+    const targets = tabs.filter((tab) => !this.closingTabIds.has(tab.id))
+    if (!targets.length) return
+    const ids = targets.map((tab) => tab.id)
+    const { shortcutStore } = this.store
+    if (
+      this.closeFailureHint &&
+      shortcutStore.combo === this.closeFailureHint
+    ) {
+      shortcutStore.clearCombo()
+      shortcutStore.closeToast()
+    }
+    this.closeFailureHint = null
+    ids.forEach((id) => this.closingTabIds.add(id))
+    try {
+      // Firefox can resolve tabs.remove even when the user chooses Stay.
+      // Keep the focused row available for retry until onRemoved advances focus.
+      const immediate = targets.filter(
+        (tab) => tab.id !== this.store.focusStore.focusedTabId,
+      )
+      this.removeClosedRows(immediate)
+      const failed = await Promise.all(
+        targets.map(async (tab) => {
+          try {
+            await browser.tabs.remove(tab.id)
+            return null
+          } catch {
+            return tab
+          }
+        }),
+      )
+      const rejected = failed.filter((tab): tab is Tab => tab !== null)
+      if (rejected.length) await this.recoverFailedCloses(rejected)
+    } finally {
+      ids.forEach((id) => this.closingTabIds.delete(id))
+    }
+  }
+
+  private removeClosedRows(tabs: Tab[]) {
+    if (!tabs.length) return
+    const nextFocus = this.store.prepareFocusForRemovedTabs(tabs)
+    this.store.windowStore.removeTabs(tabs.map((tab) => tab.id))
+    this.store.restoreDomFocusAfterRemoval(nextFocus)
+  }
+
+  recoverFailedCloses = async (rejected: Tab[]) => {
+    let hint: string
+    try {
+      const open: { id?: number }[] = await browser.tabs.query({})
+      const openIds = new Set(open.map((tab) => tab.id))
+      const survivors = rejected.filter((tab) => openIds.has(tab.id))
+      const closed = rejected.filter((tab) => !openIds.has(tab.id))
+      this.unselectAll(closed)
+      // A stale focused row will never receive another native removal event.
+      this.removeClosedRows(closed)
+      if (!survivors.length) return
+
+      await this.store.windowStore.loadAllWindows({ repackPolicy: 'never' })
+      hint = plural(survivors.length, {
+        one: '{count} tab could not be closed.',
+        other: '{count} tabs could not be closed.',
+      })
+    } catch (error) {
+      log.warn('Could not refresh tabs after a close failed', error)
+      hint = 'Couldn’t refresh your tabs. Please try again.'
+    }
+    this.closeFailureHint = hint
+    this.store.shortcutStore.showMoveHint(hint)
+  }
 
   get tabDescription() {
     const { size } = this.selection

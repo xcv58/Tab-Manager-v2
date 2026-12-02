@@ -50,6 +50,31 @@ const createStore = () =>
   }) as any
 
 describe('Window', () => {
+  it('updates surviving browser positions after removing multiple tabs', () => {
+    const win = new Window(
+      {
+        id: 1,
+        tabs: [11, 12, 13, 14].map((id, index) => ({
+          id,
+          index,
+          windowId: 1,
+          url: 'about:blank',
+        })),
+      },
+      createStore(),
+    )
+    const ids = new Set([11, 13, 99])
+    win.removeTabs(ids)
+    expect(win.tabs.map(({ id, index }) => [id, index])).toEqual([
+      [12, 0],
+      [14, 1],
+    ])
+    expect([...ids]).toEqual([99])
+    const survivors = win.tabs
+    win.removeTabs(new Set([11]))
+    expect(win.tabs).toBe(survivors)
+  })
+
   it('reorders a moved tab and updates affected indices', () => {
     const win = new Window(
       {

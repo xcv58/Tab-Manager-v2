@@ -15,9 +15,7 @@ import { isImeKey } from 'libs/ime'
 import { getFailedLanguage, t } from 'libs/translation'
 import { getDemoSnapshot, subscribeDemo } from './demo/browser'
 import { sanitizePreferences } from './demo/preferences'
-import '../css/popup.css'
 import '../css/settings-preview.css'
-import '@pigment-css/react/styles.css'
 
 const sendState = () => {
   const { windows, storage } = getDemoSnapshot()

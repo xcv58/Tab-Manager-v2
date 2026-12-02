@@ -21,7 +21,7 @@ import {
   type WindowTimestamps,
 } from 'libs/windowRecency'
 import Window from 'stores/Window'
-import Tab from 'stores/Tab'
+import Tab, { getTabFingerprint } from 'stores/Tab'
 import Store from 'stores'
 import debounce from 'lodash.debounce'
 import Focusable from './Focusable'
@@ -271,6 +271,8 @@ export default class WindowsStore {
   initialWindowLoadPromise: Promise<void> | null = null
 
   windowLoadRequestId = 0
+
+  private tabSnapshotRevision = 0
 
   lifecycleListenersBound = false
 
@@ -1229,13 +1231,16 @@ export default class WindowsStore {
   }
 
   onAttached = async (tabId: number, attachInfo) => {
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
     log.debug('tabs.onAttached:', { tabId, attachInfo })
     const { newWindowId } = attachInfo
     const win = await this.getOrCreateWinById(newWindowId)
-    await win.onAttched(tabId, attachInfo)
+    if (!(await win.onAttached(tabId, attachInfo))) {
+      return this.updateAllWindows()
+    }
     this.reconcileAttachedTab(tabId, win)
     this.markLayoutDirtyIfNeeded('tab-browser-event', newWindowId)
   }
@@ -1278,6 +1283,7 @@ export default class WindowsStore {
   }
 
   onDetached = (tabId: number, detachInfo) => {
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1302,29 +1308,31 @@ export default class WindowsStore {
       isWindowClosing,
     }: { windowId: number; isWindowClosing: boolean },
   ) => {
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
     log.debug('tabs.onRemoved:', { id, windowId, isWindowClosing })
-    // Safari advances focus after browser removal, skipping other tabs in
-    // pending close requests when choosing a neighbor.
-    const removedNow = isSafari
-      ? this.windows.flatMap((win) =>
-          win.tabs.filter((tab) =>
-            isWindowClosing ? win.id === windowId : tab.id === id,
-          ),
-        )
+    const { focusStore, tabStore } = this.store
+    const checkFocus =
+      isSafari ||
+      focusStore?.focusedTabId === id ||
+      (isWindowClosing && focusStore?.focusedWindow?.id === windowId)
+    const removedNow = checkFocus
+      ? this.windows
+          .find((win) => win.id === windowId)
+          ?.tabs.filter((tab) => isWindowClosing || tab.id === id) || []
       : []
     const affectedFocus =
-      isSafari &&
-      this.store._isItemAffectedByTabs(
-        this.store.focusStore.focusedItem,
-        removedNow,
-      )
+      removedNow.length &&
+      this.store._isItemAffectedByTabs(focusStore.focusedItem, removedNow)
+    const pending = isSafari
+      ? safariState.removingTabIDs
+      : tabStore.closingTabIds
     const nextFocusedItem = affectedFocus
       ? this.store.prepareFocusForRemovedTabs([
           ...removedNow,
-          ...this.tabs.filter((tab) => safariState.removingTabIDs.has(tab.id)),
+          ...this.tabs.filter((tab) => pending.has(tab.id)),
         ])
       : null
     this.store.tabStore.selection.delete(id)
@@ -1348,18 +1356,27 @@ export default class WindowsStore {
   }
 
   onUpdated = (tabId: number, changeInfo, newTab: Tab) => {
+    if (changeInfo.url !== undefined) this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
     log.debug('tabs.onUpdated:', { tabId, changeInfo, newTab })
-    const tab = this.tabs.find((x) => x.id === tabId)
+    const win = this.windows.find((win) => win.id === newTab?.windowId)
+    const tab = win?.tabs.find((tab) => tab.id === tabId)
     if (tab) {
-      const queryActive = !!this.store.searchStore?.queryActive
+      const queryActive = !win.hide && !!this.store.searchStore?.queryActive
       const previousGroupId = tab.groupId
       const previousTitle = queryActive ? getTabLabel(tab) : undefined
       const previousUrl = tab.url
       const previousWindowId = tab.windowId
-      Object.assign(tab, newTab)
+      // Chrome and Firefox send the whole tab even for a title or mute change.
+      // Its index can predate an optimistic removal. Structural events own order.
+      Object.assign(
+        tab,
+        isSafari || newTab.index === tab.index
+          ? newTab
+          : { ...newTab, index: tab.index },
+      )
       tab.setUrlIcon()
       if (previousGroupId !== tab.groupId) {
         tab.win.pruneGroupRows()
@@ -1396,6 +1413,7 @@ export default class WindowsStore {
   }
 
   onCreated = (tab: Tab) => {
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1447,6 +1465,7 @@ export default class WindowsStore {
   }
 
   onMoved = (tabId: number, moveInfo) => {
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1478,7 +1497,13 @@ export default class WindowsStore {
 
   removeTabs = (ids: number[]) => {
     const set = new Set(ids)
-    this.windows.forEach((win) => win.removeTabs(set))
+    const targetCount = set.size
+    for (const win of this.windows) {
+      if (!set.size) break
+      win.removeTabs(set)
+    }
+    // A browser removal event can acknowledge an already updated list.
+    if (set.size === targetCount) return
     const result = this.clearWindow()
     if (!result.repacked) {
       this.markLayoutDirtyIfNeeded('tab-browser-event')
@@ -1776,26 +1801,67 @@ export default class WindowsStore {
     return this.getDuplicateTabsToRemove(tabs).length
   }
 
-  closeDuplicatedTab = (tab: Tab) => {
-    const { id, fingerPrint } = tab
-    if (!fingerPrint) return
-    const duplicates = this.tabs.filter(
-      (x) => x.fingerPrint === fingerPrint && x.id !== id,
-    )
-    if (isSafari)
-      return duplicates.length
-        ? browser.tabs.remove(duplicates.map((tab) => tab.id))
-        : undefined
-    duplicates.forEach((x) => x.remove())
+  private async closeVerifiedDuplicates(
+    families: Map<string, Tab[]>,
+    { keepTabId, groupId }: { keepTabId?: number; groupId?: number } = {},
+  ) {
+    const proposed = Array.from(families).filter(([, tabs]) => tabs.length > 1)
+    if (!proposed.length) return
+
+    let liveTabs: { id?: number; url?: string; pendingUrl?: string }[]
+    try {
+      liveTabs = await browser.tabs.query(groupId == null ? {} : { groupId })
+    } catch (error) {
+      log.warn('Could not verify duplicate tabs', error)
+      this.store.shortcutStore.showMoveHint(
+        'Couldn’t refresh your tabs. Please try again.',
+      )
+      return
+    }
+
+    const { ignoreHash } = this.store.userStore
+    const liveKeys = new Map<number, string>()
+    for (const { id, url, pendingUrl } of liveTabs) {
+      const key = getTabFingerprint(url, ignoreHash)
+      if (
+        id == null ||
+        !key ||
+        (pendingUrl && getTabFingerprint(pendingUrl, ignoreHash) !== key)
+      )
+        continue
+      liveKeys.set(id, key)
+    }
+
+    const duplicates: Tab[] = []
+    for (const [key, tabs] of proposed) {
+      const matches = tabs.filter(
+        (tab) =>
+          liveKeys.get(tab.id) === key &&
+          !this.store.tabStore.closingTabIds.has(tab.id),
+      )
+      const keeper =
+        keepTabId == null
+          ? matches[0]
+          : matches.find((tab) => tab.id === keepTabId)
+      if (keeper)
+        duplicates.push(...matches.filter((tab) => tab.id !== keeper.id))
+    }
+    if (duplicates.length) return this.store.tabStore.closeTabs(duplicates)
   }
 
-  cleanDuplicateTabs = (tabs: Tab[] = this.tabs) => {
-    const duplicates = this.getDuplicateTabsToRemove(tabs)
-    if (isSafari)
-      return duplicates.length
-        ? browser.tabs.remove(duplicates.map((tab) => tab.id))
-        : undefined
-    duplicates.forEach((tab) => tab.remove())
+  closeDuplicatedTab = (tab: Tab) => {
+    const key = tab.fingerPrint
+    const family = this.duplicateFamiliesByFingerprint.get(key)
+    if (family)
+      return this.closeVerifiedDuplicates(new Map([[key, family]]), {
+        keepTabId: tab.id,
+      })
+  }
+
+  cleanDuplicateTabs = (tabs: Tab[] = this.tabs, groupId?: number) => {
+    return this.closeVerifiedDuplicates(this.getDuplicateFamilyMap(tabs), {
+      groupId,
+    })
   }
 
   cleanDuplicatedTabs = () => {
@@ -2114,6 +2180,7 @@ export default class WindowsStore {
       this.initialWindowLoadStarted = true
     }
     const loadRequestId = (this.windowLoadRequestId += 1)
+    let snapshotRevision = this.tabSnapshotRevision
     const { repackPolicy, reason, preserveWindowOrder = true } = options
     log.debug('loadAllWindows', { repackPolicy, reason, preserveWindowOrder })
     const wasInitialLoading = this.initialLoading
@@ -2123,25 +2190,26 @@ export default class WindowsStore {
       reason,
       wasInitialLoading ? 'initial-load' : 'window-change',
     )
-    const [windows, storedLastFocusedWindowId, currentWindow] =
+    const readWindows = () => browser.windows.getAll({ populate: true })
+    const reportReadFailure = (error: unknown): never => {
+      if (loadRequestId === this.windowLoadRequestId && this.initialLoading) {
+        runInAction(() => {
+          this.windowLoadState = 'failed'
+        })
+      }
+      throw error
+    }
+    const [snapshot, storedLastFocusedWindowId, currentWindow] =
       await Promise.all([
-        browser.windows.getAll({
-          populate: true,
-        }),
+        readWindows(),
         getLastFocusedWindowId(),
         browser.windows
           .getCurrent({
             populate: true,
           })
           .catch(() => null),
-      ]).catch((error) => {
-        if (loadRequestId === this.windowLoadRequestId && this.initialLoading) {
-          runInAction(() => {
-            this.windowLoadState = 'failed'
-          })
-        }
-        throw error
-      })
+      ]).catch(reportReadFailure)
+    if (loadRequestId !== this.windowLoadRequestId) return
     const shouldApplyWindowLastUsedLayout =
       this.shouldApplyWindowLastUsedLayout(reason, wasInitialLoading)
     const windowLastUsedState = await this.readWindowLastUsedState()
@@ -2152,6 +2220,14 @@ export default class WindowsStore {
         reason,
       })
       return
+    }
+    // Discard snapshots that overlap a tab being added, moved, removed or navigated.
+    // A burst of native events during one read needs only one fresh snapshot.
+    let windows = snapshot
+    while (snapshotRevision !== this.tabSnapshotRevision) {
+      snapshotRevision = this.tabSnapshotRevision
+      windows = await readWindows().catch(reportReadFailure)
+      if (loadRequestId !== this.windowLoadRequestId) return
     }
     const currentFocusedWindowId =
       currentWindow &&

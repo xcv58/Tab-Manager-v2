@@ -43,7 +43,7 @@ export default class Window extends Focusable {
       toggleSelectAll: action,
       onMoved: action,
       onDetached: action,
-      onAttched: action,
+      onAttached: action,
       toggleHide: action,
       updateSnapshot: action,
       pruneGroupRows: action,
@@ -252,32 +252,41 @@ export default class Window extends Focusable {
     if (index < 0 || index > this.tabs.length + 1) {
       throw new Error(`[Window-Store.add] get invalid index: "${index}"!`)
     }
-    this.tabs.splice(index, 0, tab)
+    const position = Math.min(index, this.tabs.length)
+    this.tabs.splice(position, 0, tab)
+    if (!isSafari) this.reindexTabs(position)
+  }
+
+  private reindexTabs(start: number, end = this.tabs.length) {
+    for (let index = start; index < end; index++) {
+      this.tabs[index].index = index
+    }
   }
 
   remove = (tab: Tab) => {
-    const index = this.tabs.findIndex((x) => x.id === tab.id)
-    if (index !== -1) {
-      this.tabs.splice(index, 1)
-      this.pruneGroupRows()
-    } else {
+    if (!this.removeTabs(new Set([tab.id]))) {
       throw new Error(
         `[Window-Store.remove] get invalid tab: ${JSON.stringify(tab)}!`,
       )
     }
   }
 
-  removeTabs = (set) => {
-    for (let index = 0; index < this.tabs.length; ) {
-      const id = this.tabs[index].id
-      if (set.has(id)) {
-        this.tabs.splice(index, 1)
-        set.delete(id)
-      } else {
-        index++
-      }
+  removeTabs = (ids: Set<number>) => {
+    if (!ids.size) return false
+    const first = this.tabs.findIndex((tab) => ids.has(tab.id))
+    if (first === -1) return false
+    const remaining = this.tabs.slice(0, first)
+    for (let index = first; index < this.tabs.length; index++) {
+      const tab = this.tabs[index]
+      if (ids.delete(tab.id)) continue
+      // Retain gaps in Safari snapshots that omit inaccessible tabs.
+      const gap = isSafari ? Math.max(0, tab.index - index) : 0
+      tab.index = remaining.length + gap
+      remaining.push(tab)
     }
+    this.tabs = remaining
     this.pruneGroupRows()
+    return true
   }
 
   reload = () => {
@@ -316,53 +325,63 @@ export default class Window extends Focusable {
     if (toIndex < 0 || toIndex >= this.tabs.length) {
       return false
     }
+    const start = Math.min(fromIndex, toIndex)
+    const end = Math.max(fromIndex, toIndex) + 1
+    // A sparse Safari snapshot cannot map these native positions to array slots.
+    if (
+      isSafari &&
+      this.tabs.slice(start, end).some((tab, i) => tab.index !== start + i)
+    ) {
+      return false
+    }
     this.tabs.splice(fromIndex, 1)
     this.tabs.splice(toIndex, 0, fromTab)
-    const start = Math.min(fromIndex, toIndex)
-    const end = Math.max(fromIndex, toIndex)
-    for (let index = start; index <= end; index += 1) {
-      const tab = this.tabs[index]
-      tab.index = index
-    }
+    this.reindexTabs(start, end)
     return true
   }
 
   onDetached = (tabId: number, detachInfo) => {
+    // An attached tab may move on again while its metadata read is pending.
+    this.transferRevision++
     const { oldPosition } = detachInfo
-    const oldTab = this.getTab(oldPosition)
-    if (oldTab && oldTab.id === tabId) {
-      this.tabs.splice(oldPosition, 1)
-      this.pruneGroupRows()
-      return
-    }
-    const existingIndex = this.tabs.findIndex((tab) => tab.id === tabId)
-    if (existingIndex !== -1) {
-      this.tabs.splice(existingIndex, 1)
-      this.pruneGroupRows()
-    }
+    const position =
+      this.getTab(oldPosition)?.id === tabId
+        ? oldPosition
+        : this.tabs.findIndex((tab) => tab.id === tabId)
+    if (position === -1) return
+    this.tabs.splice(position, 1)
+    if (!isSafari) this.reindexTabs(position)
+    this.pruneGroupRows()
   }
 
-  onAttched = async (tabId: number, attachInfo) => {
-    const { newPosition } = attachInfo
-    let targetPosition = Math.max(0, Math.min(newPosition, this.tabs.length))
-    const existingIndex = this.tabs.findIndex((tab) => tab.id === tabId)
-    if (existingIndex === targetPosition) {
-      return
+  private transferRevision = 0
+
+  onAttached = async (
+    tabId: number,
+    { newPosition }: { newPosition: number },
+  ) => {
+    const revision = ++this.transferRevision
+    const existing = this.getTabById(tabId)
+    if (existing) return existing.index === newPosition
+
+    const tabInfo = await browser.tabs.get(tabId).catch((): null => null)
+    // A later transfer can change the native index before this read completes.
+    // Its position is meaningful only in the browser's complete tab list.
+    if (
+      revision !== this.transferRevision ||
+      !tabInfo ||
+      tabInfo.windowId !== this.id ||
+      tabInfo.index !== newPosition
+    ) {
+      return false
     }
-    let tabToInsert: Tab | null = null
-    if (existingIndex !== -1) {
-      ;[tabToInsert] = this.tabs.splice(existingIndex, 1)
-      if (existingIndex < targetPosition) {
-        targetPosition -= 1
-      }
-    } else {
-      const tabInfo = await browser.tabs.get(tabId)
-      if (!tabInfo) {
-        return false
-      }
-      tabToInsert = new Tab(tabInfo, this.store, this)
-    }
-    this.tabs.splice(targetPosition, 0, tabToInsert)
+    // A concurrent snapshot may already have applied the transfer.
+    const refreshed = this.getTabById(tabId)
+    if (refreshed) return refreshed.index === newPosition
+    const targetPosition = Math.max(0, Math.min(newPosition, this.tabs.length))
+    this.tabs.splice(targetPosition, 0, new Tab(tabInfo, this.store, this))
+    if (!isSafari) this.reindexTabs(targetPosition)
+    return true
   }
 
   toggleHide = (options: FocusRequestOptions = {}) => {

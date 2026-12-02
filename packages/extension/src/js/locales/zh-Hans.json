@@ -451,6 +451,9 @@
   "Couldn’t move these tabs.": "无法移动这些标签页。",
   "Couldn’t refresh your tabs. Please try again.": "无法刷新标签页列表，请重试。",
   "Couldn’t refresh your tabs.": "无法刷新标签页列表。",
+  "{count} tabs could not be closed.": {
+    "other": "无法关闭 {count} 个标签页。"
+  },
   "Could not complete this action. Please try again.": "无法完成此操作，请重试。",
   "Cannot move tabs to this window": "无法将标签页移到此窗口",
   "Cannot move tabs between regular and private windows": "无法在普通窗口和隐私窗口之间移动标签页",

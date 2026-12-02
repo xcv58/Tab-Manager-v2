@@ -29,6 +29,15 @@ const FAV_ICONS = {
 const CHROME_PREFIX = 'chrome://'
 const CHROME_EXTENSION_PREFIX = 'chrome-extension://'
 
+// All duplicate commands use the same URL matching rules as their indicators.
+export const getTabFingerprint = (
+  url: string | undefined,
+  ignoreHash: boolean,
+) => {
+  if (!url) return ''
+  return (ignoreHash ? url.split('#')[0] : url).toLowerCase()
+}
+
 export default class Tab extends Focusable {
   win: Window = null
 
@@ -166,6 +175,9 @@ export default class Tab extends Focusable {
 
   remove = ({ preserveFocus = true }: { preserveFocus?: boolean } = {}) => {
     if (isSafari) return browser.tabs.remove(this.id)
+    if (preserveFocus && this.store.focusStore.focusedTabId === this.id) {
+      return this.store.tabStore.closeTabs([this])
+    }
     const nextFocusedItem = preserveFocus
       ? this.store.prepareFocusForRemovedTabs([this])
       : null
@@ -288,12 +300,7 @@ export default class Tab extends Focusable {
   }
 
   get fingerPrint() {
-    const fingerPrint = this.store.userStore.ignoreHash
-      ? this.url.split('#')[0]
-      : this.url
-    // Keep duplicate matching consistent across browsers; optional strict
-    // path/query matching is tracked separately in #2692.
-    return (fingerPrint || '').toLowerCase()
+    return getTabFingerprint(this.url, this.store.userStore.ignoreHash)
   }
 
   setUrlIcon = async () => {
@@ -314,11 +321,7 @@ export default class Tab extends Focusable {
 
   closeOtherTabs = () => {
     const others = this.win.tabs.filter((tab) => tab.id !== this.id)
-    if (isSafari)
-      return others.length
-        ? browser.tabs.remove(others.map((tab) => tab.id))
-        : undefined
-    others.map((tab) => tab.remove())
+    return this.store.tabStore.closeTabs(others)
   }
 
   closeWindow = () => this.win.closeWindow()

@@ -10,6 +10,7 @@ import {
   getSearchMatchMode,
   matchItemsInMode,
   normalizeSearchQuery,
+  type SearchMatchMode,
 } from 'libs/searchMatching'
 import Tab from './Tab'
 
@@ -172,6 +173,7 @@ export default class SearchStore {
 
   getMatchModeForQuery = (query: string) => {
     const normalizedQuery = normalizeSearchQuery(query)
+    if (!normalizedQuery) return 'none'
     if (normalizedQuery === this.effectiveInputQuery) return this.inputMatchMode
     if (normalizedQuery === this.effectiveQuery) return this.matchMode
     return getSearchMatchMode(this.searchMatchDocuments, normalizedQuery, {
@@ -179,33 +181,23 @@ export default class SearchStore {
     })
   }
 
-  get inputMatchedTabDocuments(): TabSearchDocument[] {
-    if (!this.inputQueryActive) return this.tabSearchDocuments
-    return matchItemsInMode(
-      this.tabSearchDocuments,
-      this.effectiveInputQuery,
-      this.inputMatchMode,
-      { keys: this.tabSearchKeys },
-    )
+  private matchTabs(query: string, mode: SearchMatchMode): Tab[] {
+    return matchItemsInMode(this.tabSearchDocuments, query, mode, {
+      keys: this.tabSearchKeys,
+    }).map((document) => document.tab)
   }
 
   get inputMatchedTabs(): Tab[] {
-    return this.inputMatchedTabDocuments.map((document) => document.tab)
+    if (!this.inputQueryActive) return this.store.windowStore.tabs
+    return this.matchTabs(this.effectiveInputQuery, this.inputMatchMode)
   }
 
-  get rawMatchedTabDocuments(): TabSearchDocument[] {
+  get rawMatchedTabs(): Tab[] {
     // The unfiltered workspace must not depend on the live input. Otherwise
     // its first keystroke invalidates every row before the debounce fires.
-    if (!this.queryActive) return this.tabSearchDocuments
-    if (this.inputMatchesWorkspaceQuery) {
-      return this.inputMatchedTabDocuments
-    }
-    return matchItemsInMode(
-      this.tabSearchDocuments,
-      this.effectiveQuery,
-      this.matchMode,
-      { keys: this.tabSearchKeys },
-    )
+    if (!this.queryActive) return this.store.windowStore.tabs
+    if (this.inputMatchesWorkspaceQuery) return this.inputMatchedTabs
+    return this.matchTabs(this.effectiveQuery, this.matchMode)
   }
 
   get matchMode() {
@@ -228,10 +220,6 @@ export default class SearchStore {
 
   get matchedTabs(): Tab[] {
     return this.rawMatchedTabs.filter((tab) => tab.isVisible)
-  }
-
-  get rawMatchedTabs(): Tab[] {
-    return this.rawMatchedTabDocuments.map((document) => document.tab)
   }
 
   get matchedSet() {

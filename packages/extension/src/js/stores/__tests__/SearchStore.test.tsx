@@ -1,7 +1,8 @@
 import SearchStore, { matchesSearchText } from 'stores/SearchStore'
 import { browser, NOT_POPUP } from 'libs'
 import log from 'libs/log'
-import { autorun, runInAction } from 'mobx'
+import * as windowLabel from 'libs/windowLabel'
+import { autorun, observable, runInAction } from 'mobx'
 import TabStore from 'stores/TabStore'
 
 describe('SearchStore', () => {
@@ -55,6 +56,36 @@ describe('SearchStore', () => {
     })
     expect(workspaceResults).toEqual([[1, 2], [1]])
     dispose()
+  })
+
+  it('skips title lookups while both queries are blank and searches the latest title once typed', () => {
+    const tab = observable({ id: 1, title: 'Before', url: '' })
+    const search = new SearchStore({
+      windowStore: { tabs: [tab] },
+      userStore: { showUrl: false, searchHistory: false },
+    } as any)
+    const getLabel = jest.spyOn(windowLabel, 'getTabLabel')
+    const dispose = autorun(() => [
+      search.rawMatchedTabs,
+      search.inputMatchedTabs,
+    ])
+    try {
+      runInAction(() => {
+        search.query = '  '
+        search._query = ' '
+        tab.title = 'After'
+      })
+      expect(getLabel).not.toHaveBeenCalled()
+      runInAction(() => {
+        search.query = 'After'
+        search._query = 'After'
+      })
+      expect(getLabel).toHaveBeenCalled()
+      expect(search.rawMatchedTabs.map((result) => result.id)).toEqual([1])
+      expect(search.inputMatchedTabs).toEqual(search.rawMatchedTabs)
+    } finally {
+      dispose()
+    }
   })
 
   it('focuses and blurs a direct input ref used by the local search field', () => {

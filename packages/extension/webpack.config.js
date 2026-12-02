@@ -123,7 +123,8 @@ const options = {
         test: /\.html$/,
         loader: 'html-loader',
         include: path.resolve(__dirname, 'src'),
-        exclude: /node_modules/,
+        // HtmlWebpackPlugin renders the demo header and preview stylesheet URL.
+        exclude: [/node_modules/, /(?:demo|settings-preview)\.html$/],
       },
       {
         test: /\.(js|ts)x?$/,

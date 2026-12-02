@@ -451,6 +451,9 @@
   "Couldn’t move these tabs.": "タブを移動できませんでした。",
   "Couldn’t refresh your tabs. Please try again.": "タブ一覧を更新できませんでした。もう一度お試しください。",
   "Couldn’t refresh your tabs.": "タブ一覧を更新できませんでした。",
+  "{count} tabs could not be closed.": {
+    "other": "タブ {count} 件を閉じられませんでした。"
+  },
   "Could not complete this action. Please try again.": "操作を完了できませんでした。もう一度お試しください。",
   "Cannot move tabs to this window": "このウィンドウにはタブを移動できません",
   "Cannot move tabs between regular and private windows": "通常のウィンドウとプライベートウィンドウの間でタブは移動できません",

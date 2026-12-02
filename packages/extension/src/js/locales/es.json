@@ -473,6 +473,10 @@
   "Couldn’t move these tabs.": "No se pudieron mover estas pestañas.",
   "Couldn’t refresh your tabs. Please try again.": "No se pudo actualizar la lista de pestañas. Inténtalo de nuevo.",
   "Couldn’t refresh your tabs.": "No se pudo actualizar la lista de pestañas.",
+  "{count} tabs could not be closed.": {
+    "one": "No se pudo cerrar {count} pestaña.",
+    "other": "No se pudieron cerrar {count} pestañas."
+  },
   "Could not complete this action. Please try again.": "No se pudo completar la acción. Inténtalo de nuevo.",
   "Cannot move tabs to this window": "No se pueden mover pestañas a esta ventana",
   "Cannot move tabs between regular and private windows": "No se pueden mover pestañas entre ventanas normales y privadas",
