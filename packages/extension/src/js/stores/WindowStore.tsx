@@ -21,7 +21,7 @@ import {
   type WindowTimestamps,
 } from 'libs/windowRecency'
 import Window from 'stores/Window'
-import Tab from 'stores/Tab'
+import Tab, { getTabFingerprint } from 'stores/Tab'
 import Store from 'stores'
 import debounce from 'lodash.debounce'
 import Focusable from './Focusable'
@@ -272,7 +272,7 @@ export default class WindowsStore {
 
   windowLoadRequestId = 0
 
-  private tabMembershipRevision = 0
+  private tabSnapshotRevision = 0
 
   lifecycleListenersBound = false
 
@@ -1231,7 +1231,7 @@ export default class WindowsStore {
   }
 
   onAttached = async (tabId: number, attachInfo) => {
-    this.tabMembershipRevision++
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1283,7 +1283,7 @@ export default class WindowsStore {
   }
 
   onDetached = (tabId: number, detachInfo) => {
-    this.tabMembershipRevision++
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1308,7 +1308,7 @@ export default class WindowsStore {
       isWindowClosing,
     }: { windowId: number; isWindowClosing: boolean },
   ) => {
-    this.tabMembershipRevision++
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1356,6 +1356,7 @@ export default class WindowsStore {
   }
 
   onUpdated = (tabId: number, changeInfo, newTab: Tab) => {
+    if (changeInfo.url !== undefined) this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1412,7 +1413,7 @@ export default class WindowsStore {
   }
 
   onCreated = (tab: Tab) => {
-    this.tabMembershipRevision++
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1464,7 +1465,7 @@ export default class WindowsStore {
   }
 
   onMoved = (tabId: number, moveInfo) => {
-    this.tabMembershipRevision++
+    this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1800,17 +1801,67 @@ export default class WindowsStore {
     return this.getDuplicateTabsToRemove(tabs).length
   }
 
-  closeDuplicatedTab = (tab: Tab) => {
-    const { id, fingerPrint } = tab
-    if (!fingerPrint) return
-    const duplicates = this.tabs.filter(
-      (x) => x.fingerPrint === fingerPrint && x.id !== id,
-    )
-    return this.store.tabStore.closeTabs(duplicates)
+  private async closeVerifiedDuplicates(
+    families: Map<string, Tab[]>,
+    { keepTabId, groupId }: { keepTabId?: number; groupId?: number } = {},
+  ) {
+    const proposed = Array.from(families).filter(([, tabs]) => tabs.length > 1)
+    if (!proposed.length) return
+
+    let liveTabs: { id?: number; url?: string; pendingUrl?: string }[]
+    try {
+      liveTabs = await browser.tabs.query(groupId == null ? {} : { groupId })
+    } catch (error) {
+      log.warn('Could not verify duplicate tabs', error)
+      this.store.shortcutStore.showMoveHint(
+        'Couldn’t refresh your tabs. Please try again.',
+      )
+      return
+    }
+
+    const { ignoreHash } = this.store.userStore
+    const liveKeys = new Map<number, string>()
+    for (const { id, url, pendingUrl } of liveTabs) {
+      const key = getTabFingerprint(url, ignoreHash)
+      if (
+        id == null ||
+        !key ||
+        (pendingUrl && getTabFingerprint(pendingUrl, ignoreHash) !== key)
+      )
+        continue
+      liveKeys.set(id, key)
+    }
+
+    const duplicates: Tab[] = []
+    for (const [key, tabs] of proposed) {
+      const matches = tabs.filter(
+        (tab) =>
+          liveKeys.get(tab.id) === key &&
+          !this.store.tabStore.closingTabIds.has(tab.id),
+      )
+      const keeper =
+        keepTabId == null
+          ? matches[0]
+          : matches.find((tab) => tab.id === keepTabId)
+      if (keeper)
+        duplicates.push(...matches.filter((tab) => tab.id !== keeper.id))
+    }
+    if (duplicates.length) return this.store.tabStore.closeTabs(duplicates)
   }
 
-  cleanDuplicateTabs = (tabs: Tab[] = this.tabs) => {
-    return this.store.tabStore.closeTabs(this.getDuplicateTabsToRemove(tabs))
+  closeDuplicatedTab = (tab: Tab) => {
+    const key = tab.fingerPrint
+    const family = this.duplicateFamiliesByFingerprint.get(key)
+    if (family)
+      return this.closeVerifiedDuplicates(new Map([[key, family]]), {
+        keepTabId: tab.id,
+      })
+  }
+
+  cleanDuplicateTabs = (tabs: Tab[] = this.tabs, groupId?: number) => {
+    return this.closeVerifiedDuplicates(this.getDuplicateFamilyMap(tabs), {
+      groupId,
+    })
   }
 
   cleanDuplicatedTabs = () => {
@@ -2129,7 +2180,7 @@ export default class WindowsStore {
       this.initialWindowLoadStarted = true
     }
     const loadRequestId = (this.windowLoadRequestId += 1)
-    let membershipRevision = this.tabMembershipRevision
+    let snapshotRevision = this.tabSnapshotRevision
     const { repackPolicy, reason, preserveWindowOrder = true } = options
     log.debug('loadAllWindows', { repackPolicy, reason, preserveWindowOrder })
     const wasInitialLoading = this.initialLoading
@@ -2170,11 +2221,11 @@ export default class WindowsStore {
       })
       return
     }
-    // Discard snapshots that overlap a change to tab membership or order.
+    // Discard snapshots that overlap a tab being added, moved, removed or navigated.
     // A burst of native events during one read needs only one fresh snapshot.
     let windows = snapshot
-    while (membershipRevision !== this.tabMembershipRevision) {
-      membershipRevision = this.tabMembershipRevision
+    while (snapshotRevision !== this.tabSnapshotRevision) {
+      snapshotRevision = this.tabSnapshotRevision
       windows = await readWindows().catch(reportReadFailure)
       if (loadRequestId !== this.windowLoadRequestId) return
     }

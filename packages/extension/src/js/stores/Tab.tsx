@@ -29,6 +29,15 @@ const FAV_ICONS = {
 const CHROME_PREFIX = 'chrome://'
 const CHROME_EXTENSION_PREFIX = 'chrome-extension://'
 
+// All duplicate commands use the same URL matching rules as their indicators.
+export const getTabFingerprint = (
+  url: string | undefined,
+  ignoreHash: boolean,
+) => {
+  if (!url) return ''
+  return (ignoreHash ? url.split('#')[0] : url).toLowerCase()
+}
+
 export default class Tab extends Focusable {
   win: Window = null
 
@@ -291,12 +300,7 @@ export default class Tab extends Focusable {
   }
 
   get fingerPrint() {
-    const fingerPrint = this.store.userStore.ignoreHash
-      ? this.url.split('#')[0]
-      : this.url
-    // Keep duplicate matching consistent across browsers; optional strict
-    // path/query matching is tracked separately in #2692.
-    return (fingerPrint || '').toLowerCase()
+    return getTabFingerprint(this.url, this.store.userStore.ignoreHash)
   }
 
   setUrlIcon = async () => {

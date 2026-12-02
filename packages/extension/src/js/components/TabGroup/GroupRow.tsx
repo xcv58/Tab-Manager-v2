@@ -105,7 +105,7 @@ export default observer((props: Props) => {
     if (!duplicatedTabsToRemoveInGroup) {
       return
     }
-    windowStore.cleanDuplicateTabs(groupTabs)
+    windowStore.cleanDuplicateTabs(groupTabs, row.groupId)
   }
 
   const onCloseGroup = () => {

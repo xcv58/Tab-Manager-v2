@@ -1639,7 +1639,7 @@ export default class ActionStore {
           )
             ? t('This group has no duplicates')
             : undefined,
-          run: () => windowStore.cleanDuplicateTabs(focusedGroupTabs),
+          run: () => windowStore.cleanDuplicateTabs(focusedGroupTabs, groupId),
         },
       )
     }
