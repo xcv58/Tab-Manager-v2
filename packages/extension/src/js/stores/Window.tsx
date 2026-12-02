@@ -86,6 +86,7 @@ export default class Window extends Focusable {
       nextTabs.length !== this.tabs.length ||
       nextTabs.some((tab, index) => tab !== this.tabs[index])
     ) {
+      this.tabOrderRevision++
       this.tabs = nextTabs
     }
     this.pruneGroupRows()
@@ -253,6 +254,7 @@ export default class Window extends Focusable {
       throw new Error(`[Window-Store.add] get invalid index: "${index}"!`)
     }
     const position = Math.min(index, this.tabs.length)
+    this.tabOrderRevision++
     this.tabs.splice(position, 0, tab)
     if (!isSafari) this.reindexTabs(position)
   }
@@ -273,6 +275,8 @@ export default class Window extends Focusable {
 
   removeTabs = (ids: Set<number>) => {
     if (!ids.size) return false
+    // A native removal can arrive before the incoming tab has been inserted.
+    this.tabOrderRevision++
     const first = this.tabs.findIndex((tab) => ids.has(tab.id))
     if (first === -1) return false
     const remaining = this.tabs.slice(0, first)
@@ -314,6 +318,7 @@ export default class Window extends Focusable {
   select = this.toggleSelectAll
 
   onMoved = (tabId: number, moveInfo) => {
+    this.tabOrderRevision++
     const { fromIndex, toIndex } = moveInfo
     const fromTab = this.getTab(fromIndex)
     if (!fromTab || fromTab.id !== tabId) {
@@ -341,8 +346,7 @@ export default class Window extends Focusable {
   }
 
   onDetached = (tabId: number, detachInfo) => {
-    // An attached tab may move on again while its metadata read is pending.
-    this.transferRevision++
+    this.tabOrderRevision++
     const { oldPosition } = detachInfo
     const position =
       this.getTab(oldPosition)?.id === tabId
@@ -354,21 +358,21 @@ export default class Window extends Focusable {
     this.pruneGroupRows()
   }
 
-  private transferRevision = 0
+  private tabOrderRevision = 0
 
   onAttached = async (
     tabId: number,
     { newPosition }: { newPosition: number },
   ) => {
-    const revision = ++this.transferRevision
+    const revision = ++this.tabOrderRevision
     const existing = this.getTabById(tabId)
     if (existing) return existing.index === newPosition
 
     const tabInfo = await browser.tabs.get(tabId).catch((): null => null)
-    // A later transfer can change the native index before this read completes.
-    // Its position is meaningful only in the browser's complete tab list.
+    // Each browser event reports an index in the list produced by earlier events.
+    // If a later event used a list still missing this tab, rebuild its order.
     if (
-      revision !== this.transferRevision ||
+      revision !== this.tabOrderRevision ||
       !tabInfo ||
       tabInfo.windowId !== this.id ||
       tabInfo.index !== newPosition

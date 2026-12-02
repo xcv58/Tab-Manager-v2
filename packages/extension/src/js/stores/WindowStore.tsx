@@ -21,6 +21,7 @@ import {
   type WindowTimestamps,
 } from 'libs/windowRecency'
 import Window from 'stores/Window'
+import WindowSnapshotChanges from './WindowSnapshotChanges'
 import Tab, { getTabFingerprint } from 'stores/Tab'
 import Store from 'stores'
 import debounce from 'lodash.debounce'
@@ -271,6 +272,8 @@ export default class WindowsStore {
   initialWindowLoadPromise: Promise<void> | null = null
 
   windowLoadRequestId = 0
+
+  private pendingSnapshotChanges?: WindowSnapshotChanges
 
   private tabSnapshotRevision = 0
 
@@ -1237,8 +1240,18 @@ export default class WindowsStore {
     }
     log.debug('tabs.onAttached:', { tabId, attachInfo })
     const { newWindowId } = attachInfo
-    const win = await this.getOrCreateWinById(newWindowId)
-    if (!(await win.onAttached(tabId, attachInfo))) {
+    const win = this.windows.find((win) => win.id === newWindowId)
+    if (!win) {
+      this.markWindowLastUsed(newWindowId)
+      return this.getAllWindows({
+        repackPolicy: 'always',
+        reason: 'window-change',
+      })
+    }
+    if (
+      !(await win.onAttached(tabId, attachInfo)) ||
+      !this.windows.includes(win)
+    ) {
       return this.updateAllWindows()
     }
     this.reconcileAttachedTab(tabId, win)
@@ -1337,7 +1350,7 @@ export default class WindowsStore {
       : null
     this.store.tabStore.selection.delete(id)
     if (!isWindowClosing) {
-      this.removeTabs([id])
+      this.removeTabs([id], windowId)
       this.store.hiddenWindowStore.showWindow(windowId)
     } else {
       const index = this.windows.findIndex((x) => x.id === windowId)
@@ -1356,7 +1369,11 @@ export default class WindowsStore {
   }
 
   onUpdated = (tabId: number, changeInfo, newTab: Tab) => {
-    if (changeInfo.url !== undefined) this.tabSnapshotRevision++
+    this.pendingSnapshotChanges?.recordUpdated(
+      newTab?.windowId,
+      tabId,
+      changeInfo,
+    )
     if (this.suspendTabEvents) {
       return
     }
@@ -1412,8 +1429,8 @@ export default class WindowsStore {
     }
   }
 
-  onCreated = (tab: Tab) => {
-    this.tabSnapshotRevision++
+  onCreated = (tab: chrome.tabs.Tab) => {
+    this.pendingSnapshotChanges?.recordCreated(tab)
     if (this.suspendTabEvents) {
       return
     }
@@ -1434,12 +1451,18 @@ export default class WindowsStore {
       )
       this.repackLayout('window-change')
     } else {
+      // A snapshot can already contain the tab before onCreated is delivered.
+      if (win.tabs.some((existing) => existing.id === tab.id)) return
+      if (!isSafari && index > win.tabs.length) return this.updateAllWindows()
       win.add(new Tab(tab, this.store, win), index)
       this.markLayoutDirtyIfNeeded('tab-browser-event', windowId)
     }
   }
 
   onActivated = (args: { tabId?: number; windowId?: number }) => {
+    if (args.tabId !== undefined && args.windowId !== undefined) {
+      this.pendingSnapshotChanges?.activated.set(args.windowId, args.tabId)
+    }
     if (this.suspendTabEvents) {
       return
     }
@@ -1495,11 +1518,12 @@ export default class WindowsStore {
     }
   }
 
-  removeTabs = (ids: number[]) => {
+  removeTabs = (ids: number[], windowId?: number) => {
     const set = new Set(ids)
     const targetCount = set.size
     for (const win of this.windows) {
       if (!set.size) break
+      if (windowId !== undefined && win.id !== windowId) continue
       win.removeTabs(set)
     }
     // A browser removal event can acknowledge an already updated list.
@@ -2181,6 +2205,7 @@ export default class WindowsStore {
     }
     const loadRequestId = (this.windowLoadRequestId += 1)
     let snapshotRevision = this.tabSnapshotRevision
+    this.pendingSnapshotChanges = new WindowSnapshotChanges()
     const { repackPolicy, reason, preserveWindowOrder = true } = options
     log.debug('loadAllWindows', { repackPolicy, reason, preserveWindowOrder })
     const wasInitialLoading = this.initialLoading
@@ -2192,6 +2217,8 @@ export default class WindowsStore {
     )
     const readWindows = () => browser.windows.getAll({ populate: true })
     const reportReadFailure = (error: unknown): never => {
+      if (loadRequestId === this.windowLoadRequestId)
+        this.pendingSnapshotChanges = undefined
       if (loadRequestId === this.windowLoadRequestId && this.initialLoading) {
         runInAction(() => {
           this.windowLoadState = 'failed'
@@ -2221,14 +2248,21 @@ export default class WindowsStore {
       })
       return
     }
-    // Discard snapshots that overlap a tab being added, moved, removed or navigated.
-    // A burst of native events during one read needs only one fresh snapshot.
-    let windows = snapshot
-    while (snapshotRevision !== this.tabSnapshotRevision) {
+    // A transfer, move or removal can change a whole window's order. Ordinary
+    // creates and metadata updates carry enough information to apply directly.
+    let result = snapshot
+    let windows: chrome.windows.Window[]
+    while (true) {
+      if (snapshotRevision === this.tabSnapshotRevision) {
+        windows = this.pendingSnapshotChanges.apply(result)
+        if (windows) break
+      }
       snapshotRevision = this.tabSnapshotRevision
-      windows = await readWindows().catch(reportReadFailure)
+      this.pendingSnapshotChanges = new WindowSnapshotChanges()
+      result = await readWindows().catch(reportReadFailure)
       if (loadRequestId !== this.windowLoadRequestId) return
     }
+    this.pendingSnapshotChanges = undefined
     const currentFocusedWindowId =
       currentWindow &&
       currentWindow.focused &&

@@ -768,6 +768,54 @@ describe('WindowStore layout policy', () => {
     ])
   })
 
+  it('keeps native order when a new tab arrives while an incoming tab is being read', async () => {
+    const store = createWindowStore()
+    const info = (id: number, index: number) => ({ id, index, windowId: 2 })
+    const destination = new Window(
+      { id: 2, tabs: [info(21, 0), info(22, 1)] },
+      store.store,
+    )
+    store.windows = [destination]
+    const finalTabs = [21, 11, 23, 22].map(info)
+    let resolveAttach: (tab: ReturnType<typeof info>) => void
+    ;(browser.tabs.get as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveAttach = resolve
+        }),
+    )
+    ;(browser.windows.getAll as jest.Mock).mockResolvedValueOnce([
+      { id: 2, tabs: finalTabs },
+    ])
+
+    const attached = store.onAttached(11, { newWindowId: 2, newPosition: 1 })
+    store.onCreated(info(23, 2) as any)
+    // The incoming tab's own index still matches its original event.
+    resolveAttach(info(11, 1))
+    await attached
+
+    expect(destination.tabs.map(({ id, index }) => [id, index])).toEqual(
+      finalTabs.map(({ id, index }) => [id, index]),
+    )
+  })
+
+  it('does not restore an incoming tab that closed during its metadata read', async () => {
+    const store = createWindowStore()
+    const existing = { id: 21, index: 0, windowId: 2 }
+    const incoming = { ...existing, id: 11, index: 1 }
+    const snapshot = { id: 2, tabs: [existing] }
+    const destination = new Window(snapshot, store.store)
+    store.windows = [destination]
+    ;(browser.tabs.get as jest.Mock).mockResolvedValueOnce(incoming)
+    ;(browser.windows.getAll as jest.Mock).mockResolvedValueOnce([snapshot])
+
+    const attached = store.onAttached(11, { newWindowId: 2, newPosition: 1 })
+    store.onRemoved(11, { windowId: 2, isWindowClosing: false })
+    await attached
+
+    expect(destination.tabs.map((tab) => tab.id)).toEqual([21])
+  })
+
   it('restores native order when same-position transfers finish reading in reverse', async () => {
     const store = createWindowStore()
     const info = (id: number, index: number) => ({ id, index, windowId: 2 })
@@ -1538,6 +1586,87 @@ describe('WindowStore layout policy', () => {
     expect(windowStore.windowLoadState).toBe('ready')
     expect(windowStore.initialLoading).toBe(false)
     expect(windowStore.hasStaleWindowSnapshot).toBe(false)
+  })
+
+  it('applies creates and updates during a single Sync read without repeating tabs already in the snapshot', async () => {
+    const windowStore = createWindowStore()
+    const getAll = browser.windows.getAll as jest.Mock
+    const tab = (id: number, index: number) => ({
+      id,
+      index,
+      windowId: 1,
+      title: String(id),
+      url: 'about:blank',
+      active: id === 11,
+    })
+    const original = tab(11, 0)
+    const last = tab(12, 1)
+    getAll.mockResolvedValueOnce([{ id: 1, tabs: [original, last] }])
+    await windowStore.loadAllWindows()
+    getAll.mockClear()
+
+    let finishRead: () => void
+    const early = tab(13, 1)
+    getAll.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRead = () =>
+            resolve([{ id: 1, tabs: [original, early, { ...last, index: 2 }] }])
+        }),
+    )
+    // Resume also consumes native events while regular handlers are suspended.
+    windowStore.suspend()
+    const sync = windowStore.resume()
+    windowStore.onCreated(early as chrome.tabs.Tab)
+    const late = tab(14, 1)
+    windowStore.onCreated(late as chrome.tabs.Tab)
+    const url = 'https://example.com/new'
+    windowStore.onUpdated(late.id, { url }, { ...late, url } as any)
+    windowStore.onUpdated(late.id, { title: 'new title' }, {
+      ...late,
+      url,
+      title: 'new title',
+    } as any)
+    windowStore.onActivated({ tabId: late.id, windowId: 1 })
+    finishRead!()
+    await sync
+
+    expect(getAll).toHaveBeenCalledTimes(1)
+    // A delayed notification for a tab already in the snapshot must be idempotent.
+    windowStore.onCreated(last as chrome.tabs.Tab)
+    const tabs = windowStore.getTargetWindow(1).tabs
+    expect(tabs.map((t) => [t.id, t.index, t.active])).toEqual([
+      [11, 0, false],
+      [14, 1, true],
+      [13, 2, false],
+      [12, 3, false],
+    ])
+    expect(tabs[1]).toMatchObject({ title: 'new title', url })
+  })
+
+  it('rereads native window metadata when a create belongs to a window outside the snapshot', async () => {
+    const windowStore = createWindowStore()
+    const getAll = browser.windows.getAll as jest.Mock
+    getAll.mockResolvedValueOnce([])
+    await windowStore.loadAllWindows()
+    getAll.mockClear()
+    let finishRead: () => void
+    getAll.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRead = () => resolve([])
+        }),
+    )
+    const created = { id: 31, index: 0, windowId: 3, url: 'about:blank' }
+    getAll.mockResolvedValueOnce([{ id: 3, type: 'popup', tabs: [created] }])
+    const sync = windowStore.syncAllWindows()
+    windowStore.onCreated(created as chrome.tabs.Tab)
+    finishRead!()
+    await sync
+
+    expect(getAll).toHaveBeenCalledTimes(2)
+    expect(windowStore.getTargetWindow(3).type).toBe('popup')
+    expect(windowStore.getTargetWindow(3).tabs.map((t) => t.id)).toEqual([31])
   })
 
   it('coalesces closes during Sync and discards a reread that overlaps another close', async () => {
