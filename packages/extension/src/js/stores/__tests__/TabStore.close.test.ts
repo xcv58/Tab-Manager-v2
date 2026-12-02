@@ -112,6 +112,30 @@ it('continues past a missing tab without showing a failure or refreshing the lis
   expect(shortcutStore.showMoveHint).not.toHaveBeenCalled()
 })
 
+it('removes a stale focused row once the browser confirms the tab is absent', async () => {
+  const {
+    tabs,
+    tabStore,
+    focusStore,
+    windowStore,
+    shortcutStore,
+    prepareFocusForRemovedTabs,
+    restoreDomFocusAfterRemoval,
+  } = setup()
+  focusStore.focusedTabId = tabs[0].id
+  tabStore.selectAll([tabs[0], tabs[2]])
+  remove.mockRejectedValueOnce(new Error('No tab with id 1'))
+  query.mockResolvedValue(tabs.slice(1))
+  await tabStore.closeTabs([tabs[0]])
+
+  expect(windowStore.removeTabs.mock.calls).toEqual([[[1]]])
+  expect(prepareFocusForRemovedTabs.mock.calls).toEqual([[[tabs[0]]]])
+  expect(restoreDomFocusAfterRemoval.mock.calls).toEqual([[tabs[3]]])
+  expect([...tabStore.selection.keys()]).toEqual([3])
+  expect(windowStore.loadAllWindows).not.toHaveBeenCalled()
+  expect(shortcutStore.showMoveHint).not.toHaveBeenCalled()
+})
+
 it('respects a newer selection while a rejected close is being reconciled', async () => {
   const { tabs, tabStore } = setup()
   tabStore.selectAll([tabs[0], tabs[1]])

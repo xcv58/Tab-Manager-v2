@@ -43,7 +43,7 @@ export default class Window extends Focusable {
       toggleSelectAll: action,
       onMoved: action,
       onDetached: action,
-      onAttched: action,
+      onAttached: action,
       toggleHide: action,
       updateSnapshot: action,
       pruneGroupRows: action,
@@ -341,6 +341,8 @@ export default class Window extends Focusable {
   }
 
   onDetached = (tabId: number, detachInfo) => {
+    // An attached tab may move on again while its metadata read is pending.
+    this.transferRevision++
     const { oldPosition } = detachInfo
     const position =
       this.getTab(oldPosition)?.id === tabId
@@ -352,30 +354,34 @@ export default class Window extends Focusable {
     this.pruneGroupRows()
   }
 
-  onAttched = async (tabId: number, attachInfo) => {
-    let { newPosition } = attachInfo
-    let existingIndex = this.tabs.findIndex((tab) => tab.id === tabId)
-    let tabToInsert = this.tabs[existingIndex]
-    if (!tabToInsert) {
-      const tabInfo = await browser.tabs.get(tabId)
-      if (!tabInfo || tabInfo.windowId !== this.id) return false
-      // A snapshot may already have inserted the tab while the read was pending.
-      existingIndex = this.tabs.findIndex((tab) => tab.id === tabId)
-      tabToInsert =
-        this.tabs[existingIndex] || new Tab(tabInfo, this.store, this)
-      newPosition = tabInfo.index
+  private transferRevision = 0
+
+  onAttached = async (
+    tabId: number,
+    { newPosition }: { newPosition: number },
+  ) => {
+    const revision = ++this.transferRevision
+    const existing = this.getTabById(tabId)
+    if (existing) return existing.index === newPosition
+
+    const tabInfo = await browser.tabs.get(tabId).catch(() => null)
+    // A later transfer can change the native index before this read completes.
+    // Its position is meaningful only in the browser's complete tab list.
+    if (
+      revision !== this.transferRevision ||
+      !tabInfo ||
+      tabInfo.windowId !== this.id ||
+      tabInfo.index !== newPosition
+    ) {
+      return false
     }
-    if (existingIndex === newPosition) return
-    if (existingIndex !== -1) this.tabs.splice(existingIndex, 1)
+    // A concurrent snapshot may already have applied the transfer.
+    const refreshed = this.getTabById(tabId)
+    if (refreshed) return refreshed.index === newPosition
     const targetPosition = Math.max(0, Math.min(newPosition, this.tabs.length))
-    this.tabs.splice(targetPosition, 0, tabToInsert)
-    if (!isSafari) {
-      this.reindexTabs(
-        existingIndex === -1
-          ? targetPosition
-          : Math.min(existingIndex, targetPosition),
-      )
-    }
+    this.tabs.splice(targetPosition, 0, new Tab(tabInfo, this.store, this))
+    if (!isSafari) this.reindexTabs(targetPosition)
+    return true
   }
 
   toggleHide = (options: FocusRequestOptions = {}) => {

@@ -272,6 +272,8 @@ export default class WindowsStore {
 
   windowLoadRequestId = 0
 
+  private tabMembershipRevision = 0
+
   lifecycleListenersBound = false
 
   lifecycleSuppressionMs = 120
@@ -1229,13 +1231,16 @@ export default class WindowsStore {
   }
 
   onAttached = async (tabId: number, attachInfo) => {
+    this.tabMembershipRevision++
     if (this.suspendTabEvents) {
       return
     }
     log.debug('tabs.onAttached:', { tabId, attachInfo })
     const { newWindowId } = attachInfo
     const win = await this.getOrCreateWinById(newWindowId)
-    await win.onAttched(tabId, attachInfo)
+    if (!(await win.onAttached(tabId, attachInfo))) {
+      return this.updateAllWindows()
+    }
     this.reconcileAttachedTab(tabId, win)
     this.markLayoutDirtyIfNeeded('tab-browser-event', newWindowId)
   }
@@ -1278,6 +1283,7 @@ export default class WindowsStore {
   }
 
   onDetached = (tabId: number, detachInfo) => {
+    this.tabMembershipRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1302,6 +1308,7 @@ export default class WindowsStore {
       isWindowClosing,
     }: { windowId: number; isWindowClosing: boolean },
   ) => {
+    this.tabMembershipRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1405,6 +1412,7 @@ export default class WindowsStore {
   }
 
   onCreated = (tab: Tab) => {
+    this.tabMembershipRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -1456,6 +1464,7 @@ export default class WindowsStore {
   }
 
   onMoved = (tabId: number, moveInfo) => {
+    this.tabMembershipRevision++
     if (this.suspendTabEvents) {
       return
     }
@@ -2120,6 +2129,7 @@ export default class WindowsStore {
       this.initialWindowLoadStarted = true
     }
     const loadRequestId = (this.windowLoadRequestId += 1)
+    let membershipRevision = this.tabMembershipRevision
     const { repackPolicy, reason, preserveWindowOrder = true } = options
     log.debug('loadAllWindows', { repackPolicy, reason, preserveWindowOrder })
     const wasInitialLoading = this.initialLoading
@@ -2129,25 +2139,26 @@ export default class WindowsStore {
       reason,
       wasInitialLoading ? 'initial-load' : 'window-change',
     )
-    const [windows, storedLastFocusedWindowId, currentWindow] =
+    const readWindows = () => browser.windows.getAll({ populate: true })
+    const reportReadFailure = (error: unknown): never => {
+      if (loadRequestId === this.windowLoadRequestId && this.initialLoading) {
+        runInAction(() => {
+          this.windowLoadState = 'failed'
+        })
+      }
+      throw error
+    }
+    const [snapshot, storedLastFocusedWindowId, currentWindow] =
       await Promise.all([
-        browser.windows.getAll({
-          populate: true,
-        }),
+        readWindows(),
         getLastFocusedWindowId(),
         browser.windows
           .getCurrent({
             populate: true,
           })
           .catch(() => null),
-      ]).catch((error) => {
-        if (loadRequestId === this.windowLoadRequestId && this.initialLoading) {
-          runInAction(() => {
-            this.windowLoadState = 'failed'
-          })
-        }
-        throw error
-      })
+      ]).catch(reportReadFailure)
+    if (loadRequestId !== this.windowLoadRequestId) return
     const shouldApplyWindowLastUsedLayout =
       this.shouldApplyWindowLastUsedLayout(reason, wasInitialLoading)
     const windowLastUsedState = await this.readWindowLastUsedState()
@@ -2158,6 +2169,14 @@ export default class WindowsStore {
         reason,
       })
       return
+    }
+    // Discard snapshots that overlap a change to tab membership or order.
+    // A burst of native events during one read needs only one fresh snapshot.
+    let windows = snapshot
+    while (membershipRevision !== this.tabMembershipRevision) {
+      membershipRevision = this.tabMembershipRevision
+      windows = await readWindows().catch(reportReadFailure)
+      if (loadRequestId !== this.windowLoadRequestId) return
     }
     const currentFocusedWindowId =
       currentWindow &&

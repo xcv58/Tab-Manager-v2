@@ -31,7 +31,7 @@ export default class TabStore {
     const targets = tabs.filter((tab) => !this.closingTabIds.has(tab.id))
     if (!targets.length) return
     const ids = targets.map((tab) => tab.id)
-    const { shortcutStore, windowStore } = this.store
+    const { shortcutStore } = this.store
     if (
       this.closeFailureHint &&
       shortcutStore.combo === this.closeFailureHint
@@ -47,11 +47,7 @@ export default class TabStore {
       const immediate = targets.filter(
         (tab) => tab.id !== this.store.focusStore.focusedTabId,
       )
-      if (immediate.length) {
-        const nextFocus = this.store.prepareFocusForRemovedTabs(immediate)
-        windowStore.removeTabs(immediate.map((tab) => tab.id))
-        this.store.restoreDomFocusAfterRemoval(nextFocus)
-      }
+      this.removeClosedRows(immediate)
       const failed = await Promise.all(
         targets.map(async (tab) => {
           try {
@@ -69,13 +65,23 @@ export default class TabStore {
     }
   }
 
+  private removeClosedRows(tabs: Tab[]) {
+    if (!tabs.length) return
+    const nextFocus = this.store.prepareFocusForRemovedTabs(tabs)
+    this.store.windowStore.removeTabs(tabs.map((tab) => tab.id))
+    this.store.restoreDomFocusAfterRemoval(nextFocus)
+  }
+
   recoverFailedCloses = async (rejected: Tab[]) => {
     let hint: string
     try {
       const open: { id?: number }[] = await browser.tabs.query({})
       const openIds = new Set(open.map((tab) => tab.id))
       const survivors = rejected.filter((tab) => openIds.has(tab.id))
-      this.unselectAll(rejected.filter((tab) => !openIds.has(tab.id)))
+      const closed = rejected.filter((tab) => !openIds.has(tab.id))
+      this.unselectAll(closed)
+      // A stale focused row will never receive another native removal event.
+      this.removeClosedRows(closed)
       if (!survivors.length) return
 
       await this.store.windowStore.loadAllWindows({ repackPolicy: 'never' })

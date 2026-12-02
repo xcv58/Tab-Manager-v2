@@ -765,6 +765,59 @@ describe('WindowStore layout policy', () => {
     ])
   })
 
+  it('restores native order when same-position transfers finish reading in reverse', async () => {
+    const store = createWindowStore()
+    const info = (id: number, index: number) => ({ id, index, windowId: 2 })
+    const destination = new Window(
+      { id: 2, tabs: [info(21, 0), info(22, 1)] },
+      store.store,
+    )
+    store.windows = [destination]
+    let resolveFirst: (tab: ReturnType<typeof info>) => void
+    ;(browser.tabs.get as jest.Mock)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve
+          }),
+      )
+      .mockResolvedValueOnce(info(12, 1))
+    ;(browser.windows.getAll as jest.Mock).mockResolvedValueOnce([
+      { id: 2, tabs: [info(21, 0), info(12, 1), info(11, 2), info(22, 3)] },
+    ])
+
+    const first = store.onAttached(11, { newWindowId: 2, newPosition: 1 })
+    await store.onAttached(12, { newWindowId: 2, newPosition: 1 })
+    // Even an older native response matching its original event is now stale.
+    resolveFirst(info(11, 1))
+    await first
+
+    expect(destination.tabs.map(({ id, index }) => [id, index])).toEqual([
+      [21, 0],
+      [12, 1],
+      [11, 2],
+      [22, 3],
+    ])
+  })
+
+  it('leaves a newer snapshot in place when an older attach event arrives', async () => {
+    const store = createWindowStore()
+    const tabs = [21, 12, 11, 22].map((id, index) => ({
+      id,
+      index,
+      windowId: 2,
+    }))
+    const destination = new Window({ id: 2, tabs }, store.store)
+    store.windows = [destination]
+    ;(browser.windows.getAll as jest.Mock).mockResolvedValueOnce([
+      { id: 2, tabs },
+    ])
+
+    await store.onAttached(11, { newWindowId: 2, newPosition: 1 })
+
+    expect(destination.tabs.map((tab) => tab.id)).toEqual([21, 12, 11, 22])
+  })
+
   it('releases cached group rows when a refreshed window no longer contains the group', async () => {
     const windowStore = createWindowStore()
     const info = {
@@ -1482,6 +1535,54 @@ describe('WindowStore layout policy', () => {
     expect(windowStore.windowLoadState).toBe('ready')
     expect(windowStore.initialLoading).toBe(false)
     expect(windowStore.hasStaleWindowSnapshot).toBe(false)
+  })
+
+  it('coalesces closes during Sync and discards a reread that overlaps another close', async () => {
+    const windowStore = createWindowStore()
+    windowStore.store.userStore.windowOrder = 'lastUsed'
+    const tabs = [11, 12, 13, 14].map((id, index) => ({
+      id,
+      index,
+      windowId: 1,
+      url: 'about:blank',
+      active: index === 0,
+    }))
+    const getAll = browser.windows.getAll as jest.Mock
+    getAll.mockResolvedValue([{ id: 1, tabs }])
+    await windowStore.loadAllWindows()
+    getAll.mockClear()
+    let finishHistoryRead: () => void
+    ;(browser.storage.local.get as jest.Mock).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishHistoryRead = () => resolve({})
+      }),
+    )
+    const sync = windowStore.syncAllWindows()
+    await flush()
+    windowStore.onRemoved(11, { windowId: 1, isWindowClosing: false })
+    windowStore.onRemoved(12, { windowId: 1, isWindowClosing: false })
+    let finishReread: () => void
+    getAll.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishReread = () => resolve([{ id: 1, tabs: tabs.slice(2) }])
+        }),
+    )
+    finishHistoryRead!()
+    await flush()
+    expect(getAll).toHaveBeenCalledTimes(2)
+    windowStore.onRemoved(13, { windowId: 1, isWindowClosing: false })
+    getAll.mockResolvedValue([
+      { id: 1, tabs: [{ ...tabs[3], active: true, index: 0 }] },
+    ])
+    finishReread!()
+    await sync
+
+    expect(getAll).toHaveBeenCalledTimes(3)
+    expect(
+      windowStore.tabs.map(({ id, index, active }) => ({ id, index, active })),
+    ).toEqual([{ id: 14, index: 0, active: true }])
+    expect(windowStore.windowLoadState).toBe('ready')
   })
 
   it('queues active-tab reveal after sync before the DOM target mounts', async () => {

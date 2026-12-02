@@ -44,7 +44,7 @@ it('keeps the search caret when a group header would receive deferred focus', as
   try {
     group.setNodeRef({ current: node })
     store.focusStore.focus(group, { moveDomFocus: false })
-    store.restoreDomFocusAfterRemoval(group)
+    store.restoreDomFocusAfterRemoval({ item: group, previousRow: null })
     input.focus()
     store.searchStore.startType()
     await new Promise((resolve) => requestAnimationFrame(resolve))
@@ -55,3 +55,41 @@ it('keeps the search caret when a group header would receive deferred focus', as
     node.remove()
   }
 })
+
+it.each(['row', 'input before removal', 'input after removal'])(
+  'preserves keyboard focus ownership on browser removal with focus on %s',
+  async (focusOwner) => {
+    const store = new Store()
+    const win = new Window(
+      { id: 1, tabs: [11, 12].map((id) => ({ id, windowId: 1 })) },
+      store,
+    )
+    store.windowStore.windows = [win]
+    const [closing, next] = win.tabs
+    const row = document.createElement('div')
+    const nextRow = document.createElement('div')
+    row.tabIndex = nextRow.tabIndex = -1
+    const input = document.createElement('input')
+    document.body.append(row, nextRow, input)
+    try {
+      closing.setNodeRef({ current: row })
+      next.setNodeRef({ current: nextRow })
+      store.focusStore.focus(closing)
+      if (focusOwner === 'input before removal') input.focus()
+      store.windowStore.onRemoved(closing.id, {
+        windowId: win.id,
+        isWindowClosing: false,
+      })
+      row.remove()
+      if (focusOwner === 'input after removal') input.focus()
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+
+      expect(store.focusStore.focusedTab).toBe(next)
+      expect(focusOwner === 'row' ? nextRow : input).toHaveFocus()
+    } finally {
+      row.remove()
+      nextRow.remove()
+      input.remove()
+    }
+  },
+)

@@ -30,6 +30,18 @@ import TabGroupRow from './TabGroupRow'
 import Window from './Window'
 import Focusable from './Focusable'
 
+function canRestoreRowFocus(previousRow: HTMLElement | null) {
+  if (typeof document === 'undefined') return false
+  const doc = previousRow?.ownerDocument ?? document
+  const active = doc.activeElement
+  return (
+    !active ||
+    active === doc.body ||
+    active === doc.documentElement ||
+    !!previousRow?.contains(active)
+  )
+}
+
 export default class Store {
   windowStore: WindowStore
 
@@ -138,12 +150,15 @@ export default class Store {
       return null
     }
 
+    // The workspace remembers a row while a dialog or toolbar owns DOM focus.
+    const previousRow = initialFocusedItem.nodeRef?.current ?? null
+    const restoreFocus = canRestoreRowFocus(previousRow)
     this.focusStore.focus(nextFocusedItem, {
       origin: 'keyboard',
-      reveal: true,
+      reveal: restoreFocus,
       moveDomFocus: false,
     })
-    return nextFocusedItem
+    return restoreFocus ? { item: nextFocusedItem, previousRow } : null
   }
 
   _findNextFocusableItemInOtherColumns = (
@@ -195,12 +210,15 @@ export default class Store {
     return null
   }
 
-  restoreDomFocusAfterRemoval = (item: Focusable | null) => {
-    if (!item || typeof window === 'undefined') {
+  restoreDomFocusAfterRemoval = (
+    target: { item: Focusable; previousRow: HTMLElement | null } | null,
+  ) => {
+    if (!target || typeof window === 'undefined') {
       return
     }
+    const { item, previousRow } = target
     const restoreWhenReady = (attempt = 0) => {
-      if (this.searchStore.typing) return
+      if (this.searchStore.typing || !canRestoreRowFocus(previousRow)) return
       if (this.focusStore.focusedItem === item) {
         if (!item.nodeRef?.current) {
           if (attempt < 10) {
