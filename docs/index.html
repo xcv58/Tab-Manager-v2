@@ -90,11 +90,6 @@
           opacity: 1 !important;
           transform: none !important;
         }
-        .video-tour-player video,
-        .scale-demo-player video,
-        .video-tour-copy {
-          display: none !important;
-        }
       </style>
     </noscript>
 
@@ -250,7 +245,7 @@
         id="language-announcement"
       ></div>
 
-      <main id="main-content" role="main">
+      <main id="main-content" role="main" lang="en">
         <section class="hero">
           <h1 class="text-gradient">Too many tabs, handled.</h1>
 
@@ -378,6 +373,11 @@
                 fetchpriority="high"
               />
             </a>
+            <script>
+              window.TabManagerSite?.applyScreenshotVariant?.(
+                document.currentScript.previousElementSibling,
+              )
+            </script>
           </div>
 
           <p class="hero-note" data-i18n-html="media.browserNote">
@@ -705,7 +705,7 @@
           </div>
         </section>
 
-        <section class="section section-divider fade-in" id="video-tour">
+        <section class="section section-divider" id="video-tour">
           <div class="section-heading">
             <span class="eyebrow">See It In Motion</span>
             <h2>Watch Tab Manager v2 in action.</h2>
@@ -739,12 +739,12 @@
                     download the promo video directly instead.
                   </p>
                 </video>
-                <noscript>
-                  <a href="assets/videos/tab-manager-v2-feature-promo.mp4"
-                    >Watch the promo video</a
-                  >
-                </noscript>
               </div>
+              <a
+                class="video-fallback"
+                href="assets/videos/tab-manager-v2-feature-promo.mp4"
+                >Watch the promo video</a
+              >
             </div>
 
             <div class="video-tour-copy">
@@ -859,13 +859,12 @@
                           download the scale demo video directly instead.
                         </p>
                       </video>
-                      <noscript>
-                        <a
-                          href="assets/videos/tab-manager-v2-1024-tabs-scale-demo.mp4"
-                          >Watch the scale demo</a
-                        >
-                      </noscript>
                     </div>
+                    <a
+                      class="video-fallback"
+                      href="assets/videos/tab-manager-v2-1024-tabs-scale-demo.mp4"
+                      >Watch the scale demo</a
+                    >
                   </div>
                   <p class="scale-demo-caption">
                     Recorded with 1,024 local sample tabs and unloaded
@@ -911,13 +910,12 @@
                           download the integration test video directly instead.
                         </p>
                       </video>
-                      <noscript>
-                        <a
-                          href="assets/videos/tab-manager-v2-integration-test-suite.mp4"
-                          >Watch the integration test video</a
-                        >
-                      </noscript>
                     </div>
+                    <a
+                      class="video-fallback"
+                      href="assets/videos/tab-manager-v2-integration-test-suite.mp4"
+                      >Watch the integration test video</a
+                    >
                   </div>
                 </div>
               </details>

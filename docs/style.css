@@ -879,6 +879,16 @@ code {
 
 /* --- Video Tour --- */
 
+#video-tour:not([data-video-ready])
+  :is(.video-tour-player video, .scale-demo-player video, .video-tour-copy) {
+  display: none;
+}
+
+.video-fallback {
+  display: inline-block;
+  margin-block-start: 8px;
+}
+
 .video-tour-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

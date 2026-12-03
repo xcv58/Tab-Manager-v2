@@ -1,6 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
   const body = document.body
   const site = window.TabManagerSite
+  if (!site) return
+
   const screenshotThemeButtons = {
     light: document.getElementById('screenshot-btn-light'),
     dark: document.getElementById('screenshot-btn-dark'),
@@ -147,6 +149,9 @@ document.addEventListener('DOMContentLoaded', () => {
       'Search, clean up, organize, and customize tabs in one quick walkthrough, then see how it handles a crowded workspace.':
         '用一段快速导览了解如何搜索、清理、整理和自定义标签页，再看看它如何处理拥挤的工作区。',
       Scenes: '场景',
+      'Watch the promo video': '观看宣传视频',
+      'Watch the scale demo': '观看大规模标签页演示',
+      'Watch the integration test video': '观看集成测试视频',
       'Your browser does not support embedded videos. You can download the promo video directly instead.':
         '你的浏览器不支持嵌入式视频。你可以改为直接下载宣传视频。',
       'Jump To A Scene': '跳到片段',
@@ -346,6 +351,9 @@ document.addEventListener('DOMContentLoaded', () => {
       'Search, clean up, organize, and customize tabs in one quick walkthrough, then see how it handles a crowded workspace.':
         '用一段快速導覽了解如何搜尋、清理、整理和自訂分頁，再看看它如何處理擁擠的工作區。',
       Scenes: '場景',
+      'Watch the promo video': '觀看宣傳影片',
+      'Watch the scale demo': '觀看大量分頁示範',
+      'Watch the integration test video': '觀看整合測試影片',
       'Your browser does not support embedded videos. You can download the promo video directly instead.':
         '你的瀏覽器不支援嵌入式影片。你可以改為直接下載宣傳影片。',
       'Jump To A Scene': '跳到片段',
@@ -640,6 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       language,
       'Tab Manager v2 - See every tab across every window.',
     )
+    document.getElementById('main-content').lang = language
   }
 
   function announceScreenshotTheme(theme) {
@@ -670,32 +679,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const { announce = false } = options
 
-    screenshotVariantFrames.forEach((frame) => {
-      const image = frame.querySelector('img')
-      const href = frame.dataset[`${theme}Href`]
-      const src = frame.dataset[`${theme}Src`]
-      const srcset = frame.dataset[`${theme}Srcset`]
-      const title = frame.dataset[`${theme}Title`]
-      const alt = frame.dataset[`${theme}Alt`]
-
-      frame.setAttribute('data-screenshot-theme', theme)
-
-      if (href) {
-        frame.setAttribute('href', href)
-      }
-      if (title) {
-        frame.setAttribute('data-title', title)
-      }
-      if (image && src) {
-        image.setAttribute('src', src)
-      }
-      if (image && srcset) {
-        image.setAttribute('srcset', srcset)
-      }
-      if (image && alt) {
-        image.setAttribute('alt', alt)
-      }
-    })
+    screenshotVariantFrames.forEach((frame) =>
+      site.applyScreenshotVariant(frame, theme),
+    )
 
     updateScreenshotControls(theme)
 
@@ -942,6 +928,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     disclosure.addEventListener('toggle', updateVideo)
   })
+  document.getElementById('video-tour')?.setAttribute('data-video-ready', '')
 
   // Enable :active states on iOS Safari
   document.addEventListener('touchstart', () => {}, { passive: true })
