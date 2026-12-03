@@ -855,8 +855,13 @@ document.addEventListener('DOMContentLoaded', () => {
     video.src = video.dataset.src
 
     void loadVideoJs().then((videojs) => {
-      // Keep the native controls if the visitor has already started playback.
-      if (typeof videojs !== 'function' || !video.paused || video.currentTime) {
+      // Replacing focused native controls can drop keyboard focus.
+      if (
+        typeof videojs !== 'function' ||
+        video.contains(document.activeElement) ||
+        !video.paused ||
+        video.currentTime
+      ) {
         return
       }
 
