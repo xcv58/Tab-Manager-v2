@@ -902,7 +902,8 @@ code {
 
 .video-tour-frame .video-js,
 .scale-demo-frame .video-js,
-.promo-video {
+.promo-video,
+.scale-demo-video {
   display: block;
   width: 100%;
   height: auto;
@@ -1120,7 +1121,11 @@ code {
 }
 
 .scale-demo-video {
-  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.test-suite-disclosure .scale-demo-video {
+  aspect-ratio: 16 / 9;
 }
 
 .scale-demo-caption {

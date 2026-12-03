@@ -90,13 +90,16 @@
           opacity: 1 !important;
           transform: none !important;
         }
+        .video-tour-player video,
+        .scale-demo-player video,
+        .video-tour-copy {
+          display: none;
+        }
       </style>
     </noscript>
 
-    <link rel="stylesheet" href="assets/vendor/videojs/video-js.min.css" />
     <link rel="stylesheet" href="style.css" />
     <script src="assets/vendor/glightbox/glightbox.min.js" defer></script>
-    <script src="assets/vendor/videojs/video.min.js" defer></script>
     <script src="script.js" defer></script>
   </head>
 
@@ -719,17 +722,14 @@
                   id="promo-video-player"
                   class="promo-video video-js vjs-big-play-centered"
                   controls
-                  preload="auto"
+                  preload="none"
                   playsinline
-                  poster="assets/images/tab-manager-v2-feature-promo-poster.png"
+                  data-poster="assets/images/tab-manager-v2-feature-promo-poster.png"
+                  data-src="assets/videos/tab-manager-v2-feature-promo.mp4"
                 >
-                  <source
-                    src="assets/videos/tab-manager-v2-feature-promo.mp4"
-                    type="video/mp4"
-                  />
                   <track
                     kind="chapters"
-                    src="assets/tracks/tab-manager-v2-feature-promo.vtt"
+                    data-src="assets/tracks/tab-manager-v2-feature-promo.vtt"
                     srclang="en"
                     label="Scenes"
                     default
@@ -739,6 +739,11 @@
                     download the promo video directly instead.
                   </p>
                 </video>
+                <noscript>
+                  <a href="assets/videos/tab-manager-v2-feature-promo.mp4"
+                    >Watch the promo video</a
+                  >
+                </noscript>
               </div>
             </div>
 
@@ -846,17 +851,20 @@
                         preload="none"
                         playsinline
                         data-aspect-ratio="16:10"
-                        poster="assets/images/tab-manager-v2-1024-tabs-scale-demo-poster.jpg"
+                        data-poster="assets/images/tab-manager-v2-1024-tabs-scale-demo-poster.jpg"
+                        data-src="assets/videos/tab-manager-v2-1024-tabs-scale-demo.mp4"
                       >
-                        <source
-                          src="assets/videos/tab-manager-v2-1024-tabs-scale-demo.mp4"
-                          type="video/mp4"
-                        />
                         <p>
                           Your browser does not support embedded videos. You can
                           download the scale demo video directly instead.
                         </p>
                       </video>
+                      <noscript>
+                        <a
+                          href="assets/videos/tab-manager-v2-1024-tabs-scale-demo.mp4"
+                          >Watch the scale demo</a
+                        >
+                      </noscript>
                     </div>
                   </div>
                   <p class="scale-demo-caption">
@@ -896,16 +904,19 @@
                         preload="none"
                         playsinline
                         data-aspect-ratio="16:9"
+                        data-src="assets/videos/tab-manager-v2-integration-test-suite.mp4"
                       >
-                        <source
-                          src="assets/videos/tab-manager-v2-integration-test-suite.mp4"
-                          type="video/mp4"
-                        />
                         <p>
                           Your browser does not support embedded videos. You can
                           download the integration test video directly instead.
                         </p>
                       </video>
+                      <noscript>
+                        <a
+                          href="assets/videos/tab-manager-v2-integration-test-suite.mp4"
+                          >Watch the integration test video</a
+                        >
+                      </noscript>
                     </div>
                   </div>
                 </div>
