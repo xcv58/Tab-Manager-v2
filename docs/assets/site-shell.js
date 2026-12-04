@@ -489,8 +489,15 @@
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) sync(true)
     })
+    const fallback = header.querySelector('.navigation-fallback')
+    const initialFocus = document.activeElement
     header.setAttribute('data-header-ready', '')
     sync()
+    if (compact && fallback?.open) {
+      setOpen(true)
+      if (panel.contains(initialFocus)) initialFocus.focus({ preventScroll: true })
+    }
+    if (compact && fallback?.contains(initialFocus)) control.focus({ preventScroll: true })
   }
 
   function ready() {

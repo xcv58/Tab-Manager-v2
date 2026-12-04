@@ -2135,9 +2135,28 @@ code {
   white-space: nowrap;
 }
 
-/* Preserve the compact header height while the shared menu initializes. */
-@media (max-width: 1050px) and (scripting: enabled) {
-  .site-header:not([data-menu-ready]) > .nav-wrapper {
-    display: none;
+/* Native disclosure stays usable while the menu controller is unavailable. */
+.navigation-fallback { display: none; }
+@supports selector(:has(*)) {
+  @media (max-width: 1050px) {
+    .site-header:not([data-menu-ready]) > .navigation-fallback { display: block; grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; background: transparent; }
+    .site-header:not([data-menu-ready]) > .navigation-fallback > summary {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      width: 44px;
+      height: 44px;
+      min-height: 44px;
+      padding: 0;
+      list-style: none;
+      color: var(--text-color, currentColor);
+      border: 1px solid var(--border-color, currentColor);
+      border-radius: 12px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .navigation-fallback > summary::after { content: none; }
+    .navigation-fallback > summary::-webkit-details-marker { display: none; }
+    .site-header:not([data-menu-ready]):has(> .navigation-fallback:not([open])) > .nav-wrapper { display: none; }
   }
 }
