@@ -2134,3 +2134,10 @@ code {
   padding: 0 4px;
   white-space: nowrap;
 }
+
+/* Preserve the compact header height while the shared menu initializes. */
+@media (max-width: 1050px) and (scripting: enabled) {
+  .site-header:not([data-menu-ready]) > .nav-wrapper {
+    display: none;
+  }
+}
