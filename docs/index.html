@@ -5,7 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="assets/images/logo.png" />
 
-    <script src="assets/site-shell.js"></script>
+    <script>
+      try {
+        const theme = localStorage.getItem('theme')
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme
+        }
+      } catch {}
+    </script>
+    <script src="assets/site-shell.js" defer></script>
 
     <title>Tab Manager v2 - See every tab across every window.</title>
     <meta
@@ -186,6 +194,7 @@
           </svg>
         </button>
 
+        <details class="navigation-fallback"><summary aria-label="Menu" aria-controls="site-navigation"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></summary></details>
         <div class="nav-wrapper" id="site-navigation">
           <nav class="nav-links" role="navigation" aria-label="Main navigation">
             <a href="index.html" data-site-link="overview" aria-current="page"
@@ -379,9 +388,25 @@
               />
             </a>
             <script>
-              window.TabManagerSite?.applyScreenshotVariant?.(
-                document.currentScript.previousElementSibling,
-              )
+              ;(() => {
+                const theme = document.documentElement.dataset.theme
+                if (
+                  theme !== 'dark' &&
+                  (theme !== 'system' ||
+                    !matchMedia('(prefers-color-scheme: dark)').matches)
+                ) return
+                const frame = document.currentScript.previousElementSibling
+                const { darkHref, darkTitle, darkSrcset, darkSrc, darkAlt } =
+                  frame.dataset
+                frame.dataset.screenshotTheme = 'dark'
+                frame.href = darkHref
+                frame.dataset.title = darkTitle
+                Object.assign(frame.querySelector('img'), {
+                  srcset: darkSrcset,
+                  src: darkSrc,
+                  alt: darkAlt,
+                })
+              })()
             </script>
           </div>
 
