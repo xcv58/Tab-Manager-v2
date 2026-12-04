@@ -928,7 +928,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     disclosure.addEventListener('toggle', updateVideo)
   })
-  document.getElementById('video-tour')?.setAttribute('data-video-ready', '')
+
+  const videoTour = document.getElementById('video-tour')
+  const focusedControl = document.activeElement
+  const before = videoTour?.contains(focusedControl)
+    ? focusedControl.getBoundingClientRect()
+    : null
+  videoTour?.setAttribute('data-video-ready', '')
+  if (before && before.bottom > 0 && before.top < window.innerHeight) {
+    // Keep a focused watch link or disclosure in place when the players expand.
+    const offset = focusedControl.getBoundingClientRect().top - before.top
+    if (offset) window.scrollBy({ top: offset, behavior: 'instant' })
+  }
 
   // Enable :active states on iOS Safari
   document.addEventListener('touchstart', () => {}, { passive: true })
