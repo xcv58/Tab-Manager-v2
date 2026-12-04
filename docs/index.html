@@ -90,13 +90,16 @@
           opacity: 1 !important;
           transform: none !important;
         }
+
+        #video-tour [data-vjs-player],
+        #video-tour .video-tour-copy {
+          display: none;
+        }
       </style>
     </noscript>
 
-    <link rel="stylesheet" href="assets/vendor/videojs/video-js.min.css" />
     <link rel="stylesheet" href="style.css" />
     <script src="assets/vendor/glightbox/glightbox.min.js" defer></script>
-    <script src="assets/vendor/videojs/video.min.js" defer></script>
     <script src="script.js" defer></script>
   </head>
 
@@ -247,12 +250,12 @@
         id="language-announcement"
       ></div>
 
-      <main id="main-content" role="main">
+      <main id="main-content" role="main" lang="en">
         <section class="hero">
-          <h1 class="text-gradient fade-in">Too many tabs, handled.</h1>
+          <h1 class="text-gradient">Too many tabs, handled.</h1>
 
           <div class="hero-split">
-            <div class="hero-text fade-in">
+            <div class="hero-text">
               <p class="hero-subtitle">
                 See every tab across every window in one searchable workspace.
               </p>
@@ -345,7 +348,7 @@
             </div>
 
             <a
-              class="hero-frame screenshot-variant glightbox fade-in"
+              class="hero-frame screenshot-variant glightbox"
               href="assets/images/release-candidates/webp/01-overview-groups-light.webp"
               aria-label="Open Tab Manager v2 overview screenshot"
               data-gallery="screenshots"
@@ -375,6 +378,11 @@
                 fetchpriority="high"
               />
             </a>
+            <script>
+              window.TabManagerSite?.applyScreenshotVariant?.(
+                document.currentScript.previousElementSibling,
+              )
+            </script>
           </div>
 
           <p class="hero-note" data-i18n-html="media.browserNote">
@@ -702,7 +710,7 @@
           </div>
         </section>
 
-        <section class="section section-divider fade-in" id="video-tour">
+        <section class="section section-divider" id="video-tour">
           <div class="section-heading">
             <span class="eyebrow">See It In Motion</span>
             <h2>Watch Tab Manager v2 in action.</h2>
@@ -714,22 +722,20 @@
 
           <div class="video-tour-layout">
             <div class="video-tour-frame">
-              <div class="video-tour-player" data-vjs-player>
+              <div data-vjs-player>
                 <video
                   id="promo-video-player"
                   class="promo-video video-js vjs-big-play-centered"
                   controls
-                  preload="auto"
+                  hidden
+                  preload="none"
                   playsinline
-                  poster="assets/images/tab-manager-v2-feature-promo-poster.png"
+                  data-poster="assets/images/tab-manager-v2-feature-promo-poster.png"
+                  data-src="assets/videos/tab-manager-v2-feature-promo.mp4"
                 >
-                  <source
-                    src="assets/videos/tab-manager-v2-feature-promo.mp4"
-                    type="video/mp4"
-                  />
                   <track
                     kind="chapters"
-                    src="assets/tracks/tab-manager-v2-feature-promo.vtt"
+                    data-src="assets/tracks/tab-manager-v2-feature-promo.vtt"
                     srclang="en"
                     label="Scenes"
                     default
@@ -740,6 +746,11 @@
                   </p>
                 </video>
               </div>
+              <a
+                class="video-fallback"
+                href="assets/videos/tab-manager-v2-feature-promo.mp4"
+                >Watch the promo video</a
+              >
             </div>
 
             <div class="video-tour-copy">
@@ -749,6 +760,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="2.44"
                   >
                     <span class="video-tour-chapter-time">00:02</span>
@@ -761,6 +773,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="8.08"
                   >
                     <span class="video-tour-chapter-time">00:08</span>
@@ -773,6 +786,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="14.68"
                   >
                     <span class="video-tour-chapter-time">00:14</span>
@@ -785,6 +799,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="21.28"
                   >
                     <span class="video-tour-chapter-time">00:21</span>
@@ -797,6 +812,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="26.76"
                   >
                     <span class="video-tour-chapter-time">00:26</span>
@@ -809,6 +825,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="32.08"
                   >
                     <span class="video-tour-chapter-time">00:32</span>
@@ -839,25 +856,27 @@
 
                 <div class="scale-demo-panel">
                   <div class="scale-demo-frame">
-                    <div class="scale-demo-player" data-vjs-player>
+                    <div data-vjs-player>
                       <video
                         class="scale-demo-video video-js vjs-big-play-centered"
                         controls
+                        hidden
                         preload="none"
                         playsinline
-                        data-aspect-ratio="16:10"
-                        poster="assets/images/tab-manager-v2-1024-tabs-scale-demo-poster.jpg"
+                        data-poster="assets/images/tab-manager-v2-1024-tabs-scale-demo-poster.jpg"
+                        data-src="assets/videos/tab-manager-v2-1024-tabs-scale-demo.mp4"
                       >
-                        <source
-                          src="assets/videos/tab-manager-v2-1024-tabs-scale-demo.mp4"
-                          type="video/mp4"
-                        />
                         <p>
                           Your browser does not support embedded videos. You can
                           download the scale demo video directly instead.
                         </p>
                       </video>
                     </div>
+                    <a
+                      class="video-fallback"
+                      href="assets/videos/tab-manager-v2-1024-tabs-scale-demo.mp4"
+                      >Watch the scale demo</a
+                    >
                   </div>
                   <p class="scale-demo-caption">
                     Recorded with 1,024 local sample tabs and unloaded
@@ -889,24 +908,26 @@
                     shortcuts, and settings, played at 10× speed.
                   </p>
                   <div class="scale-demo-frame">
-                    <div class="scale-demo-player" data-vjs-player>
+                    <div data-vjs-player>
                       <video
                         class="scale-demo-video video-js vjs-big-play-centered"
                         controls
+                        hidden
                         preload="none"
                         playsinline
-                        data-aspect-ratio="16:9"
+                        data-src="assets/videos/tab-manager-v2-integration-test-suite.mp4"
                       >
-                        <source
-                          src="assets/videos/tab-manager-v2-integration-test-suite.mp4"
-                          type="video/mp4"
-                        />
                         <p>
                           Your browser does not support embedded videos. You can
                           download the integration test video directly instead.
                         </p>
                       </video>
                     </div>
+                    <a
+                      class="video-fallback"
+                      href="assets/videos/tab-manager-v2-integration-test-suite.mp4"
+                      >Watch the integration test video</a
+                    >
                   </div>
                 </div>
               </details>

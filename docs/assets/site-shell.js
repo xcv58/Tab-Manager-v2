@@ -304,12 +304,29 @@
     else updateLanguageLinks()
   }
 
+  function applyScreenshotVariant(frame, theme = resolvedTheme) {
+    const image = frame.querySelector('img')
+    const href = frame.dataset[`${theme}Href`]
+    const src = frame.dataset[`${theme}Src`]
+    const srcset = frame.dataset[`${theme}Srcset`]
+    const title = frame.dataset[`${theme}Title`]
+    const alt = frame.dataset[`${theme}Alt`]
+
+    frame.setAttribute('data-screenshot-theme', theme)
+    if (href) frame.setAttribute('href', href)
+    if (title) frame.setAttribute('data-title', title)
+    if (image && srcset) image.setAttribute('srcset', srcset)
+    if (image && src) image.setAttribute('src', src)
+    if (image && alt) image.setAttribute('alt', alt)
+  }
+
   window.TabManagerSite = {
     getTheme: () => theme,
     getResolvedTheme: () => resolvedTheme,
     getLanguage: () => language,
     setTheme,
     setLanguage,
+    applyScreenshotVariant,
     text,
   }
   applyPreferences()

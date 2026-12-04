@@ -879,6 +879,12 @@ code {
 
 /* --- Video Tour --- */
 
+.video-fallback {
+  display: inline-block;
+  margin-block-start: 8px;
+  text-decoration: underline;
+}
+
 .video-tour-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -900,30 +906,37 @@ code {
   box-shadow: 0 20px 44px -18px var(--shadow-lg);
 }
 
-.video-tour-frame .video-js,
-.scale-demo-frame .video-js,
-.promo-video {
-  display: block;
+/* Use the same frame before the native video and Video.js appear. */
+#video-tour [data-vjs-player] {
   width: 100%;
   height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
   background: #10141d;
   box-shadow: 0 14px 32px -18px var(--shadow-lg);
 }
 
-.video-tour-frame .video-js,
-.promo-video {
-  aspect-ratio: 16 / 9;
+#video-tour
+  .scale-demo-disclosure:not(.test-suite-disclosure)
+  [data-vjs-player] {
+  aspect-ratio: 16 / 10;
 }
 
-.video-tour-frame .video-js {
+#video-tour [data-vjs-player]:not(.video-js) {
+  position: relative;
+}
+
+#video-tour [data-vjs-player] > video:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#video-tour [data-vjs-player].video-js {
+  display: block;
   font-family: inherit;
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.video-tour-frame .video-js .vjs-tech,
-.video-tour-frame .video-js .vjs-poster {
-  border-radius: 16px;
 }
 
 .video-tour-copy {
@@ -972,7 +985,12 @@ code {
   box-shadow: 0 10px 24px -22px var(--shadow);
 }
 
-.video-tour-chapter:hover {
+.video-tour-chapter:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+
+.video-tour-chapter:enabled:hover {
   transform: translateY(-1px);
   border-color: var(--accent);
   box-shadow: 0 12px 24px -18px var(--shadow-lg);
@@ -1102,25 +1120,6 @@ code {
     radial-gradient(circle at top left, var(--hero-glow) 0%, transparent 32%),
     var(--surface);
   box-shadow: 0 20px 44px -18px var(--shadow-lg);
-}
-
-.scale-demo-frame .video-js {
-  font-family: inherit;
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.scale-demo-frame .video-js .vjs-tech,
-.scale-demo-frame .video-js .vjs-poster {
-  border-radius: 16px;
-}
-
-.scale-demo-player {
-  width: 100%;
-}
-
-.scale-demo-video {
-  width: 100%;
 }
 
 .scale-demo-caption {

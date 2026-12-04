@@ -1,6 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
   const body = document.body
   const site = window.TabManagerSite
+  if (!site) return
+
   const screenshotThemeButtons = {
     light: document.getElementById('screenshot-btn-light'),
     dark: document.getElementById('screenshot-btn-dark'),
@@ -147,6 +149,9 @@ document.addEventListener('DOMContentLoaded', () => {
       'Search, clean up, organize, and customize tabs in one quick walkthrough, then see how it handles a crowded workspace.':
         '用一段快速导览了解如何搜索、清理、整理和自定义标签页，再看看它如何处理拥挤的工作区。',
       Scenes: '场景',
+      'Watch the promo video': '观看宣传视频',
+      'Watch the scale demo': '观看大规模标签页演示',
+      'Watch the integration test video': '观看集成测试视频',
       'Your browser does not support embedded videos. You can download the promo video directly instead.':
         '你的浏览器不支持嵌入式视频。你可以改为直接下载宣传视频。',
       'Jump To A Scene': '跳到片段',
@@ -346,6 +351,9 @@ document.addEventListener('DOMContentLoaded', () => {
       'Search, clean up, organize, and customize tabs in one quick walkthrough, then see how it handles a crowded workspace.':
         '用一段快速導覽了解如何搜尋、清理、整理和自訂分頁，再看看它如何處理擁擠的工作區。',
       Scenes: '場景',
+      'Watch the promo video': '觀看宣傳影片',
+      'Watch the scale demo': '觀看大量分頁示範',
+      'Watch the integration test video': '觀看整合測試影片',
       'Your browser does not support embedded videos. You can download the promo video directly instead.':
         '你的瀏覽器不支援嵌入式影片。你可以改為直接下載宣傳影片。',
       'Jump To A Scene': '跳到片段',
@@ -486,26 +494,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let originalStructuredData = null
   let lightbox = null
   let selectedScreenshotTheme = null
-  let promoVideoPlayer = null
-  let promoVideoPrimed = false
-  const disclosureVideoPlayers = new WeakMap()
-
-  function pauseDisclosureVideo(disclosure) {
-    const video = disclosure.querySelector('.scale-demo-video')
-    if (!video) {
-      return
-    }
-
-    const existingPlayer = disclosureVideoPlayers.get(video)
-    if (existingPlayer && typeof existingPlayer.pause === 'function') {
-      existingPlayer.pause()
-      return
-    }
-
-    if (typeof video.pause === 'function') {
-      video.pause()
-    }
-  }
+  let videoJsReady
+  const preparedVideos = new WeakSet()
+  const videoPlayers = new WeakMap()
 
   function getCurrentLanguage() {
     return site.getLanguage()
@@ -611,6 +602,12 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   }
 
+  function linkDestination(link) {
+    const url = new URL(link.href)
+    if (url.origin === location.origin) url.searchParams.delete('lang')
+    return url.href
+  }
+
   function translateHtmlBlocks(language) {
     document.querySelectorAll('[data-i18n-html]').forEach((element) => {
       if (!originalHtmlBlocks.has(element)) {
@@ -618,10 +615,24 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const key = element.getAttribute('data-i18n-html')
-      element.innerHTML =
+      const html =
         language === fallbackLanguage
           ? originalHtmlBlocks.get(element)
           : localizedHtml[language]?.[key] || originalHtmlBlocks.get(element)
+      if (element.innerHTML === html) return
+
+      const focused = document.activeElement
+      const destination =
+        focused?.matches('a[href]') && element.contains(focused)
+          ? linkDestination(focused)
+          : null
+      element.innerHTML = html
+      if (destination) {
+        const replacement = Array.from(
+          element.querySelectorAll('a[href]'),
+        ).find((link) => linkDestination(link) === destination)
+        replacement?.focus({ preventScroll: true })
+      }
     })
   }
 
@@ -649,6 +660,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function applyTranslations(language) {
+    document.getElementById('main-content').lang = language
     translateHtmlBlocks(language)
     translateTextNodes(language)
     translateAttributes(language)
@@ -687,32 +699,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const { announce = false } = options
 
-    screenshotVariantFrames.forEach((frame) => {
-      const image = frame.querySelector('img')
-      const href = frame.dataset[`${theme}Href`]
-      const src = frame.dataset[`${theme}Src`]
-      const srcset = frame.dataset[`${theme}Srcset`]
-      const title = frame.dataset[`${theme}Title`]
-      const alt = frame.dataset[`${theme}Alt`]
-
-      frame.setAttribute('data-screenshot-theme', theme)
-
-      if (href) {
-        frame.setAttribute('href', href)
-      }
-      if (title) {
-        frame.setAttribute('data-title', title)
-      }
-      if (image && src) {
-        image.setAttribute('src', src)
-      }
-      if (image && srcset) {
-        image.setAttribute('srcset', srcset)
-      }
-      if (image && alt) {
-        image.setAttribute('alt', alt)
-      }
-    })
+    screenshotVariantFrames.forEach((frame) =>
+      site.applyScreenshotVariant(frame, theme),
+    )
 
     updateScreenshotControls(theme)
 
@@ -830,226 +819,110 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   }
 
-  function getVideoRangeEnd(timeRanges) {
-    if (!timeRanges || timeRanges.length === 0) {
-      return 0
+  function loadVideoJs() {
+    if (!videoJsReady) {
+      const stylesheet = document.createElement('link')
+      stylesheet.rel = 'stylesheet'
+      stylesheet.href = 'assets/vendor/videojs/video-js.min.css'
+      const script = document.createElement('script')
+      script.src = 'assets/vendor/videojs/video.min.js'
+
+      videoJsReady = Promise.all(
+        [stylesheet, script].map(
+          (asset) =>
+            new Promise((resolve, reject) => {
+              asset.onload = resolve
+              asset.onerror = reject
+              document.head.append(asset)
+            }),
+        ),
+      ).then(
+        () => window.videojs,
+        () => null,
+      )
     }
 
-    return timeRanges.end(timeRanges.length - 1)
+    return videoJsReady
   }
 
-  function canSeekPromoVideoTo(nextTime) {
-    if (!promoVideo || Number.isNaN(nextTime)) {
-      return false
-    }
-
-    const seekableEnd = getVideoRangeEnd(promoVideo.seekable)
-    const bufferedEnd = getVideoRangeEnd(promoVideo.buffered)
-
-    return (
-      seekableEnd >= nextTime - 0.1 ||
-      bufferedEnd >= nextTime - 0.1 ||
-      promoVideo.readyState >= 4
-    )
-  }
-
-  function primePromoVideo() {
-    if (!promoVideo || promoVideoPrimed) {
+  function prepareVideo(video) {
+    if (preparedVideos.has(video)) {
       return
     }
 
-    promoVideoPrimed = true
-    promoVideo.preload = 'auto'
-    if (promoVideoPlayer && typeof promoVideoPlayer.load === 'function') {
-      promoVideoPlayer.load()
-      return
+    preparedVideos.add(video)
+    if (video.dataset.poster) {
+      video.poster = video.dataset.poster
     }
-    promoVideo.load()
-  }
-
-  function waitForPromoVideoSeekTarget(nextTime, timeoutMs = 6000) {
-    if (!promoVideo) {
-      return Promise.resolve()
+    const track = video.querySelector('track[data-src]')
+    if (track) {
+      track.src = track.dataset.src
     }
+    video.src = video.dataset.src
+    video.hidden = false
 
-    if (canSeekPromoVideoTo(nextTime)) {
-      return Promise.resolve()
-    }
-
-    primePromoVideo()
-
-    return new Promise((resolve) => {
-      let finished = false
-      let timeoutId = null
-
-      const cleanup = () => {
-        if (timeoutId) {
-          window.clearTimeout(timeoutId)
-        }
-        ;[
-          'progress',
-          'loadeddata',
-          'loadedmetadata',
-          'canplay',
-          'canplaythrough',
-          'suspend',
-        ].forEach((eventName) => {
-          promoVideo.removeEventListener(eventName, checkReady)
-        })
-      }
-
-      const finish = () => {
-        if (finished) {
-          return
-        }
-        finished = true
-        cleanup()
-        resolve()
-      }
-
-      const checkReady = () => {
-        if (canSeekPromoVideoTo(nextTime)) {
-          finish()
-        }
-      }
-
-      timeoutId = window.setTimeout(finish, timeoutMs)
-      ;[
-        'progress',
-        'loadeddata',
-        'loadedmetadata',
-        'canplay',
-        'canplaythrough',
-        'suspend',
-      ].forEach((eventName) => {
-        promoVideo.addEventListener(eventName, checkReady)
-      })
-      checkReady()
-    })
-  }
-
-  async function seekPromoVideo(nextTime) {
-    if (!promoVideo || Number.isNaN(nextTime)) {
-      return
-    }
-
-    const applySeek = () => {
+    void loadVideoJs().then((videojs) => {
+      // Replacing focused native controls can drop keyboard focus.
       if (
-        promoVideoPlayer &&
-        typeof promoVideoPlayer.currentTime === 'function'
+        typeof videojs !== 'function' ||
+        video.contains(document.activeElement) ||
+        !video.paused ||
+        video.currentTime
       ) {
-        promoVideoPlayer.currentTime(nextTime)
-      } else {
-        promoVideo.currentTime = nextTime
+        return
       }
-      setActiveVideoChapter(nextTime)
-      const playPromise =
-        promoVideoPlayer && typeof promoVideoPlayer.play === 'function'
-          ? promoVideoPlayer.play()
-          : promoVideo.play()
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {})
-      }
-    }
 
-    if (promoVideo.readyState >= 1) {
-      await waitForPromoVideoSeekTarget(nextTime)
-      applySeek()
-      return
-    }
-
-    promoVideo.addEventListener(
-      'loadedmetadata',
-      async () => {
-        await waitForPromoVideoSeekTarget(nextTime)
-        applySeek()
-      },
-      { once: true },
-    )
-    primePromoVideo()
-  }
-
-  function initializeDisclosureVideoPlayer(video) {
-    if (!video) {
-      return null
-    }
-
-    const existingPlayer = disclosureVideoPlayers.get(video)
-    if (existingPlayer) {
-      return existingPlayer
-    }
-
-    if (typeof window.videojs !== 'function') {
-      return null
-    }
-
-    const nextPlayer = window.videojs(video, {
-      fluid: true,
-      preload: video.getAttribute('preload') || 'none',
-      aspectRatio: video.dataset.aspectRatio || '1282:839',
+      const player = videojs(video, {
+        fill: true,
+        preload: 'none',
+      })
+      videoPlayers.set(video, player)
     })
-    disclosureVideoPlayers.set(video, nextPlayer)
-
-    return nextPlayer
   }
 
   if (promoVideo && videoChapterButtons.length) {
-    if (typeof window.videojs === 'function') {
-      promoVideoPlayer = window.videojs(promoVideo, {
-        fluid: true,
-        preload: 'auto',
-      })
-    }
-
     setActiveVideoChapter(0)
+    promoVideo.addEventListener('timeupdate', () => {
+      setActiveVideoChapter(promoVideo.currentTime)
+    })
 
-    const videoTourSection = promoVideo.closest('#video-tour')
-    if (videoTourSection && 'IntersectionObserver' in window) {
-      const promoVideoObserver = new IntersectionObserver(
-        (entries, observer) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) {
-              return
-            }
-            primePromoVideo()
-            observer.disconnect()
-          })
-        },
-        {
-          root: null,
-          rootMargin: '240px 0px',
-          threshold: 0.1,
-        },
-      )
-
-      promoVideoObserver.observe(videoTourSection)
-    }
+    const frame = promoVideo.closest('.video-tour-frame')
+    const videoObserver = new IntersectionObserver(
+      (entries, observer) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          prepareVideo(promoVideo)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '240px 0px' },
+    )
+    videoObserver.observe(frame)
+    frame.addEventListener('focusin', () => prepareVideo(promoVideo), {
+      once: true,
+    })
 
     videoChapterButtons.forEach((button) => {
       button.addEventListener('click', () => {
-        void seekPromoVideo(Number(button.dataset.videoSeek || '0'))
+        const nextTime = Number(button.dataset.videoSeek)
+        if (!Number.isFinite(nextTime)) {
+          return
+        }
+
+        prepareVideo(promoVideo)
+        const player = videoPlayers.get(promoVideo)
+        if (player) {
+          player.currentTime(nextTime)
+        } else {
+          promoVideo.currentTime = nextTime
+        }
+        setActiveVideoChapter(nextTime)
+
+        // Start playback within the click so browsers keep the user gesture.
+        const playback = player ? player.play() : promoVideo.play()
+        playback?.catch(() => {})
       })
+      button.disabled = false
     })
-
-    if (promoVideoPlayer) {
-      promoVideoPlayer.ready(() => {
-        setActiveVideoChapter(promoVideoPlayer.currentTime() || 0)
-      })
-      promoVideoPlayer.on('loadedmetadata', () => {
-        setActiveVideoChapter(promoVideoPlayer.currentTime() || 0)
-      })
-      promoVideoPlayer.on('timeupdate', () => {
-        setActiveVideoChapter(promoVideoPlayer.currentTime() || 0)
-      })
-    } else {
-      promoVideo.addEventListener('loadedmetadata', () => {
-        setActiveVideoChapter(promoVideo.currentTime)
-      })
-
-      promoVideo.addEventListener('timeupdate', () => {
-        setActiveVideoChapter(promoVideo.currentTime)
-      })
-    }
   }
 
   disclosureVideos.forEach((disclosure) => {
@@ -1058,18 +931,23 @@ document.addEventListener('DOMContentLoaded', () => {
       return
     }
 
-    if (disclosure.open) {
-      initializeDisclosureVideoPlayer(video)
+    function updateVideo() {
+      if (disclosure.open) {
+        prepareVideo(video)
+      } else {
+        const player = videoPlayers.get(video)
+        if (player) {
+          player.pause()
+        } else {
+          video.pause()
+        }
+      }
     }
 
-    disclosure.addEventListener('toggle', () => {
-      if (disclosure.open) {
-        initializeDisclosureVideoPlayer(video)
-        return
-      }
-
-      pauseDisclosureVideo(disclosure)
-    })
+    if (disclosure.open) {
+      prepareVideo(video)
+    }
+    disclosure.addEventListener('toggle', updateVideo)
   })
 
   // Enable :active states on iOS Safari
