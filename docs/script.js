@@ -14,8 +14,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.screenshot-variant'),
   )
   const promoVideo = document.querySelector('.promo-video')
-  const videoTour = document.getElementById('video-tour')
-  const videoViewportAnchor = getVideoViewportAnchor()
   const disclosureVideos = Array.from(
     document.querySelectorAll('.scale-demo-disclosure'),
   )
@@ -861,6 +859,7 @@ document.addEventListener('DOMContentLoaded', () => {
       track.src = track.dataset.src
     }
     video.src = video.dataset.src
+    video.hidden = false
 
     void loadVideoJs().then((videojs) => {
       // Replacing focused native controls can drop keyboard focus.
@@ -922,6 +921,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const playback = player ? player.play() : promoVideo.play()
         playback?.catch(() => {})
       })
+      button.disabled = false
     })
   }
 
@@ -949,45 +949,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     disclosure.addEventListener('toggle', updateVideo)
   })
-
-  function getVideoViewportAnchor() {
-    if (!videoTour) return null
-
-    const height = window.innerHeight
-    const focused = document.activeElement
-    if (videoTour.contains(focused)) {
-      const { top, bottom } = focused.getBoundingClientRect()
-      if (bottom > 0 && top < height) return { element: focused, top }
-    }
-
-    const middle = height / 2
-    const bounds = videoTour.getBoundingClientRect()
-    if (bounds.top > middle || bounds.bottom <= 0) return null
-
-    let anchor = null
-    let closest = Infinity
-    const anchors = videoTour.querySelectorAll(
-      '.section-heading, .video-tour-frame .video-fallback, .scale-demo-summary, details[open] :is(.video-fallback, .scale-demo-caption)',
-    )
-    for (const element of anchors) {
-      const { top, bottom } = element.getBoundingClientRect()
-      if (bottom <= 0 || top >= height) continue
-      const distance = Math.abs((top + bottom) / 2 - middle)
-      if (distance < closest) {
-        closest = distance
-        anchor = { element, top }
-      }
-    }
-    return anchor
-  }
-
-  videoTour?.setAttribute('data-video-ready', '')
-  if (videoViewportAnchor) {
-    // Keep the active control or the content being read in place as players expand.
-    const { element, top } = videoViewportAnchor
-    const offset = element.getBoundingClientRect().top - top
-    if (offset) window.scrollBy({ top: offset, behavior: 'instant' })
-  }
 
   // Enable :active states on iOS Safari
   document.addEventListener('touchstart', () => {}, { passive: true })

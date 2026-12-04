@@ -90,6 +90,11 @@
           opacity: 1 !important;
           transform: none !important;
         }
+
+        #video-tour [data-vjs-player],
+        #video-tour .video-tour-copy {
+          display: none;
+        }
       </style>
     </noscript>
 
@@ -717,11 +722,12 @@
 
           <div class="video-tour-layout">
             <div class="video-tour-frame">
-              <div class="video-tour-player" data-vjs-player>
+              <div data-vjs-player>
                 <video
                   id="promo-video-player"
                   class="promo-video video-js vjs-big-play-centered"
                   controls
+                  hidden
                   preload="none"
                   playsinline
                   data-poster="assets/images/tab-manager-v2-feature-promo-poster.png"
@@ -754,6 +760,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="2.44"
                   >
                     <span class="video-tour-chapter-time">00:02</span>
@@ -766,6 +773,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="8.08"
                   >
                     <span class="video-tour-chapter-time">00:08</span>
@@ -778,6 +786,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="14.68"
                   >
                     <span class="video-tour-chapter-time">00:14</span>
@@ -790,6 +799,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="21.28"
                   >
                     <span class="video-tour-chapter-time">00:21</span>
@@ -802,6 +812,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="26.76"
                   >
                     <span class="video-tour-chapter-time">00:26</span>
@@ -814,6 +825,7 @@
                   <button
                     class="video-tour-chapter"
                     type="button"
+                    disabled
                     data-video-seek="32.08"
                   >
                     <span class="video-tour-chapter-time">00:32</span>
@@ -844,10 +856,11 @@
 
                 <div class="scale-demo-panel">
                   <div class="scale-demo-frame">
-                    <div class="scale-demo-player" data-vjs-player>
+                    <div data-vjs-player>
                       <video
                         class="scale-demo-video video-js vjs-big-play-centered"
                         controls
+                        hidden
                         preload="none"
                         playsinline
                         data-poster="assets/images/tab-manager-v2-1024-tabs-scale-demo-poster.jpg"
@@ -895,10 +908,11 @@
                     shortcuts, and settings, played at 10× speed.
                   </p>
                   <div class="scale-demo-frame">
-                    <div class="scale-demo-player" data-vjs-player>
+                    <div data-vjs-player>
                       <video
                         class="scale-demo-video video-js vjs-big-play-centered"
                         controls
+                        hidden
                         preload="none"
                         playsinline
                         data-src="assets/videos/tab-manager-v2-integration-test-suite.mp4"
