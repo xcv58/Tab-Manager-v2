@@ -922,8 +922,15 @@ code {
 }
 
 .video-tour-frame .video-js,
-.promo-video {
+.promo-video,
+[data-video-ready] .video-tour-frame [data-vjs-player] {
   aspect-ratio: 16 / 9;
+}
+
+/* Keep the frame sized while Video.js replaces the native controls. */
+#video-tour[data-video-ready] [data-vjs-player] {
+  width: 100%;
+  height: auto;
 }
 
 .video-tour-frame .video-js {
@@ -1130,11 +1137,13 @@ code {
   width: 100%;
 }
 
-.scale-demo-video {
+.scale-demo-video,
+[data-video-ready] .scale-demo-frame [data-vjs-player] {
   aspect-ratio: 16 / 10;
 }
 
-.test-suite-disclosure .scale-demo-video {
+.test-suite-disclosure .scale-demo-video,
+[data-video-ready] .test-suite-disclosure [data-vjs-player] {
   aspect-ratio: 16 / 9;
 }
 

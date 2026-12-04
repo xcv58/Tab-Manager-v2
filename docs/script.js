@@ -14,6 +14,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.screenshot-variant'),
   )
   const promoVideo = document.querySelector('.promo-video')
+  const videoTour = document.getElementById('video-tour')
+  const videoViewportAnchor = getVideoViewportAnchor()
   const disclosureVideos = Array.from(
     document.querySelectorAll('.scale-demo-disclosure'),
   )
@@ -602,6 +604,12 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   }
 
+  function linkDestination(link) {
+    const url = new URL(link.href)
+    if (url.origin === location.origin) url.searchParams.delete('lang')
+    return url.href
+  }
+
   function translateHtmlBlocks(language) {
     document.querySelectorAll('[data-i18n-html]').forEach((element) => {
       if (!originalHtmlBlocks.has(element)) {
@@ -609,10 +617,24 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const key = element.getAttribute('data-i18n-html')
-      element.innerHTML =
+      const html =
         language === fallbackLanguage
           ? originalHtmlBlocks.get(element)
           : localizedHtml[language]?.[key] || originalHtmlBlocks.get(element)
+      if (element.innerHTML === html) return
+
+      const focused = document.activeElement
+      const destination =
+        focused?.matches('a[href]') && element.contains(focused)
+          ? linkDestination(focused)
+          : null
+      element.innerHTML = html
+      if (destination) {
+        const replacement = Array.from(
+          element.querySelectorAll('a[href]'),
+        ).find((link) => linkDestination(link) === destination)
+        replacement?.focus({ preventScroll: true })
+      }
     })
   }
 
@@ -640,6 +662,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function applyTranslations(language) {
+    document.getElementById('main-content').lang = language
     translateHtmlBlocks(language)
     translateTextNodes(language)
     translateAttributes(language)
@@ -648,7 +671,6 @@ document.addEventListener('DOMContentLoaded', () => {
       language,
       'Tab Manager v2 - See every tab across every window.',
     )
-    document.getElementById('main-content').lang = language
   }
 
   function announceScreenshotTheme(theme) {
@@ -852,9 +874,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const player = videojs(video, {
-        fluid: true,
+        fill: true,
         preload: 'none',
-        aspectRatio: video.dataset.aspectRatio,
       })
       videoPlayers.set(video, player)
     })
@@ -929,15 +950,42 @@ document.addEventListener('DOMContentLoaded', () => {
     disclosure.addEventListener('toggle', updateVideo)
   })
 
-  const videoTour = document.getElementById('video-tour')
-  const focusedControl = document.activeElement
-  const before = videoTour?.contains(focusedControl)
-    ? focusedControl.getBoundingClientRect()
-    : null
+  function getVideoViewportAnchor() {
+    if (!videoTour) return null
+
+    const height = window.innerHeight
+    const focused = document.activeElement
+    if (videoTour.contains(focused)) {
+      const { top, bottom } = focused.getBoundingClientRect()
+      if (bottom > 0 && top < height) return { element: focused, top }
+    }
+
+    const middle = height / 2
+    const bounds = videoTour.getBoundingClientRect()
+    if (bounds.top > middle || bounds.bottom <= 0) return null
+
+    let anchor = null
+    let closest = Infinity
+    const anchors = videoTour.querySelectorAll(
+      '.section-heading, .video-tour-frame .video-fallback, .scale-demo-summary, details[open] :is(.video-fallback, .scale-demo-caption)',
+    )
+    for (const element of anchors) {
+      const { top, bottom } = element.getBoundingClientRect()
+      if (bottom <= 0 || top >= height) continue
+      const distance = Math.abs((top + bottom) / 2 - middle)
+      if (distance < closest) {
+        closest = distance
+        anchor = { element, top }
+      }
+    }
+    return anchor
+  }
+
   videoTour?.setAttribute('data-video-ready', '')
-  if (before && before.bottom > 0 && before.top < window.innerHeight) {
-    // Keep a focused watch link or disclosure in place when the players expand.
-    const offset = focusedControl.getBoundingClientRect().top - before.top
+  if (videoViewportAnchor) {
+    // Keep the active control or the content being read in place as players expand.
+    const { element, top } = videoViewportAnchor
+    const offset = element.getBoundingClientRect().top - top
     if (offset) window.scrollBy({ top: offset, behavior: 'instant' })
   }
 
