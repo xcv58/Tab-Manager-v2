@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.1.0 (2026-12-05)
+
+### Browser extensions
+
+- Use Tab Manager in Spanish, German, Japanese, Korean, Simplified Chinese, or Traditional Chinese. Follow your browser language or choose one in Settings. Search commands and shortcuts in English or your selected language.
+- Keep using your current language if a translation fails to load. Settings shows which language failed and lets you retry.
+- Keep tab order accurate after moving or closing tabs, including in exports. Sync stays responsive while tabs open or move.
+- Duplicate cleanup checks each tab’s current URL before closing it. Collapsed windows stay up to date as their tabs navigate.
+- Large workspaces do less work when search is blank, when you move between columns with the keyboard, and when many tabs are removed.
+
+### Safari for macOS
+
+- Refresh Safari tabs without losing their native positions, including when a pinned tab is hidden. Tab Manager updates displayed and exported titles when Safari makes them available.
+
+### Website
+
+- The homepage loads videos and the player on demand.
+
 ## 3.0.4 (2026-11-26)
 
 - **Firefox:** Added optional Tree Style Tab support. Turn on **Show Tree Style Tab trees** in **Settings → Windows & layout** to see your tab trees in Tab Manager. Requires the Tree Style Tab add-on. ([#2714](https://github.com/xcv58/Tab-Manager-v2/pull/2714))
