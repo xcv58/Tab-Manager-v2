@@ -37,7 +37,7 @@ export default function GroupCreateDialog({
     let createdId = groupId
     try {
       if (createdId == null) {
-        const tabs = await browser.tabs.query({ windowId })
+        const tabs: chrome.tabs.Tab[] = await browser.tabs.query({ windowId })
         const currentIds = new Set(tabs.map((tab) => tab.id))
         if (!tabIds.every((id) => currentIds.has(id))) {
           setError('Some selected tabs moved or closed. Select the tabs again.')

@@ -186,6 +186,8 @@ export default class ActionStore {
       paletteSearchFocusTarget: false,
       failedMove: observable.ref,
       failedSync: observable.ref,
+      // Firefox must be able to clone the tab ID array for the native API.
+      groupCreation: observable.ref,
     })
     reaction(
       () => !!this.failedMove && !this.busy && !this.failedMoveMatchesSelection,
