@@ -335,6 +335,15 @@ shellObserver.observe(controls)
 shellObserver.observe(languageNote)
 mobile.addEventListener('change', renderCopy)
 window.addEventListener('scroll', fitGuide, { passive: true })
+const notifyOutsideWorkspace = (event: Event) => {
+  if (event.target === frame) return
+  frame.contentWindow?.postMessage(
+    { type: 'demo:outside-workspace' },
+    window.location.origin,
+  )
+}
+document.addEventListener('pointerdown', notifyOutsideWorkspace, true)
+document.addEventListener('focusin', notifyOutsideWorkspace)
 document.addEventListener('click', (event) => {
   if (event.target instanceof Node && !about.contains(event.target))
     about.open = false

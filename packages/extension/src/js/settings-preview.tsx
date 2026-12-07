@@ -13,6 +13,7 @@ import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { isImeKey } from 'libs/ime'
 import { getFailedLanguage, t } from 'libs/translation'
+import { DISMISS_WINDOW_LABEL_EDITOR } from 'libs/windowLabel'
 import { getDemoSnapshot, subscribeDemo } from './demo/browser'
 import { sanitizePreferences } from './demo/preferences'
 import '../css/settings-preview.css'
@@ -61,6 +62,8 @@ window.addEventListener('message', async (event) => {
     await store.userStore.init()
     if (!store.userStore.showShortcutHint) store.shortcutStore.closeToast()
     sendState()
+  } else if (event.data?.type === 'settings-preview:outside-workspace') {
+    document.dispatchEvent(new Event(DISMISS_WINDOW_LABEL_EDITOR))
   } else if (event.data?.type === 'settings-preview:hint') {
     if (store.userStore.showShortcutHint)
       store.shortcutStore.showMoveHint(

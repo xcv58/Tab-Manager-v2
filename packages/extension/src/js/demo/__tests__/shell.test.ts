@@ -142,3 +142,19 @@ it('does not let a foreign origin establish readiness or change the view', () =>
   expect(postMessage).not.toHaveBeenCalled()
   expect(document.querySelector('#demo-loading')).toBeVisible()
 })
+
+it('tells the workspace when the pointer or focus goes to the shell', () => {
+  const postMessage = jest.spyOn(frame().contentWindow!, 'postMessage')
+  const addTab = document.querySelector('#add-tab')!
+  frame().dispatchEvent(new Event('focusin', { bubbles: true }))
+  expect(postMessage).not.toHaveBeenCalled()
+
+  for (const type of ['pointerdown', 'focusin']) {
+    postMessage.mockClear()
+    addTab.dispatchEvent(new Event(type, { bubbles: true }))
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'demo:outside-workspace' },
+      window.location.origin,
+    )
+  }
+})

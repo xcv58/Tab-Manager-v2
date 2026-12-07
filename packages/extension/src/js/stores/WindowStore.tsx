@@ -13,7 +13,12 @@ import {
 import actions from 'libs/actions'
 import log from 'libs/log'
 import { getWindowRowHeight } from 'libs/layoutMetrics'
-import { getTabLabel } from 'libs/windowLabel'
+import {
+  getTabLabel,
+  normalizeWindowLabel,
+  WINDOW_LABEL_STORAGE_PREFIX,
+  windowLabelStorageKey,
+} from 'libs/windowLabel'
 import {
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
   nextWindowTimestamp,
@@ -176,6 +181,10 @@ export default class WindowsStore {
     // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/onReplaced
     browser.tabs.onReplaced.addListener(this.updateAllWindows)
     this.windowListenersBound = true
+    if (this.canLabelWindows) {
+      browser.storage.session.onChanged.addListener(this.onWindowLabelsChanged)
+      void this.loadWindowLabels()
+    }
     this.bindLifecycleLayoutRefresh()
     if (!this.initialWindowLoadStarted) {
       this.initialWindowLoadPromise = this.loadInitialWindowsAfterSettings()
@@ -206,11 +215,71 @@ export default class WindowsStore {
     browser.tabs.onRemoved.removeListener(this.onRemoved)
     browser.tabs.onUpdated.removeListener(this.onUpdated)
     browser.tabs.onReplaced.removeListener(this.updateAllWindows)
+    if (this.canLabelWindows) {
+      browser.storage.session.onChanged.removeListener(
+        this.onWindowLabelsChanged,
+      )
+      this.windowLabelRevision++
+    }
     this.windowListenersBound = false
     this.unbindLifecycleLayoutRefresh()
   }
 
   windows: Window[] = []
+
+  private windowLabels = new Map<string, string>()
+
+  private windowLabelRevision = 0
+
+  get canLabelWindows() {
+    return Boolean(browser.storage?.session)
+  }
+
+  getCustomWindowLabel = (id: number) =>
+    this.windowLabels.get(windowLabelStorageKey(id)) || ''
+
+  private loadWindowLabels = async (): Promise<void> => {
+    const revision = this.windowLabelRevision
+    try {
+      const entries = await browser.storage.session.get(null)
+      if (!this.windowListenersBound) return
+      if (revision !== this.windowLabelRevision) {
+        return this.loadWindowLabels()
+      }
+      runInAction(() => {
+        this.windowLabels.clear()
+        for (const [key, value] of Object.entries(entries)) {
+          const label = normalizeWindowLabel(value)
+          if (key.startsWith(WINDOW_LABEL_STORAGE_PREFIX) && label) {
+            this.windowLabels.set(key, label)
+          }
+        }
+      })
+    } catch (error) {
+      log.warn('Could not read window labels', error)
+    }
+  }
+
+  private onWindowLabelsChanged = (
+    changes: Record<string, chrome.storage.StorageChange>,
+  ) => {
+    for (const [key, change] of Object.entries(changes)) {
+      if (!key.startsWith(WINDOW_LABEL_STORAGE_PREFIX)) continue
+      this.windowLabelRevision++
+      const label = normalizeWindowLabel(change.newValue)
+      if (label) this.windowLabels.set(key, label)
+      else this.windowLabels.delete(key)
+    }
+  }
+
+  saveWindowLabel = async (id: number, value: string) => {
+    const result = await browser.runtime.sendMessage({
+      action: actions.saveWindowLabel,
+      windowId: id,
+      label: value,
+    })
+    if (!result?.ok) throw new Error('Could not save window label')
+  }
 
   windowLoadState: 'loading' | 'failed' | 'retrying' | 'ready' = 'loading'
 

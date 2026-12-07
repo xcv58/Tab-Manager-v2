@@ -712,5 +712,13 @@
   "Could not check the drag destination. Try the drop again": "놓을 위치를 확인할 수 없습니다. 다시 놓아 보세요",
   "Nest branch · {count} tabs": {
     "other": "이 탭 아래로 분기 이동 (탭 {count}개)"
-  }
+  },
+  "Window label": "창 라벨",
+  "Add window label": "창 라벨 추가",
+  "Rename window label": "창 라벨 이름 바꾸기",
+  "Save window label": "창 라벨 저장",
+  "Could not save the window label. Try again.": "창 라벨을 저장하지 못했습니다. 다시 시도하세요.",
+  "{modifier}-click to edit the window label": "{modifier} 키를 누른 채 클릭하여 창 라벨 편집",
+  "Move to beginning of {window}": "{window} 맨 앞으로 이동",
+  "Move to end of {window}": "{window} 맨 뒤로 이동"
 }

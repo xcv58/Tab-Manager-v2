@@ -2,10 +2,13 @@ import { toggleStandaloneWindow } from './standaloneWindow'
 import { browser, popupURL } from 'libs'
 import TabHistory from 'background/TabHistory'
 import TabCountIcon from 'background/TabCountIcon'
+import { registerWindowLabelActions } from 'background/windowLabels'
 import { setBrowserIcon } from 'libs/verify'
+import actions from 'libs/actions'
 
 const history = new TabHistory()
 new TabCountIcon()
+const saveWindowLabel = registerWindowLabelActions(browser)
 void setBrowserIcon().catch(() => {})
 const runCommand = async (command: string) => {
   if (command === 'OPEN-IN-NEW-TAB')
@@ -32,6 +35,8 @@ browser.runtime.onMessage.addListener((request: any, sender: any) => {
     (sender.url && !sender.url.startsWith(browser.runtime.getURL('')))
   )
     return undefined
+  if (request?.action === actions.saveWindowLabel)
+    return saveWindowLabel?.(request)
   if (
     !['OPEN-IN-NEW-TAB', 'TOGGLE-POPUP', 'LAST-ACTIVE-TAB'].includes(
       request?.action,

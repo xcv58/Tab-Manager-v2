@@ -4,6 +4,7 @@ import { useTranslation } from 'components/hooks/useTranslation'
 import { reaction } from 'mobx'
 import App from 'components/App'
 import { setPopupModeOverride } from 'libs/popupMode'
+import { DISMISS_WINDOW_LABEL_EDITOR } from 'libs/windowLabel'
 import { store } from 'components/hooks/useStore'
 import { addDemoTab, getDemoState, subscribeDemo } from './demo/browser'
 import '../css/popup.css'
@@ -118,8 +119,14 @@ window.addEventListener('message', (event) => {
     viewRequestId = event.data.viewRequestId
     setView(event.data.view)
   }
-  if (event.data?.type === 'demo:add-tab')
-    void addDemoTab().catch(sendActionError)
+  if (
+    event.data?.type === 'demo:outside-workspace' ||
+    event.data?.type === 'demo:add-tab'
+  ) {
+    document.dispatchEvent(new Event(DISMISS_WINDOW_LABEL_EDITOR))
+    if (event.data.type === 'demo:add-tab')
+      void addDemoTab().catch(sendActionError)
+  }
 })
 
 function DemoError() {

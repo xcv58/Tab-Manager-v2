@@ -22,6 +22,7 @@ export default observer((props: WinProps) => {
   // Only subscribe to the count while the overlay is mounted; the normal
   // title already observes it independently.
   const count = dragStore.dragging ? win.tabs.length : 0
+  const label = dragStore.dragging ? win.label : ''
   const messages = { one: '{count} tab', other: '{count} tabs' }
   const translation = dragStore.dragging ? getTranslation() : null
   const fullCount = translation?.plural(count, messages) ?? ''
@@ -30,8 +31,12 @@ export default observer((props: WinProps) => {
       count: translation.formatCompactNumber(count),
     }) ?? ''
   const overlayStyle = {
-    '--window-header-full-count-width': `calc(${Math.max(8, fullCount.length)}ch + 1rem)`,
-    '--window-header-compact-count-width': `calc(${Math.max(8, compactCount.length)}ch + 1rem)`,
+    '--window-header-full-count-width': label
+      ? 'min(34cqw, 9rem)'
+      : `calc(${Math.max(8, fullCount.length)}ch + 1rem)`,
+    '--window-header-compact-count-width': label
+      ? 'min(34cqw, 9rem)'
+      : `calc(${Math.max(8, compactCount.length)}ch + 1rem)`,
   } as CSSProperties
   return (
     <div
@@ -63,13 +68,22 @@ export default observer((props: WinProps) => {
               color: primaryText,
             }}
           >
-            <span className="sr-only">{fullCount}</span>
-            <span aria-hidden="true" className="window-header-full-count">
-              {fullCount}
-            </span>
-            <span aria-hidden="true" className="window-header-compact-count">
-              {compactCount}
-            </span>
+            {label ? (
+              <bdi className="block truncate">{label}</bdi>
+            ) : (
+              <>
+                <span className="sr-only">{fullCount}</span>
+                <span aria-hidden="true" className="window-header-full-count">
+                  {fullCount}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="window-header-compact-count"
+                >
+                  {compactCount}
+                </span>
+              </>
+            )}
           </span>
           <div
             aria-hidden="true"

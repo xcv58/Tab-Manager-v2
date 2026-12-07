@@ -71,6 +71,23 @@ export default observer(function SettingsPopupPreview({
   }, [settings])
   useEffect(sendPreferences, [sendPreferences])
   useEffect(() => {
+    // Pointer and focus events in Settings do not reach the sample popup.
+    const notifyOutsidePreview = (event: Event) => {
+      const frame = frameRef.current
+      if (!frame || event.target === frame) return
+      frame.contentWindow?.postMessage(
+        { type: 'settings-preview:outside-workspace' },
+        window.location.origin,
+      )
+    }
+    document.addEventListener('pointerdown', notifyOutsidePreview, true)
+    document.addEventListener('focusin', notifyOutsidePreview)
+    return () => {
+      document.removeEventListener('pointerdown', notifyOutsidePreview, true)
+      document.removeEventListener('focusin', notifyOutsidePreview)
+    }
+  }, [])
+  useEffect(() => {
     const onState = (event: MessageEvent) => {
       if (
         event.source !== frameRef.current?.contentWindow ||

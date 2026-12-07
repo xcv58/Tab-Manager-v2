@@ -902,6 +902,7 @@ export default class ActionStore {
             section: 'Groups · Add to group',
             aliases: [
               parentTitle,
+              parent.label && getWindowLabel({ tabs: parent.tabs }, t),
               t(group.color),
               group.collapsed && t('Collapsed'),
             ]
@@ -930,9 +931,11 @@ export default class ActionStore {
             this.destinationEdge === 'beginning'
               ? 'Windows · Move to beginning'
               : 'Windows · Move to end',
-          aliases: win.tabs
-            .slice(0, 3)
-            .map((tab) => tab.url)
+          aliases: [
+            win.label && getWindowLabel({ tabs: win.tabs }, t),
+            ...win.tabs.slice(0, 3).map((tab) => tab.url),
+          ]
+            .filter(Boolean)
             .join(' '),
           disabledReason:
             moveReason ||

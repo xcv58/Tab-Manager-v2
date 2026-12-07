@@ -508,6 +508,16 @@ test.describe('The Extension page should', () => {
       .fill('Design review')
     await expect(frame.getByTestId('tab-row-9304')).toBeVisible()
     await frame.getByRole('combobox', { name: 'Search tabs or URLs' }).fill('')
+
+    await frame.getByRole('button', { name: 'Window actions' }).first().click()
+    await frame
+      .getByRole('menuitem', { name: 'Add window label' })
+      .press('Enter')
+    const label = frame.getByRole('textbox', { name: 'Window label' })
+    await label.fill('Unsaved preview label')
+    await settings.getByRole('textbox', { name: 'Search settings' }).click()
+    await expect(label).toBeHidden()
+
     // Search dismisses its own result list first; a toolbar control supplies
     // an unhandled Escape to the enclosing Settings dialog.
     await frame

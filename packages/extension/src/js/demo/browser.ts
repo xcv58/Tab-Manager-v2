@@ -13,6 +13,8 @@ import {
 } from './fixtures'
 import { readDemoPreferences, saveDemoPreferences } from './preferences'
 import { previewWindows } from 'components/Toolbar/SettingsPreviewData'
+import { registerWindowLabelActions } from 'background/windowLabels'
+import actions from 'libs/actions'
 import { normalizeLanguagePreference } from 'libs/language'
 import {
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
@@ -116,6 +118,8 @@ const localData: Record<string, unknown> = {
   lastFocusedWindowId: currentWindowId,
   tabHistory: clone(tabHistory),
 }
+const sessionData: Record<string, unknown> = {}
+const sessionStorageChanged = new DemoEvent()
 const syncData: Record<string, unknown> = {
   autoFocusSearch: false,
   searchHistory: true,
@@ -145,7 +149,7 @@ export const getDemoSnapshot = () =>
     windows,
     groups: Array.from(groups.values()),
     history,
-    storage: { local: localData, sync: syncData },
+    storage: { local: localData, sync: syncData, session: sessionData },
   })
 
 export const subscribeDemo = (listener: () => void) => {
@@ -418,6 +422,14 @@ const pickStorageKeys = (data: Record<string, unknown>, keys: string[]) =>
     return result
   }, {})
 
+const emitStorageChanges = (
+  changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+  area: string,
+) => {
+  browser.storage.onChanged.emit(changes, area)
+  if (area === 'session') sessionStorageChanged.emit(changes)
+}
+
 const createStorage = (data: Record<string, unknown>, area: string) => ({
   get: async (keys?: string | string[] | Record<string, unknown> | null) => {
     if (keys == null) return clone(data)
@@ -439,7 +451,7 @@ const createStorage = (data: Record<string, unknown>, area: string) => ({
     })
     if (Object.keys(changes).length) {
       if (area === 'sync' && !settingsPreview) saveDemoPreferences(data)
-      browser.storage.onChanged.emit(changes, area)
+      emitStorageChanges(changes, area)
       if (changes.demoWebsiteIconAccess || changes.showTabIcon)
         iconListeners.forEach((listener) => listener())
       notify()
@@ -454,7 +466,7 @@ const createStorage = (data: Record<string, unknown>, area: string) => ({
     })
     if (Object.keys(changes).length) {
       if (area === 'sync' && !settingsPreview) saveDemoPreferences(data)
-      browser.storage.onChanged.emit(changes, area)
+      emitStorageChanges(changes, area)
       notify()
     }
   },
@@ -470,7 +482,7 @@ const createStorage = (data: Record<string, unknown>, area: string) => ({
     })
     if (Object.keys(changes).length) {
       if (area === 'sync' && !settingsPreview) saveDemoPreferences(data)
-      browser.storage.onChanged.emit(changes, area)
+      emitStorageChanges(changes, area)
       notify()
     }
   },
@@ -551,6 +563,10 @@ const browser = {
   storage: {
     local: createStorage(localData, 'local'),
     sync: createStorage(syncData, 'sync'),
+    session: {
+      ...createStorage(sessionData, 'session'),
+      onChanged: sessionStorageChanged,
+    },
     onChanged: new DemoEvent(),
   },
   tabs: {
@@ -1091,7 +1107,11 @@ const browser = {
     sendMessage: async (request: {
       action?: string
       tabs?: Array<{ id: number; pinned?: boolean }>
+      windowId?: number
+      label?: string
     }) => {
+      if (request.action === actions.saveWindowLabel)
+        return saveWindowLabel?.(request)
       if (request.action === 'CREATE-WINDOW') {
         if (!request.tabs?.length) return
         request.tabs.forEach((tab) => requireTab(tab.id))
@@ -1138,6 +1158,8 @@ const browser = {
     > => [],
   },
 }
+
+const saveWindowLabel = registerWindowLabelActions(browser)
 
 const createEmptyWindow = (properties: Partial<DemoWindow> = {}) => {
   const win = {

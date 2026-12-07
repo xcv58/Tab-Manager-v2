@@ -712,5 +712,13 @@
   "Could not check the drag destination. Try the drop again": "無法檢查拖放目標。請重新拖放",
   "Nest branch · {count} tabs": {
     "other": "將分支移為此分頁的下層（共 {count} 個分頁）"
-  }
+  },
+  "Window label": "視窗標籤",
+  "Add window label": "新增視窗標籤",
+  "Rename window label": "重新命名視窗標籤",
+  "Save window label": "儲存視窗標籤",
+  "Could not save the window label. Try again.": "無法儲存視窗標籤。請再試一次。",
+  "{modifier}-click to edit the window label": "按住 {modifier} 鍵點擊以編輯視窗標籤",
+  "Move to beginning of {window}": "移到 {window} 的開頭",
+  "Move to end of {window}": "移到 {window} 的結尾"
 }

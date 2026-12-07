@@ -889,6 +889,7 @@ test.describe('The Extension page should', () => {
     expect(after.x).toBeLessThan(closeRect.x)
 
     await actions.click()
+    const rename = page.getByRole('menuitem', { name: 'Add window label' })
     const sort = page.getByRole('menuitem', {
       name: 'Sort tabs',
       exact: true,
@@ -908,6 +909,8 @@ test.describe('The Extension page should', () => {
     await expect(
       page.getByRole('menuitem', { name: /^Move .*selected .*to/ }).last(),
     ).toBeDisabled()
+    await expect(rename).toBeFocused()
+    await page.keyboard.press('ArrowDown')
     await expect(sort).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(reload).toBeFocused()
@@ -920,10 +923,54 @@ test.describe('The Extension page should', () => {
       page.getByRole('menuitem', { name: 'Close this window' }),
     ).toBeFocused()
     await page.keyboard.press('ArrowDown')
-    await expect(sort).toBeFocused()
+    await expect(rename).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toBeHidden()
     await expect(actions).toBeFocused()
+
+    await actions.click()
+    await rename.click()
+    const input = windowTitle.getByRole('textbox', { name: 'Window label' })
+    await expect(input).toBeFocused()
+    await input.fill('Draft window label')
+    await input.dispatchEvent('keydown', { key: 'Escape', isComposing: true })
+    await input.dispatchEvent('keyup', { key: 'Escape', isComposing: false })
+    await expect(input).toHaveValue('Draft window label')
+
+    await page.keyboard.press('Tab')
+    const save = windowTitle.getByRole('button', { name: 'Save window label' })
+    await expect(save).toBeFocused()
+    await page.keyboard.press('d')
+    await page.keyboard.press('d')
+    await expect(save).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(input).toBeHidden()
+    await expect(actions).toBeFocused()
+
+    await actions.click()
+    await rename.click()
+    await input.fill('Window label review')
+    await page.keyboard.down('Enter')
+    try {
+      await page.keyboard.down('Enter')
+      await expect(input).toBeFocused()
+      await expect(input).toHaveValue('Window label review')
+    } finally {
+      await page.keyboard.up('Enter')
+    }
+    await expect(
+      windowTitle.getByRole('button', { name: /^Window label review · / }),
+    ).toBeVisible()
+    await expect(actions).toBeFocused()
+    await expect(page.getByRole('menu')).toBeHidden()
+
+    await actions.click()
+    await page.getByRole('menuitem', { name: 'Rename window label' }).click()
+    await input.fill('')
+    await save.click()
+    await expect(
+      windowTitle.getByRole('button', { name: /^\d+ tabs?$/ }),
+    ).toBeVisible()
   })
 
   test('render settings control atoms', async () => {
