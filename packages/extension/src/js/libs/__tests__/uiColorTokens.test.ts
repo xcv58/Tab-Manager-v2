@@ -49,11 +49,11 @@ describe('uiColorTokens', () => {
     expect(contrastTokens.activeIndicatorSecondary).toBe(
       'rgba(199, 214, 237, 0.68)',
     )
-    expect(defaultTokens.highlightedBackground).toBe('#425770')
-    expect(contrastTokens.highlightedBackground).toBe('#465d76')
-    expect(defaultTokens.highlightedHoverBackground).toBe('#465d76')
-    expect(contrastTokens.highlightedHoverBackground).toBe('#506a86')
-    expect(contrastTokens.selectedBackground).toBe('#536d8a')
+    expect(defaultTokens.highlightedBackground).toBe('#314259')
+    expect(contrastTokens.highlightedBackground).toBe('#374b64')
+    expect(defaultTokens.highlightedHoverBackground).toBe('#354861')
+    expect(contrastTokens.highlightedHoverBackground).toBe('#3c526e')
+    expect(contrastTokens.selectedBackground).toBe('#3e5470')
     expect(defaultTokens.hoverBackground).toBe('#1f2937')
     expect(contrastTokens.hoverBackground).toBe('#1f2937')
   })
@@ -67,15 +67,9 @@ describe('uiColorTokens', () => {
       'rgba(26, 115, 232, 0.11)',
     )
     expect(lightTokens.selectedBackground).toBe('rgba(26, 115, 232, 0.14)')
-    expect(darkContrastTokens.highlightedBackground).toBe(
-      'rgba(181, 199, 230, 0.24)',
-    )
-    expect(darkContrastTokens.highlightedHoverBackground).toBe(
-      'rgba(181, 199, 230, 0.27)',
-    )
-    expect(darkContrastTokens.selectedBackground).toBe(
-      'rgba(181, 199, 230, 0.3)',
-    )
+    expect(darkContrastTokens.highlightedBackground).toBe('#414b58')
+    expect(darkContrastTokens.highlightedHoverBackground).toBe('#46515f')
+    expect(darkContrastTokens.selectedBackground).toBe('#485260')
   })
 
   it('restores the exact classic focused-window shadow while keeping unfocused windows flat', () => {

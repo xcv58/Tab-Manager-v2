@@ -75,8 +75,8 @@ exports[`Tabs render correct components 1`] = `
             class="w-full min-w-0 overflow-hidden truncate"
           />
           <div
-            class="w-full overflow-hidden truncate text-xs opacity-75 transition-colors group-hover:opacity-100 group-hover:text-gray-900"
-            style="color: rgb(100, 116, 139);"
+            class="w-full overflow-hidden truncate text-xs transition-colors group-hover:opacity-100 opacity-90 group-hover:text-gray-900"
+            style="color: rgb(83, 100, 124);"
           />
         </button>
         <div
@@ -254,8 +254,8 @@ exports[`Tabs render correct components 1`] = `
             class="w-full min-w-0 overflow-hidden truncate"
           />
           <div
-            class="w-full overflow-hidden truncate text-xs opacity-75 transition-colors group-hover:opacity-100 group-hover:text-gray-900"
-            style="color: rgb(100, 116, 139);"
+            class="w-full overflow-hidden truncate text-xs transition-colors group-hover:opacity-100 opacity-90 group-hover:text-gray-900"
+            style="color: rgb(83, 100, 124);"
           />
         </button>
         <div

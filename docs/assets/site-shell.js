@@ -15,8 +15,7 @@
       Language: '语言',
       'Choose language': '选择语言',
       'Main navigation': '主导航',
-      'Open menu': '打开菜单',
-      'Close menu': '关闭菜单',
+      Menu: '菜单',
       'Tab Manager v2 logo': 'Tab Manager v2 标志',
     },
     'zh-Hant': {
@@ -29,8 +28,7 @@
       Language: '語言',
       'Choose language': '選擇語言',
       'Main navigation': '主導覽',
-      'Open menu': '開啟選單',
-      'Close menu': '關閉選單',
+      Menu: '選單',
       'Tab Manager v2 logo': 'Tab Manager v2 標誌',
     },
   }
@@ -198,15 +196,6 @@
     const selector = document.getElementById('language-selector')
     if (selector) selector.value = language
     localizeHeader()
-    const menuToggle = document.getElementById('site-menu-toggle')
-    if (menuToggle) {
-      const label =
-        menuToggle.getAttribute('aria-expanded') === 'true'
-          ? text('Close menu', '关闭菜单', '關閉選單')
-          : text('Open menu', '打开菜单', '開啟選單')
-      menuToggle.setAttribute('aria-label', label)
-      menuToggle.title = label
-    }
     const toggle = document.getElementById('theme-toggle')
     if (toggle) {
       toggle.hidden = false
@@ -331,45 +320,51 @@
   }
   applyPreferences()
 
-  function initializeHeaderMenu({ header, control, panel, breakpoint, label }) {
-    if (!header || !control || !panel) return
-    const phone = window.matchMedia(`(max-width: ${breakpoint}px)`)
+  function initializeHeaderMenu({ header, menu, control, panel }) {
+    const compactViewport = window.matchMedia('(max-width: 65.625em)')
     let lastHeaderFocus = null
-    let compact = false
-    let initialized = false
+    let compact
+    let waitingForMenuInteraction = false
     const desktopFits = () => {
       const logo = header.querySelector('.logo')
       const appearance = header.querySelector('.theme-toggle')
       if (!logo || !appearance) return true
+      const wasOpen = menu.open
       header.setAttribute('data-menu-measuring', '')
+      menu.open = true
       const needed =
         logo.getBoundingClientRect().width +
         panel.getBoundingClientRect().width +
-        appearance.getBoundingClientRect().width +
+        parseFloat(getComputedStyle(appearance).width) +
         32 // Two 16px gaps in the full desktop row.
       const available = header.getBoundingClientRect().width
+      menu.open = wasOpen
       header.removeAttribute('data-menu-measuring')
       return needed <= available
     }
-    const isOpen = () => compact && !panel.hidden
-    const setOpen = (open) => {
-      panel.hidden = compact && !open
-      control.setAttribute('aria-expanded', String(compact && open))
-      control.setAttribute('aria-label', label(compact && open))
-      control.title = control.getAttribute('aria-label')
-      if (!open)
-        panel.querySelectorAll('details[open]').forEach((details) => {
-          details.open = false
-        })
-    }
+    const isOpen = () => compact && menu.open
     const close = (returnFocus = false) => {
-      const wasOpen = isOpen()
-      setOpen(false)
-      if (wasOpen && returnFocus) control.focus({ preventScroll: true })
+      if (!isOpen()) return
+      menu.open = false
+      panel.querySelectorAll('details[open]').forEach((details) => {
+        details.open = false
+      })
+      if (returnFocus) control.focus({ preventScroll: true })
     }
     const sync = (reset = false) => {
-      const nextCompact = phone.matches || !desktopFits()
-      if (initialized && nextCompact === compact && !reset) return
+      // The fallback menu may already have a pointer or keyboard interaction.
+      const viewportIsCompact = compactViewport.matches
+      waitingForMenuInteraction =
+        !viewportIsCompact &&
+        compact !== false &&
+        (menu.open || control.matches(':active'))
+      const nextCompact =
+        viewportIsCompact || waitingForMenuInteraction || !desktopFits()
+      if (nextCompact === compact) {
+        if (reset) close(panel.contains(document.activeElement))
+        return
+      }
+      const wasInitialized = compact !== undefined
       // CSS may hide the focused link before the media-query event reaches us.
       const active =
         document.activeElement === document.body
@@ -378,21 +373,19 @@
       const panelFocused = !!active && panel.contains(active)
       const menuFocused = active === control
       compact = nextCompact
-      initialized = true
       header.toggleAttribute('data-menu-compact', compact)
-      control.hidden = !compact
-      setOpen(false)
-      // Match the visible reading order while retaining one set of native links.
-      if (compact) {
-        if (header.lastElementChild !== panel) header.append(panel)
-      } else if (panel.nextElementSibling !== control)
-        header.insertBefore(panel, control)
-      if (compact && panelFocused) control.focus({ preventScroll: true })
-      else if (!compact && (panelFocused || menuFocused)) {
-        const destination = panelFocused
-          ? active
-          : panel.querySelector('a, summary, select, button')
-        destination?.focus({ preventScroll: true })
+      // The native menu may already be in use before initialization.
+      if (!compact) {
+        menu.open = true
+        if (menuFocused || panelFocused) {
+          const destination = panelFocused
+            ? active
+            : panel.querySelector('a, summary, select, button')
+          destination?.focus({ preventScroll: true })
+        }
+      } else if (wasInitialized) {
+        close()
+        if (panelFocused) control.focus({ preventScroll: true })
       }
     }
     header.addEventListener('focusin', (event) => {
@@ -414,7 +407,6 @@
       },
       true,
     )
-    control.addEventListener('click', () => setOpen(!isOpen()))
     document.addEventListener('click', (event) => {
       if (!header.contains(event.target)) close()
     })
@@ -433,7 +425,8 @@
       (event) => {
         if (event.key !== 'Escape' || !isOpen()) return
         // Let the existing language disclosure handle its own first Escape.
-        if (event.target.closest?.('details[open]')) return
+        const disclosure = event.target.closest?.('details[open]')
+        if (disclosure && disclosure !== menu) return
         event.preventDefault()
         close(true)
       },
@@ -475,7 +468,13 @@
         sync()
       })
     }
-    phone.addEventListener('change', scheduleSync)
+    const resumeAfterMenuInteraction = () => {
+      if (waitingForMenuInteraction && !menu.open) scheduleSync()
+    }
+    menu.addEventListener('toggle', resumeAfterMenuInteraction)
+    document.addEventListener('pointerup', resumeAfterMenuInteraction, true)
+    document.addEventListener('pointercancel', resumeAfterMenuInteraction, true)
+    compactViewport.addEventListener('change', scheduleSync)
     window.addEventListener('resize', scheduleSync)
     document.addEventListener('site:language-change', scheduleSync)
     document.fonts?.ready.then(scheduleSync)
@@ -491,24 +490,21 @@
     })
     header.setAttribute('data-header-ready', '')
     sync()
+    header.setAttribute('data-menu-ready', '')
   }
 
   function ready() {
     const header = document.querySelector('.site-header')
+    const menu = header?.querySelector('.site-menu')
     const menuToggle = document.getElementById('site-menu-toggle')
     const navigation = document.getElementById('site-navigation')
-    if (header && menuToggle && navigation) {
+    if (header && menu && menuToggle && navigation) {
       initializeHeaderMenu({
         header,
+        menu,
         control: menuToggle,
         panel: navigation,
-        breakpoint: 1050,
-        label: (open) =>
-          open
-            ? text('Close menu', '关闭菜单', '關閉選單')
-            : text('Open menu', '打开菜单', '開啟選單'),
       })
-      header.setAttribute('data-menu-ready', '')
     }
     updateControls()
     document.getElementById('theme-toggle')?.addEventListener('click', () => {
@@ -518,7 +514,10 @@
       button.addEventListener('click', () => setTheme('system'))
     })
     const selector = document.getElementById('language-selector')
-    selector?.addEventListener('change', () => setLanguage(selector.value))
+    if (selector) {
+      selector.addEventListener('change', () => setLanguage(selector.value))
+      selector.disabled = false
+    }
     document.addEventListener('click', (event) => {
       if (!(event.target instanceof Element)) return
       const link = event.target.closest('a[href]')

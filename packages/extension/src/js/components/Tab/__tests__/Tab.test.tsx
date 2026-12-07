@@ -291,7 +291,7 @@ describe('Tab', () => {
       })
     })
 
-    expect(row).toHaveStyle({ backgroundColor: '#506a86' })
+    expect(row).toHaveStyle({ backgroundColor: '#3c526e' })
 
     act(() => {
       runInAction(() => {
@@ -299,7 +299,7 @@ describe('Tab', () => {
       })
     })
 
-    expect(row).toHaveStyle({ backgroundColor: '#465d76' })
+    expect(row).toHaveStyle({ backgroundColor: '#374b64' })
 
     act(() => {
       runInAction(() => {
@@ -308,6 +308,6 @@ describe('Tab', () => {
       })
     })
 
-    expect(row).toHaveStyle({ backgroundColor: '#536d8a' })
+    expect(row).toHaveStyle({ backgroundColor: '#3e5470' })
   })
 })

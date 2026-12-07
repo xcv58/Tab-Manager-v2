@@ -1,6 +1,8 @@
 import type { UiPreset } from 'stores/UserStore'
 
 const MODERN = 'modern'
+const classicLightDuplicateText = '#991b1b'
+const classicDarkDuplicateText = '#ffedf1'
 
 export const getUiColorTokens = (
   isDarkMode: boolean,
@@ -21,8 +23,8 @@ export const getUiColorTokens = (
           headerSurface: classicSurface,
           mutedText: increaseContrast ? '#cbd5e1' : '#9ca3af',
           primaryText: '#eef1f5',
-          duplicateTitle: '#f87171',
-          duplicateUrl: '#fecaca',
+          duplicateTitle: classicDarkDuplicateText,
+          duplicateUrl: classicDarkDuplicateText,
           toolbarShellBackground: classicSurface,
           toolbarShellBorderColor: increaseContrast
             ? 'rgba(238, 241, 245, 0.34)'
@@ -51,8 +53,8 @@ export const getUiColorTokens = (
           headerSurface: classicSurface,
           mutedText: increaseContrast ? '#334155' : '#64748b',
           primaryText: '#111827',
-          duplicateTitle: '#f87171',
-          duplicateUrl: '#fca5a5',
+          duplicateTitle: classicLightDuplicateText,
+          duplicateUrl: classicLightDuplicateText,
           toolbarShellBackground: classicSurface,
           toolbarShellBorderColor: increaseContrast
             ? 'rgba(15, 23, 42, 0.28)'
@@ -176,22 +178,22 @@ export const getTabRowColorTokens = (
           : '#edf5ff',
       highlightedBackground: isDarkMode
         ? increaseContrast
-          ? '#465d76'
-          : '#425770'
+          ? '#374b64'
+          : '#314259'
         : increaseContrast
           ? '#d9ebff'
           : '#e0eeff',
       highlightedHoverBackground: isDarkMode
         ? increaseContrast
-          ? '#506a86'
-          : '#465d76'
+          ? '#3c526e'
+          : '#354861'
         : increaseContrast
           ? '#cfe4ff'
           : '#daeaff',
       selectedBackground: isDarkMode
         ? increaseContrast
-          ? '#536d8a'
-          : '#4c6480'
+          ? '#3e5470'
+          : '#364a64'
         : increaseContrast
           ? '#bed9ff'
           : '#d4e7ff',
@@ -224,22 +226,22 @@ export const getTabRowColorTokens = (
         : 'rgba(15, 23, 42, 0.04)',
     highlightedBackground: isDarkMode
       ? increaseContrast
-        ? 'rgba(181, 199, 230, 0.24)'
-        : 'rgba(181, 199, 230, 0.14)'
+        ? '#414b58'
+        : '#39424e'
       : increaseContrast
         ? 'rgba(26, 115, 232, 0.13)'
         : 'rgba(26, 115, 232, 0.08)',
     highlightedHoverBackground: isDarkMode
       ? increaseContrast
-        ? 'rgba(181, 199, 230, 0.27)'
-        : 'rgba(181, 199, 230, 0.17)'
+        ? '#46515f'
+        : '#3d4755'
       : increaseContrast
         ? 'rgba(26, 115, 232, 0.16)'
         : 'rgba(26, 115, 232, 0.11)',
     selectedBackground: isDarkMode
       ? increaseContrast
-        ? 'rgba(181, 199, 230, 0.3)'
-        : 'rgba(181, 199, 230, 0.2)'
+        ? '#485260'
+        : '#414a58'
       : increaseContrast
         ? 'rgba(26, 115, 232, 0.2)'
         : 'rgba(26, 115, 232, 0.14)',
