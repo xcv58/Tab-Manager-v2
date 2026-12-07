@@ -169,6 +169,32 @@ for (const activationKey of ['Enter', 'Alt+Shift+G']) {
   )
 }
 
+test('shows the saved group name and color without a browser update event', async () => {
+  await page.addInitScript(() => {
+    const browser = (globalThis as { browser?: typeof chrome }).browser
+    const event = browser?.tabGroups?.onUpdated ?? chrome.tabGroups.onUpdated
+    event.addListener = () => {}
+  })
+  await page.reload()
+  await select(0)
+  await select(1)
+  await page.keyboard.press('Alt+Shift+G')
+
+  const dialog = page.getByTestId('create-group-dialog')
+  await dialog.getByRole('textbox', { name: 'Group name' }).fill('Project tabs')
+  await dialog.getByRole('button', { name: 'purple', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Create group' }).click()
+  await expect(dialog).toBeHidden()
+
+  const groupId = await page.evaluate(
+    async (tabId) => (await chrome.tabs.get(tabId)).groupId,
+    ids[0],
+  )
+  const label = page.getByTestId(`tab-group-title-${groupId}`)
+  await expect(label).toHaveText('Project tabs')
+  await expect(label).toHaveCSS('background-color', 'rgb(147, 52, 230)')
+})
+
 test('keeps the command palette focus trapped after canceling Create Group', async () => {
   await select(0)
   await select(1)

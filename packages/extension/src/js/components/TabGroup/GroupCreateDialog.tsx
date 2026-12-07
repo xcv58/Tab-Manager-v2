@@ -78,10 +78,11 @@ export default function GroupCreateDialog({
       // Reuse the native group if saving its properties needs a retry.
       const title = name.trim()
       if (title || color) {
-        await tabGroupStore.updateTabGroup(createdId, {
+        const updated = await tabGroupStore.updateTabGroup(createdId, {
           ...(title && { title }),
           ...(color && { color }),
         })
+        if (updated) tabGroupStore.onTabGroup(updated)
       }
 
       actionStore.closeGroupCreation(true)
