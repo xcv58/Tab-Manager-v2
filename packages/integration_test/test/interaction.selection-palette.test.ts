@@ -247,6 +247,61 @@ test('dismisses held tab details before opening Create Group', async () => {
   await expect(row(1).getByRole('checkbox')).toBeChecked()
 })
 
+test('dismisses the group actions menu and editor before opening Create Group', async () => {
+  const groupId = await page.evaluate(async (tabIds) => {
+    const { windowId } = await chrome.tabs.get(tabIds[0])
+    return chrome.tabs.group({ tabIds, createProperties: { windowId } })
+  }, ids)
+  await select(0)
+  await select(1)
+  const header = page.getByTestId(`tab-group-header-${groupId}`)
+  const menu = page.getByTestId(`group-actions-menu-${groupId}`)
+  const dialog = page.getByTestId('create-group-dialog')
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+
+  await header.click({ button: 'right' })
+  await expect(
+    menu.getByRole('menuitem', { name: 'Collapse group' }),
+  ).toBeFocused()
+  await page.keyboard.press('Alt+Shift+G')
+  await expect(name).toBeFocused()
+  await expect(menu).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(header).toBeFocused()
+
+  await header.click({ button: 'right' })
+  await page.getByTestId(`tab-group-menu-rename-${groupId}`).click()
+  const editorName = page.getByTestId(`tab-group-editor-title-${groupId}`)
+  await expect(editorName).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(editorName).not.toBeFocused()
+  await page.keyboard.press('Alt+Shift+G')
+  await expect(name).toBeFocused()
+  await expect(editorName).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(editorName).toBeHidden()
+})
+
+test('restores workspace focus on Create Group cancel when the originating tab closes', async () => {
+  await select(0)
+  await select(1)
+  await row(0).focus()
+  await page.keyboard.press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  await expect(
+    dialog.getByRole('textbox', { name: 'Group name' }),
+  ).toBeFocused()
+
+  await page.evaluate((tabId) => chrome.tabs.remove(tabId), ids[0])
+  await expect(row(0)).toBeHidden()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(row(1)).toBeFocused()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+})
+
 test('restores the search result on Create Group cancel and falls back if it closes', async () => {
   await select(0)
   await select(1)

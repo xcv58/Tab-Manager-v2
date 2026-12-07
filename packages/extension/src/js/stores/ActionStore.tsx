@@ -170,7 +170,8 @@ export default class ActionStore {
     tabIds: number[]
     windowId: number
     fromSelectionPalette: boolean
-    searchResult: { caller: HTMLElement; key: string } | null
+    caller: HTMLElement | null
+    searchResultKey: string | undefined
     busy: boolean
   } | null = null
   destinationEdge: 'beginning' | 'end' = 'end'
@@ -354,22 +355,23 @@ export default class ActionStore {
       !tabGroupStore.canCreateGroupFromTabs(tabs)
     )
       return
-    const caller = document.activeElement
+    const active = document.activeElement
+    const caller =
+      this.menu?.element || (active instanceof HTMLElement ? active : null)
     const searchResult = caller?.closest<HTMLElement>(
       '.toolbar-search [role="option"][data-result-key]',
     )
-    const resultKey = searchResult?.dataset.resultKey
-    this.store.hoverStore.hideTooltip()
     this.groupCreation = {
       tabIds: tabs.map((tab) => tab.id),
       windowId: tabs[0].windowId,
       fromSelectionPalette: !!caller?.closest('[data-selection-palette]'),
-      searchResult:
-        resultKey && caller instanceof HTMLElement
-          ? { caller, key: resultKey }
-          : null,
+      caller,
+      searchResultKey: searchResult?.dataset.resultKey,
       busy: false,
     }
+    this.closeMenu()
+    this.closeGroupEditor()
+    this.store.hoverStore.hideTooltip()
   }
 
   setGroupCreationBusy = (busy: boolean) => {
@@ -380,28 +382,45 @@ export default class ActionStore {
     const draft = this.groupCreation
     this.groupCreation = null
     if (!draft) return
-    if (restoreFocus && draft.searchResult) {
-      const { caller, key } = draft.searchResult
-      restoreDialogFocusTarget(() => {
-        if (
-          this.groupCreation ||
-          this.paletteOpen ||
-          this.store.userStore.dialogOpen ||
-          this.store.shortcutStore.dialogOpen
-        )
-          return null
+    const { tabStore, focusStore, searchStore } = this.store
+    if (created) {
+      tabStore.unselectAll(draft.tabIds.map((id) => ({ id })))
+      if (!this.selectionPaletteOpen || !tabStore.selection.size) {
+        const paletteRestoresFocus =
+          this.paletteOpen || draft.fromSelectionPalette
+        this.closePalette(restoreFocus, draft.fromSelectionPalette)
+        if (paletteRestoresFocus) return
+      }
+    }
+    if (!restoreFocus || this.paletteOpen) return
+
+    const { caller, searchResultKey } = draft
+    restoreDialogFocusTarget(() => {
+      if (
+        this.groupCreation ||
+        this.paletteOpen ||
+        this.store.userStore.dialogOpen ||
+        this.store.shortcutStore.dialogOpen
+      )
+        return null
+      if (searchResultKey) {
         const result = document.querySelector<HTMLElement>(
-          `.toolbar-search [role="option"][data-result-key="${CSS.escape(key)}"]:not([aria-disabled="true"])`,
+          `.toolbar-search [role="option"][data-result-key="${CSS.escape(searchResultKey)}"]:not([aria-disabled="true"])`,
         )
         if (result?.contains(caller)) return caller
-        return result || this.store.searchStore.getSearchInputEl()
-      })
-    }
-    if (!created) return
-    const { tabStore } = this.store
-    tabStore.unselectAll(draft.tabIds.map((id) => ({ id })))
-    if (this.selectionPaletteOpen && tabStore.selection.size) return
-    this.closePalette(restoreFocus, draft.fromSelectionPalette)
+        return result || searchStore.getSearchInputEl()
+      }
+      if (
+        caller?.isConnected &&
+        !caller.hasAttribute('disabled') &&
+        (caller.tabIndex >= 0 || caller.hasAttribute('tabindex'))
+      )
+        return caller
+      return (
+        focusStore.focusedItem?.nodeRef?.current ||
+        searchStore.getSearchInputEl()
+      )
+    })
   }
 
   openMenu = (anchor: ActionMenuAnchor, target?: Focusable) => {
