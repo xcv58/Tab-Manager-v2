@@ -330,6 +330,9 @@ test.describe('The Extension page should', () => {
     await page.keyboard.press('j')
     await page.keyboard.press('x')
     await page.keyboard.press('Alt+Shift+G')
+    const dialog = page.getByRole('dialog', { name: 'Create group' })
+    await dialog.getByRole('textbox', { name: 'Group name' }).press('Enter')
+    await expect(dialog).toBeHidden()
     await page.waitForTimeout(700)
 
     const groupedState = await page.evaluate(async () => {

@@ -294,27 +294,6 @@ export default class FocusStore {
     this.store.tabGroupStore.ungroupTab(id)
   }
 
-  createGroupFromFocusedOrSelectedTabs = () => {
-    if (!this.canMutateTabGroups() || !this.store.tabGroupStore) {
-      return
-    }
-    const selectedTabs = this.store.tabStore.sources
-    const focusedTab = this.focusedItem instanceof Tab ? [this.focusedItem] : []
-    const tabs = Array.from(
-      new Map(
-        (selectedTabs.length ? selectedTabs : focusedTab).map((tab) => [
-          tab.id,
-          tab,
-        ]),
-      ).values(),
-    )
-    if (!this.store.tabGroupStore.canCreateGroupFromTabs(tabs)) {
-      return
-    }
-    this.store.tabGroupStore.createGroup(tabs.map((tab) => tab.id))
-    this.store.tabStore.unselectAll()
-  }
-
   _getGrid = (focusedItem: Focusable) => {
     const { windowsByColumn } = this.store.windowStore
     const grid = windowsByColumn.map((column) =>

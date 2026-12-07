@@ -57,6 +57,7 @@ export default observer((props: Props) => {
   const isDarkMode = theme.mode === 'dark'
   const isClassicUi = userStore.uiPreset === 'classic'
   const [editorAnchorEl, setEditorAnchorEl] = useState<HTMLElement | null>(null)
+  const editorInterrupted = Boolean(editorAnchorEl && actionStore.groupCreation)
   const [isHeaderHovered, setIsHeaderHovered] = useState(false)
   const [isHeaderFocusWithin, setIsHeaderFocusWithin] = useState(false)
   const [isToggleHovered, setIsToggleHovered] = useState(false)
@@ -148,6 +149,9 @@ export default observer((props: Props) => {
   useEffect(() => {
     groupRow.setNodeRef(nodeRef)
   }, [groupRow])
+  useEffect(() => {
+    if (editorInterrupted) setEditorAnchorEl(null)
+  }, [editorInterrupted])
   useEffect(() => {
     if (isFocused && nodeRef.current) {
       if (groupRow.shouldMoveDomFocus) {
@@ -437,7 +441,7 @@ export default observer((props: Props) => {
           groupId={row.groupId}
           initialColor={groupColorId}
           initialTitle={tabGroup?.title ?? ''}
-          open={Boolean(editorAnchorEl)}
+          open={Boolean(editorAnchorEl) && !editorInterrupted}
           onClose={() => setEditorAnchorEl(null)}
           onRename={(title) => {
             tabGroupStore.renameGroup(row.groupId, title)

@@ -6,6 +6,7 @@ import classNames from 'classnames'
 import { useAppTheme } from 'libs/appTheme'
 import WorkspaceMenu from './WorkspaceMenu'
 import PaletteGroupEditor from './PaletteGroupEditor'
+import GroupCreateDialog from './TabGroup/GroupCreateDialog'
 import WinList from 'components/WinList'
 import Shortcut from 'components/Shortcut'
 import Toolbar from 'components/Toolbar'
@@ -122,6 +123,9 @@ export default observer(() => {
       <DeferredContent open={actionStore.paletteOpen}>
         <CommandPalette />
       </DeferredContent>
+      {actionStore.groupCreation && (
+        <GroupCreateDialog {...actionStore.groupCreation} />
+      )}
       <DeferredContent open={userStore.dialogOpen}>
         <SettingsDialog />
       </DeferredContent>

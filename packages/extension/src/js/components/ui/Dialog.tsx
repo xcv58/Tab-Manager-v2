@@ -66,8 +66,6 @@ export default function Dialog({
     dialogRef.current = node
     setOverlayContainer(node)
   }, [])
-  const previousFocusRef = useRef<HTMLElement | null>(null)
-  const wasOpenRef = useRef(false)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const isTopmostDialog = useCallback(() => {
@@ -117,13 +115,6 @@ export default function Dialog({
     }
     dialogRef.current?.focus()
   }, [getFocusableElements])
-
-  const restoreFocus = useCallback(() => {
-    if (disableRestoreFocus) {
-      return
-    }
-    previousFocusRef.current?.focus()
-  }, [disableRestoreFocus])
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -190,39 +181,21 @@ export default function Dialog({
   )
 
   useEffect(() => {
-    if (open) {
-      if (!wasOpenRef.current) {
-        previousFocusRef.current = document.activeElement as HTMLElement
-        removeDialogFromStack(dialogRef.current)
-        if (dialogRef.current) {
-          openDialogStack.push(dialogRef.current)
-        }
-        requestAnimationFrame(() => {
-          focusInitialElement()
-        })
-      }
-      document.addEventListener('keydown', handleKeyDown)
-    } else if (wasOpenRef.current) {
-      removeDialogFromStack(dialogRef.current)
-      restoreFocus()
-    }
+    const dialogNode = dialogRef.current
+    if (!open || !dialogNode) return
 
-    wasOpenRef.current = open
+    const previousFocus = document.activeElement as HTMLElement | null
+    openDialogStack.push(dialogNode)
+    const frame = requestAnimationFrame(focusInitialElement)
+    document.addEventListener('keydown', handleKeyDown)
 
     return () => {
+      cancelAnimationFrame(frame)
+      removeDialogFromStack(dialogNode)
       document.removeEventListener('keydown', handleKeyDown)
+      if (!disableRestoreFocus) previousFocus?.focus()
     }
-  }, [focusInitialElement, handleKeyDown, open, restoreFocus])
-
-  useEffect(() => {
-    return () => {
-      removeDialogFromStack(dialogRef.current)
-      if (wasOpenRef.current) {
-        restoreFocus()
-      }
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [handleKeyDown, restoreFocus])
+  }, [disableRestoreFocus, focusInitialElement, handleKeyDown, open])
 
   const enterMs =
     typeof transitionDuration === 'number'
@@ -251,6 +224,11 @@ export default function Dialog({
             backgroundColor: 'rgba(0, 0, 0, 0.5)',
           }}
           onClick={onClose}
+          onMouseDown={(event) => event.preventDefault()}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
           aria-hidden="true"
         />
         {/* Dialog paper */}

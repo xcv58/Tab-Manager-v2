@@ -166,6 +166,14 @@ export default class ActionStore {
   failedMove: { target: PaletteMoveTarget; tabIds: number[] } | null = null
   failedSync: PaletteCommand | null = null
   groupEditorId: number | null = null
+  groupCreation: {
+    tabIds: number[]
+    windowId: number
+    fromSelectionPalette: boolean
+    caller: HTMLElement | null
+    searchResultKey: string | undefined
+    busy: boolean
+  } | null = null
   destinationEdge: 'beginning' | 'end' = 'end'
   paletteFocusTarget: HTMLElement | null = null
   paletteToolbarFocusTarget = false
@@ -185,6 +193,8 @@ export default class ActionStore {
       paletteSearchFocusTarget: false,
       failedMove: observable.ref,
       failedSync: observable.ref,
+      // Firefox must be able to clone the tab ID array for the native API.
+      groupCreation: observable.ref,
     })
     reaction(
       () => !!this.failedMove && !this.busy && !this.failedMoveMatchesSelection,
@@ -336,8 +346,85 @@ export default class ActionStore {
     this.groupEditorId = null
   }
 
+  openGroupCreation = () => {
+    const { tabStore, tabGroupStore } = this.store
+    const tabs = tabStore.sources
+    if (
+      this.groupCreation ||
+      !tabGroupStore?.canMutateGroups() ||
+      !tabGroupStore.canCreateGroupFromTabs(tabs)
+    )
+      return
+    const active = document.activeElement
+    const caller =
+      this.menu?.element || (active instanceof HTMLElement ? active : null)
+    const searchResult = caller?.closest<HTMLElement>(
+      '.toolbar-search [role="option"][data-result-key]',
+    )
+    this.groupCreation = {
+      tabIds: tabs.map((tab) => tab.id),
+      windowId: tabs[0].windowId,
+      fromSelectionPalette: !!caller?.closest('[data-selection-palette]'),
+      caller,
+      searchResultKey: searchResult?.dataset.resultKey,
+      busy: false,
+    }
+    this.closeMenu()
+    this.closeGroupEditor()
+    this.store.hoverStore.hideTooltip()
+  }
+
+  setGroupCreationBusy = (busy: boolean) => {
+    if (this.groupCreation) this.groupCreation = { ...this.groupCreation, busy }
+  }
+
+  closeGroupCreation = (created: boolean, restoreFocus = true) => {
+    const draft = this.groupCreation
+    this.groupCreation = null
+    if (!draft) return
+    const { tabStore, focusStore, searchStore } = this.store
+    if (created) {
+      tabStore.unselectAll(draft.tabIds.map((id) => ({ id })))
+      if (!this.selectionPaletteOpen || !tabStore.selection.size) {
+        const paletteRestoresFocus =
+          this.paletteOpen || draft.fromSelectionPalette
+        this.closePalette(restoreFocus, draft.fromSelectionPalette)
+        if (paletteRestoresFocus) return
+      }
+    }
+    if (!restoreFocus || this.paletteOpen) return
+
+    const { caller, searchResultKey } = draft
+    restoreDialogFocusTarget(() => {
+      if (
+        this.groupCreation ||
+        this.paletteOpen ||
+        this.store.userStore.dialogOpen ||
+        this.store.shortcutStore.dialogOpen
+      )
+        return null
+      if (searchResultKey) {
+        const result = document.querySelector<HTMLElement>(
+          `.toolbar-search [role="option"][data-result-key="${CSS.escape(searchResultKey)}"]:not([aria-disabled="true"])`,
+        )
+        if (result?.contains(caller)) return caller
+        return result || searchStore.getSearchInputEl()
+      }
+      if (
+        caller?.isConnected &&
+        !caller.hasAttribute('disabled') &&
+        (caller.tabIndex >= 0 || caller.hasAttribute('tabindex'))
+      )
+        return caller
+      return (
+        focusStore.focusedItem?.nodeRef?.current ||
+        searchStore.getSearchInputEl()
+      )
+    })
+  }
+
   openMenu = (anchor: ActionMenuAnchor, target?: Focusable) => {
-    if (this.store.dragStore.dragging || this.busy) return
+    if (this.store.dragStore.dragging || this.busy || this.groupCreation) return
     this.closePalette(false)
     this.closeGroupEditor()
     this.closeMenu()
@@ -453,12 +540,13 @@ export default class ActionStore {
     this.paletteOpen = true
   }
 
-  closePalette = (restoreFocus = true) => {
+  closePalette = (restoreFocus = true, fromSelectionDialog = false) => {
     if (this.busy) return
     const fromSelection =
-      this.selectionPaletteOpen &&
-      document.activeElement instanceof HTMLElement &&
-      !!document.activeElement.closest('[data-selection-palette]')
+      fromSelectionDialog ||
+      (this.selectionPaletteOpen &&
+        document.activeElement instanceof HTMLElement &&
+        !!document.activeElement.closest('[data-selection-palette]'))
     this.closeSelectionPalette()
     const wasOpen = this.paletteOpen
     this.paletteOpen = false
@@ -1076,8 +1164,27 @@ export default class ActionStore {
         this.query = ''
       },
     })
+    const creationTabs = count ? tabStore.sources : tab ? [tab] : []
+    const createGroupCommand: PaletteCommand = {
+      id: 'create-group',
+      icon: 'group',
+      label: count
+        ? t('Create a group from {scope}', { scope: selectedScope })
+        : t('Create a group from selected tabs'),
+      section: count ? 'Selected tabs' : 'Selection',
+      aliases: t('Create a new group from selected/focused tabs'),
+      disabledReason: !tabGroupStore?.canMutateGroups?.()
+        ? t('Tab groups are unavailable in this browser')
+        : !tabGroupStore.canCreateGroupFromTabs(creationTabs)
+          ? t('Select at least two tabs in the same window')
+          : undefined,
+      shortcut: 'Alt Shift G',
+      keepOpen: true,
+      run: this.openGroupCreation,
+    }
     const selectionControls = this.getSelectionControls(translation)
-    if (selectionOnly) return [...commands, ...selectionControls]
+    if (selectionOnly)
+      return [...commands, createGroupCommand, ...selectionControls]
     const duplicateCount = windowStore.getDuplicateTabsToRemoveCount()
     const hasTabs = windowStore.windows.some((window) => window.tabs?.length)
     if (tab) {
@@ -1326,12 +1433,6 @@ export default class ActionStore {
       : !focusedGroup
         ? t('Focus a grouped tab or group first')
         : undefined
-    const creationTabs = count ? tabStore.sources : tab ? [tab] : []
-    const createGroupReason = !tabGroupStore?.canMutateGroups?.()
-      ? t('Tab groups are unavailable in this browser')
-      : !tabGroupStore.canCreateGroupFromTabs(creationTabs)
-        ? t('Select at least two tabs in the same window')
-        : undefined
     const focusedLabel = tab
       ? t('this tab')
       : focusedItem instanceof TabGroupRow
@@ -1412,17 +1513,7 @@ export default class ActionStore {
         shortcut: 'Shift X',
         run: () => focusStore.selectWindow(),
       },
-      {
-        id: 'create-group',
-        icon: 'group',
-        label: count
-          ? t('Create a group from {scope}', { scope: selectedScope })
-          : t('Create a group from selected tabs'),
-        section: count ? 'Selected tabs' : 'Selection',
-        disabledReason: createGroupReason,
-        shortcut: 'Alt Shift G',
-        run: () => focusStore.createGroupFromFocusedOrSelectedTabs(),
-      },
+      createGroupCommand,
       {
         id: 'collapse-all',
         icon: 'collapse',

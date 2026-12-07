@@ -61,6 +61,7 @@ export const useActionMenu = (key: string, target?: Focusable) => {
   const restoreFocus = useCallback(
     () =>
       !actionStore.paletteOpen &&
+      !actionStore.groupCreation &&
       (!actionStore.menu || actionStore.menu.key === key),
     [actionStore, key],
   )

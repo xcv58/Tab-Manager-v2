@@ -21,6 +21,7 @@ const actionOrder = [
   'move-selection',
   'reload-selection',
   'pin-selection',
+  'create-group',
   'copy-selection',
   'copy-titles-selection',
   'copy-titles-urls-selection',

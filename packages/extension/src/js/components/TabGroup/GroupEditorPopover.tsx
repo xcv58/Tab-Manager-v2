@@ -5,10 +5,7 @@ import { restoreDialogFocusTarget } from 'libs/dialogFocus'
 import { observer } from 'mobx-react-lite'
 import { isImeKey } from 'libs/ime'
 import { t } from 'libs/translation'
-import {
-  CHROME_TAB_GROUP_COLOR_ORDER,
-  getChromeTabGroupColor,
-} from 'libs/chromeTabGroupColors'
+import GroupColorPicker from './GroupColorPicker'
 
 type Props = {
   anchorEl: HTMLElement | null
@@ -131,54 +128,12 @@ export default observer((props: Props) => {
           data-testid={`tab-group-editor-title-${groupId}`}
           aria-label={t('Group name')}
         />
-        <div
-          className="mt-3 grid grid-cols-9 gap-1"
-          data-testid={`tab-group-editor-colors-${groupId}`}
-          role="group"
-          aria-label={t('Group color')}
-        >
-          {CHROME_TAB_GROUP_COLOR_ORDER.map((color) => {
-            const colorMeta = getChromeTabGroupColor(color)
-            const selected = color === initialColor
-            const colorLabel = t(color)
-            return (
-              <button
-                key={color}
-                className="group-color-option relative grid aspect-square w-full place-items-center rounded-full"
-                aria-label={colorLabel}
-                aria-pressed={selected}
-                style={
-                  {
-                    '--group-color-focus': theme.palette.text.primary,
-                    '--group-color-hover': theme.palette.action.hover,
-                  } as React.CSSProperties
-                }
-                onClick={() => onRecolor(color)}
-                data-testid={`tab-group-editor-color-${groupId}-${color}`}
-                title={colorLabel}
-              >
-                <span
-                  className="pointer-events-none relative rounded-full"
-                  style={{
-                    width: 20,
-                    height: 20,
-                    backgroundColor: colorMeta.line,
-                  }}
-                >
-                  {selected && (
-                    <span
-                      className="absolute rounded-full"
-                      style={{
-                        inset: 3,
-                        border: `2px solid ${theme.palette.background.paper}`,
-                      }}
-                    />
-                  )}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <GroupColorPicker
+          selectedColor={initialColor}
+          onSelect={onRecolor}
+          colorsTestId={`tab-group-editor-colors-${groupId}`}
+          optionTestId={(color) => `tab-group-editor-color-${groupId}-${color}`}
+        />
       </div>
     </Popover>
   )

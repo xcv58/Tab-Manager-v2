@@ -108,6 +108,433 @@ test('focus shortcut returns to the caller and Clear leaves a usable base contro
   ).toBeFocused()
 })
 
+for (const activationKey of ['Enter', 'Alt+Shift+G']) {
+  test(
+    'runs Create Group from Find an action with ' + activationKey,
+    async () => {
+      const shortcutQuery = 'Create a new group from selected/focused tabs'
+      await select(0)
+      await focusActions()
+      await query().fill('group')
+      const createGroup = panel().getByRole('option', {
+        name: /^Create a group from/,
+      })
+      await expect(createGroup).toBeDisabled()
+      await expect(createGroup).toContainText(
+        'Select at least two tabs in the same window',
+      )
+
+      await query().fill(shortcutQuery)
+      await query().press(activationKey)
+      await expect(createGroup).toBeDisabled()
+      await expect(row(0).getByRole('checkbox')).toBeChecked()
+
+      await select(1)
+      await focusActions()
+      await query().fill(shortcutQuery)
+      await expect(createGroup).toBeEnabled()
+      await query().press(activationKey)
+      const dialog = page.getByRole('dialog', { name: 'Create group' })
+      const name = dialog.getByRole('textbox', { name: 'Group name' })
+      await expect(name).toBeFocused()
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(row(0).getByRole('checkbox')).toBeChecked()
+      await expect(row(1).getByRole('checkbox')).toBeChecked()
+      await expect(query()).toBeFocused()
+
+      await query().press(activationKey)
+      await name.fill('Project tabs')
+      await dialog.getByRole('button', { name: 'blue', exact: true }).click()
+      await name.press('Enter')
+      await expect
+        .poll(() =>
+          page.evaluate(async (tabIds) => {
+            const [first, second] = await Promise.all(
+              tabIds.map((tabId) => chrome.tabs.get(tabId)),
+            )
+            if (
+              first.groupId === chrome.tabGroups.TAB_GROUP_ID_NONE ||
+              first.groupId !== second.groupId
+            )
+              return null
+            const group = await chrome.tabGroups.get(first.groupId)
+            return { title: group.title, color: group.color }
+          }, ids),
+        )
+        .toEqual({ title: 'Project tabs', color: 'blue' })
+      await expect(dialog).toBeHidden()
+      await expect(panel()).toBeHidden()
+    },
+  )
+}
+
+test('shows the saved group name and color without a browser update event', async () => {
+  await page.addInitScript(() => {
+    const browser = (globalThis as { browser?: typeof chrome }).browser
+    const event = browser?.tabGroups?.onUpdated ?? chrome.tabGroups.onUpdated
+    event.addListener = () => {}
+  })
+  await page.reload()
+  await select(0)
+  await select(1)
+  await page.keyboard.press('Alt+Shift+G')
+
+  const dialog = page.getByTestId('create-group-dialog')
+  await dialog.getByRole('textbox', { name: 'Group name' }).fill('Project tabs')
+  await dialog.getByRole('button', { name: 'purple', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Create group' }).click()
+  await expect(dialog).toBeHidden()
+
+  const groupId = await page.evaluate(
+    async (tabId) => (await chrome.tabs.get(tabId)).groupId,
+    ids[0],
+  )
+  const label = page.getByTestId(`tab-group-title-${groupId}`)
+  await expect(label).toHaveText('Project tabs')
+  await expect(label).toHaveCSS('background-color', 'rgb(147, 52, 230)')
+})
+
+test('keeps the command palette focus trapped after canceling Create Group', async () => {
+  await select(0)
+  await select(1)
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Alt+k')
+  const palette = page.getByTestId('command-palette')
+  const commands = palette.getByRole('combobox', { name: 'Search commands' })
+  await commands.fill('create group')
+  await commands.press('Enter')
+  const dialog = page.getByTestId('create-group-dialog')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(palette).toBeVisible()
+  await expect(commands).toBeFocused()
+  await palette
+    .getByRole('button', { name: 'Close command palette' })
+    .press('Shift+Tab')
+  await expect(commands).toBeFocused()
+})
+
+test('returns focus to the workspace shortcut caller after creating a group', async () => {
+  await select(0)
+  await select(1)
+  await expect(query()).toBeVisible()
+  const sync = page.getByRole('button', { name: 'Sync All Windows' })
+  await sync.press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  await dialog.getByRole('textbox', { name: 'Group name' }).press('Enter')
+
+  await expect(dialog).toBeHidden()
+  await expect(panel()).toBeHidden()
+  await expect(sync).toBeFocused()
+})
+
+test('keeps Create Group focused above the workspace and preserves selection on cancel', async () => {
+  await select(0)
+  await select(1)
+  const search = page.getByRole('combobox', {
+    name: 'Search tabs or URLs',
+    exact: true,
+  })
+  await search.fill('Selection Beta')
+  await search.press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+
+  await expect(name).toBeFocused()
+  const backdrop = dialog.locator('..').locator(':scope > [aria-hidden="true"]')
+  await backdrop.click({ button: 'right', position: { x: 16, y: 16 } })
+  await expect(page.getByTestId('workspace-menu')).toBeHidden()
+  await expect(name).toBeFocused()
+  await name.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  await search.fill('')
+  await expect(row(0).getByRole('checkbox')).toBeChecked()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+})
+
+test('dismisses held tab details before opening Create Group', async () => {
+  await select(0)
+  await select(1)
+  const details = page.getByTestId('tab-details-tooltip')
+  await row(0).locator('button[aria-haspopup="dialog"]').hover()
+  await expect(details).toBeVisible()
+  await details.hover()
+
+  await page.keyboard.press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  await expect(
+    dialog.getByRole('textbox', { name: 'Group name' }),
+  ).toBeFocused()
+  await expect(details).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(row(0).getByRole('checkbox')).toBeChecked()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+})
+
+test('dismisses the group actions menu and editor before opening Create Group', async () => {
+  const groupId = await page.evaluate(async (tabIds) => {
+    const { windowId } = await chrome.tabs.get(tabIds[0])
+    return chrome.tabs.group({ tabIds, createProperties: { windowId } })
+  }, ids)
+  await select(0)
+  await select(1)
+  const header = page.getByTestId(`tab-group-header-${groupId}`)
+  const menu = page.getByTestId(`group-actions-menu-${groupId}`)
+  const dialog = page.getByTestId('create-group-dialog')
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+
+  await header.click({ button: 'right' })
+  await expect(
+    menu.getByRole('menuitem', { name: 'Collapse group' }),
+  ).toBeFocused()
+  await page.keyboard.press('Alt+Shift+G')
+  await expect(name).toBeFocused()
+  await expect(menu).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(header).toBeFocused()
+
+  await header.click({ button: 'right' })
+  await page.getByTestId(`tab-group-menu-rename-${groupId}`).click()
+  const editorName = page.getByTestId(`tab-group-editor-title-${groupId}`)
+  await expect(editorName).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(editorName).not.toBeFocused()
+  await page.keyboard.press('Alt+Shift+G')
+  await expect(name).toBeFocused()
+  await expect(editorName).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(editorName).toBeHidden()
+})
+
+test('restores workspace focus on Create Group cancel when the originating tab closes', async () => {
+  await select(0)
+  await select(1)
+  await row(0).focus()
+  await page.keyboard.press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  await expect(
+    dialog.getByRole('textbox', { name: 'Group name' }),
+  ).toBeFocused()
+
+  await page.evaluate((tabId) => chrome.tabs.remove(tabId), ids[0])
+  await expect(row(0)).toBeHidden()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(row(1)).toBeFocused()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+})
+
+test('restores the search result on Create Group cancel and falls back if it closes', async () => {
+  await select(0)
+  await select(1)
+  const search = page.getByRole('combobox', { name: 'Search tabs or URLs' })
+  await search.fill('Selection')
+  const result = page.getByTestId('search-tab-row-' + ids[1])
+  await result.click({ button: 'right' })
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(result).toBeFocused()
+
+  const dialog = page.getByTestId('create-group-dialog')
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+  const cancel = dialog.getByRole('button', { name: 'Cancel' })
+  await page.keyboard.press('Alt+Shift+G')
+  await expect(name).toBeFocused()
+  await cancel.click()
+  await expect(dialog).toBeHidden()
+  await expect(result).toBeFocused()
+  await expect(result.locator('..')).toHaveAttribute('aria-selected', 'true')
+
+  await page.keyboard.press('Alt+Shift+G')
+  await expect(name).toBeFocused()
+  await page.evaluate((tabId) => chrome.tabs.remove(tabId), ids[1])
+  await cancel.click()
+  await expect(dialog).toBeHidden()
+  await expect(search).toBeFocused()
+})
+
+test('returns focus to the toolbar after grouping from the collapsed selection handle', async () => {
+  await select(0)
+  await select(1)
+  await panel()
+    .getByRole('button', { name: /Collapse actions/ })
+    .click()
+  await panel()
+    .getByRole('button', { name: /Expand actions/ })
+    .press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  await dialog.getByRole('textbox', { name: 'Group name' }).press('Enter')
+
+  await expect(dialog).toBeHidden()
+  await expect(panel()).toBeHidden()
+  await expect(
+    page.getByRole('button', { name: 'Settings', exact: true }),
+  ).toBeFocused()
+})
+
+test('preserves the selection and can create again if the group disappears during save', async () => {
+  await page.addInitScript(() => {
+    const browser = (globalThis as { browser?: typeof chrome }).browser
+    const groups = browser?.tabGroups?.update
+      ? browser.tabGroups
+      : chrome.tabGroups
+    const update = groups.update
+    let firstUpdate = true
+    groups.update = ((
+      id: number,
+      options: chrome.tabGroups.UpdateProperties,
+      ...args: unknown[]
+    ) => {
+      if (!firstUpdate)
+        return Reflect.apply(update, groups, [id, options, ...args])
+      firstUpdate = false
+      const dissolveThenUpdate = async () => {
+        const members = await chrome.tabs.query({ groupId: id })
+        await chrome.tabs.ungroup(members.map((tab) => tab.id!))
+        return Reflect.apply(update, groups, [id, options, ...args])
+      }
+      if (typeof args[0] === 'function') {
+        void dissolveThenUpdate()
+        return
+      }
+      return dissolveThenUpdate()
+    }) as typeof update
+  })
+  await page.reload()
+  await select(0)
+  await select(1)
+  await focusActions()
+  await query().fill('create group')
+  await query().press('Enter')
+  const dialog = page.getByTestId('create-group-dialog')
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+  await name.fill('Group to keep')
+  await name.press('Enter')
+
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'This group is no longer available',
+  )
+  await expect(
+    dialog.getByRole('button', { name: 'Create group' }),
+  ).toBeEnabled()
+  await expect(name).toHaveValue('Group to keep')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row(0).getByRole('checkbox')).toBeChecked()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+
+  await query().press('Enter')
+  await name.fill('Group to keep')
+  await name.press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect
+    .poll(() =>
+      page.evaluate(async (tabId) => {
+        const tab = await chrome.tabs.get(tabId)
+        return (await chrome.tabGroups.get(tab.groupId!)).title
+      }, ids[0]),
+    )
+    .toBe('Group to keep')
+})
+
+test('keeps the selection after a grouping error and retries in the source window', async () => {
+  await page.addInitScript(() => {
+    const browser = (globalThis as { browser?: typeof chrome }).browser
+    const tabs = browser?.tabs?.group ? browser.tabs : chrome.tabs
+    const group = tabs.group
+    let firstAttempt = true
+    tabs.group = ((options: chrome.tabs.GroupOptions, ...args: unknown[]) => {
+      const tabIds = firstAttempt ? [chrome.tabs.TAB_ID_NONE] : options.tabIds
+      firstAttempt = false
+      return Reflect.apply(group, tabs, [{ ...options, tabIds }, ...args])
+    }) as typeof group
+  })
+  const sourceWindow = await page.evaluate(async (tabIds) => {
+    const window = await chrome.windows.create({
+      url: 'about:blank',
+      focused: false,
+    })
+    await chrome.tabs.move(tabIds, { windowId: window.id, index: -1 })
+    return window.id
+  }, ids)
+  await page.bringToFront()
+  await page.reload()
+  expect(
+    await page.evaluate(async () => (await chrome.windows.getCurrent()).id),
+  ).not.toBe(sourceWindow)
+
+  await select(0)
+  await select(1)
+  await focusActions()
+  await query().fill('Create a new group from selected/focused tabs')
+  await query().press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+  await name.fill('Retry these tabs')
+  await name.press('Enter')
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Could not complete this action. Please try again.',
+  )
+  await expect(row(0).getByRole('checkbox')).toBeChecked()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+  await expect(name).toHaveValue('Retry these tabs')
+
+  await name.press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect(panel()).toBeHidden()
+  await expect
+    .poll(() =>
+      page.evaluate(async (tabIds) => {
+        const tabs = await Promise.all(tabIds.map((id) => chrome.tabs.get(id)))
+        const groupId = tabs[0].groupId
+        if (
+          groupId === chrome.tabGroups.TAB_GROUP_ID_NONE ||
+          !tabs.every((tab) => tab.groupId === groupId)
+        ) {
+          return null
+        }
+        const group = await chrome.tabGroups.get(groupId)
+        return group.windowId
+      }, ids),
+    )
+    .toBe(sourceWindow)
+})
+
+test('does not pull back a selected tab moved while the group dialog is open', async () => {
+  await select(0)
+  await select(1)
+  await focusActions()
+  await query().fill('Create a new group from selected/focused tabs')
+  await query().press('Enter')
+
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
+  await expect(dialog).toBeVisible()
+  const [source, destination] = await page.evaluate(async (tabId) => {
+    const tab = await chrome.tabs.get(tabId)
+    const window = await chrome.windows.create({
+      url: 'about:blank',
+      focused: false,
+    })
+    await chrome.tabs.move(tabId, { windowId: window.id, index: -1 })
+    return [tab.windowId, window.id]
+  }, ids[1])
+  await page.bringToFront()
+
+  await dialog.getByRole('button', { name: 'Create group' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Some selected tabs moved or closed. Select the tabs again.',
+  )
+  const tabs = await page.evaluate(
+    (tabIds) => Promise.all(tabIds.map((id) => chrome.tabs.get(id))),
+    ids,
+  )
+  expect(tabs.map((tab) => tab.windowId)).toEqual([source, destination])
+  expect(tabs.every((tab) => tab.groupId === -1)).toBe(true)
+})
+
 test('searches actions, keeps native editing local and routes modifier actions from format steps', async () => {
   await select(0)
   await focusActions()

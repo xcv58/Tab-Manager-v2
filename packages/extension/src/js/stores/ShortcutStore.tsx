@@ -55,6 +55,7 @@ const settingsDialogAllowedCombos = new Set(['escape', '?', 'ctrl+/', 'ctrl+,'])
 const selectionPaletteCommandIds: Record<string, string> = {
   'ctrl+r': 'reload-selection',
   'ctrl+p': 'pin-selection',
+  'alt+shift+g': 'create-group',
   'ctrl+u': 'invert-selection',
   'ctrl+n': 'clear-selection',
   'ctrl+m': 'select-all-matching',
@@ -580,10 +581,7 @@ export default class ShortcutStore {
       ['alt+shift+g'],
       (event: Event) => {
         preventDefault(event)
-        if (!this.store.tabGroupStore?.canMutateGroups?.()) {
-          return
-        }
-        this.store.focusStore.createGroupFromFocusedOrSelectedTabs()
+        this.runPaletteCommand('create-group')
       },
       'Create a new group from selected/focused tabs',
     ],
@@ -634,6 +632,7 @@ export default class ShortcutStore {
   ) => {
     if (isImeKey(e)) return true
     if (!this.canRunShortcut(sequence || combo)) return true
+    if (this.store.actionStore?.groupCreation) return true
     // Native Safari action buttons must keep Enter and Space for activation.
     if (isSafari && element.closest?.('[data-safari-action-controls]'))
       return true
@@ -685,6 +684,14 @@ export default class ShortcutStore {
 
   willUnmount = () => Mousetrap.reset()
 
+  private runPaletteCommand = (id: string) => {
+    const { actionStore } = this.store
+    const command = actionStore
+      .getCommands({ includeSteps: false })
+      .find((item) => item.id === id)
+    if (command) void actionStore.execute(command)
+  }
+
   resume = () => {
     this.shortcuts.map(([key, func, description]) =>
       Mousetrap.bind(key, (e, combo) => {
@@ -698,10 +705,7 @@ export default class ShortcutStore {
           selectionPaletteCommandIds[combo]
         ) {
           preventDefault(e)
-          const command = this.store.actionStore
-            .getCommands({ includeSteps: false })
-            .find((item) => item.id === selectionPaletteCommandIds[combo])
-          if (command) void this.store.actionStore.execute(command)
+          this.runPaletteCommand(selectionPaletteCommandIds[combo])
           return
         }
         func(e)
