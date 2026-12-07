@@ -495,7 +495,7 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
       `[data-testid="tab-group-editor-title-${groupId}"]`,
     )
     await expectFocus(`[data-testid="tab-group-editor-title-${groupId}"]`)
-    await name.sendKeys('Edited in Firefox')
+    await name.sendKeys(Key.chord(Key.CONTROL, 'a'), 'Edited in Firefox')
     expect(await name.getAttribute('value')).toBe('Edited in Firefox')
     // Moving to a color control commits the name through the editor's blur
     // handler without depending on whether Firefox focuses clicked buttons.
