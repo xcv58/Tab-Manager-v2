@@ -87,7 +87,8 @@ export default observer((props: TabProps & { className?: string }) => {
           !nodeRef.current ||
           userStore.dialogOpen ||
           shortcutStore?.dialogOpen ||
-          actionStore?.paletteOpen
+          actionStore?.paletteOpen ||
+          actionStore?.groupCreation
         ) {
           return
         }

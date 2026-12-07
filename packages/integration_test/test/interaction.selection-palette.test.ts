@@ -202,6 +202,50 @@ test('returns focus to the workspace shortcut caller after creating a group', as
   await expect(sync).toBeFocused()
 })
 
+test('keeps Create Group focused above the workspace and preserves selection on cancel', async () => {
+  await select(0)
+  await select(1)
+  const search = page.getByRole('combobox', {
+    name: 'Search tabs or URLs',
+    exact: true,
+  })
+  await search.fill('Selection Beta')
+  await search.press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+
+  await expect(name).toBeFocused()
+  const backdrop = dialog.locator('..').locator(':scope > [aria-hidden="true"]')
+  await backdrop.click({ button: 'right', position: { x: 16, y: 16 } })
+  await expect(page.getByTestId('workspace-menu')).toBeHidden()
+  await expect(name).toBeFocused()
+  await name.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  await search.fill('')
+  await expect(row(0).getByRole('checkbox')).toBeChecked()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+})
+
+test('returns focus to the toolbar after grouping from the collapsed selection handle', async () => {
+  await select(0)
+  await select(1)
+  await panel()
+    .getByRole('button', { name: /Collapse actions/ })
+    .click()
+  await panel()
+    .getByRole('button', { name: /Expand actions/ })
+    .press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  await dialog.getByRole('textbox', { name: 'Group name' }).press('Enter')
+
+  await expect(dialog).toBeHidden()
+  await expect(panel()).toBeHidden()
+  await expect(
+    page.getByRole('button', { name: 'Settings', exact: true }),
+  ).toBeFocused()
+})
+
 test('preserves the selection and can create again if the group disappears during save', async () => {
   await page.addInitScript(() => {
     const browser = (globalThis as { browser?: typeof chrome }).browser

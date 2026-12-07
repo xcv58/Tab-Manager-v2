@@ -150,9 +150,11 @@ class DemoBoundary extends React.Component<
 }
 
 const setView = (view: 'full' | 'popup') => {
-  if (popupPreview !== (view === 'popup')) {
-    store.actionStore.closeMenu()
-    store.actionStore.closePalette(false)
+  const { actionStore } = store
+  if (popupPreview !== (view === 'popup') && !actionStore.groupCreation?.busy) {
+    actionStore.closeGroupCreation(false)
+    actionStore.closeMenu()
+    actionStore.closePalette(false)
     popupPreview = view === 'popup'
     const url = new URL(window.location.href)
     url.searchParams.delete('not_popup')

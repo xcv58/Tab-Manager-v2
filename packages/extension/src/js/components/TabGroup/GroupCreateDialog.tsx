@@ -11,9 +11,11 @@ import GroupColorPicker from './GroupColorPicker'
 export default function GroupCreateDialog({
   tabIds,
   windowId,
+  busy,
 }: {
   tabIds: number[]
   windowId: number
+  busy: boolean
 }) {
   const { actionStore, tabGroupStore } = useStore()
   const theme = useAppTheme()
@@ -22,7 +24,6 @@ export default function GroupCreateDialog({
   const [name, setName] = useState('')
   const [color, setColor] = useState<chrome.tabGroups.ColorEnum>()
   const [groupId, setGroupId] = useState<number | null>(null)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const groupStillExists = async (id: number) => {
@@ -40,20 +41,20 @@ export default function GroupCreateDialog({
   }
 
   const close = async () => {
-    if (busy) return
+    if (actionStore.groupCreation?.busy) return
     if (groupId == null) {
       actionStore.closeGroupCreation(false)
       return
     }
 
-    setBusy(true)
+    actionStore.setGroupCreationBusy(true)
     actionStore.closeGroupCreation((await groupStillExists(groupId)) === true)
   }
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (busy) return
-    setBusy(true)
+    if (actionStore.groupCreation?.busy) return
+    actionStore.setGroupCreationBusy(true)
     setError('')
     let createdId = groupId
     try {
@@ -93,7 +94,7 @@ export default function GroupCreateDialog({
           : 'Group created. Could not save its name or color.',
       )
     } finally {
-      setBusy(false)
+      actionStore.setGroupCreationBusy(false)
     }
   }
 

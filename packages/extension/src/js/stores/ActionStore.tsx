@@ -170,6 +170,7 @@ export default class ActionStore {
     tabIds: number[]
     windowId: number
     fromSelectionPalette: boolean
+    busy: boolean
   } | null = null
   destinationEdge: 'beginning' | 'end' = 'end'
   paletteFocusTarget: HTMLElement | null = null
@@ -356,10 +357,13 @@ export default class ActionStore {
     this.groupCreation = {
       tabIds: tabs.map((tab) => tab.id),
       windowId: tabs[0].windowId,
-      fromSelectionPalette:
-        this.selectionPaletteOpen &&
-        !!caller?.closest('[data-selection-palette]'),
+      fromSelectionPalette: !!caller?.closest('[data-selection-palette]'),
+      busy: false,
     }
+  }
+
+  setGroupCreationBusy = (busy: boolean) => {
+    if (this.groupCreation) this.groupCreation = { ...this.groupCreation, busy }
   }
 
   closeGroupCreation = (created: boolean) => {
@@ -373,7 +377,7 @@ export default class ActionStore {
   }
 
   openMenu = (anchor: ActionMenuAnchor, target?: Focusable) => {
-    if (this.store.dragStore.dragging || this.busy) return
+    if (this.store.dragStore.dragging || this.busy || this.groupCreation) return
     this.closePalette(false)
     this.closeGroupEditor()
     this.closeMenu()
@@ -492,10 +496,10 @@ export default class ActionStore {
   closePalette = (restoreFocus = true, fromSelectionDialog = false) => {
     if (this.busy) return
     const fromSelection =
-      this.selectionPaletteOpen &&
-      (fromSelectionDialog ||
-        (document.activeElement instanceof HTMLElement &&
-          !!document.activeElement.closest('[data-selection-palette]')))
+      fromSelectionDialog ||
+      (this.selectionPaletteOpen &&
+        document.activeElement instanceof HTMLElement &&
+        !!document.activeElement.closest('[data-selection-palette]'))
     this.closeSelectionPalette()
     const wasOpen = this.paletteOpen
     this.paletteOpen = false

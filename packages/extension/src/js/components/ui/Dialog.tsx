@@ -224,6 +224,11 @@ export default function Dialog({
             backgroundColor: 'rgba(0, 0, 0, 0.5)',
           }}
           onClick={onClose}
+          onMouseDown={(event) => event.preventDefault()}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
           aria-hidden="true"
         />
         {/* Dialog paper */}
