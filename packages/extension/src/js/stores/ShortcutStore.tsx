@@ -55,6 +55,7 @@ const settingsDialogAllowedCombos = new Set(['escape', '?', 'ctrl+/', 'ctrl+,'])
 const selectionPaletteCommandIds: Record<string, string> = {
   'ctrl+r': 'reload-selection',
   'ctrl+p': 'pin-selection',
+  'alt+shift+g': 'create-group',
   'ctrl+u': 'invert-selection',
   'ctrl+n': 'clear-selection',
   'ctrl+m': 'select-all-matching',

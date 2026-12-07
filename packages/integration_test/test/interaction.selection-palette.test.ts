@@ -108,38 +108,49 @@ test('focus shortcut returns to the caller and Clear leaves a usable base contro
   ).toBeFocused()
 })
 
-test('finds and runs Create Group from selected-tab actions', async () => {
-  await select(0)
-  await focusActions()
-  await query().fill('group')
-  const createGroup = panel().getByRole('option', {
-    name: /^Create a group from/,
-  })
-  await expect(createGroup).toBeDisabled()
-  await expect(createGroup).toContainText(
-    'Select at least two tabs in the same window',
-  )
+for (const activationKey of ['Enter', 'Alt+Shift+G']) {
+  test(
+    'runs Create Group from Find an action with ' + activationKey,
+    async () => {
+      const shortcutQuery = 'Create a new group from selected/focused tabs'
+      await select(0)
+      await focusActions()
+      await query().fill('group')
+      const createGroup = panel().getByRole('option', {
+        name: /^Create a group from/,
+      })
+      await expect(createGroup).toBeDisabled()
+      await expect(createGroup).toContainText(
+        'Select at least two tabs in the same window',
+      )
 
-  await select(1)
-  await focusActions()
-  await query().fill('Create a new group from selected/focused tabs')
-  await expect(createGroup).toBeEnabled()
-  await query().press('Enter')
-  await expect
-    .poll(() =>
-      page.evaluate(async (tabIds) => {
-        const [first, second] = await Promise.all(
-          tabIds.map((tabId) => chrome.tabs.get(tabId)),
+      await query().fill(shortcutQuery)
+      await query().press(activationKey)
+      await expect(createGroup).toBeDisabled()
+      await expect(row(0).getByRole('checkbox')).toBeChecked()
+
+      await select(1)
+      await focusActions()
+      await query().fill(shortcutQuery)
+      await expect(createGroup).toBeEnabled()
+      await query().press(activationKey)
+      await expect
+        .poll(() =>
+          page.evaluate(async (tabIds) => {
+            const [first, second] = await Promise.all(
+              tabIds.map((tabId) => chrome.tabs.get(tabId)),
+            )
+            return (
+              first.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
+              first.groupId === second.groupId
+            )
+          }, ids),
         )
-        return (
-          first.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
-          first.groupId === second.groupId
-        )
-      }, ids),
-    )
-    .toBe(true)
-  await expect(panel()).toBeHidden()
-})
+        .toBe(true)
+      await expect(panel()).toBeHidden()
+    },
+  )
+}
 
 test('searches actions, keeps native editing local and routes modifier actions from format steps', async () => {
   await select(0)
