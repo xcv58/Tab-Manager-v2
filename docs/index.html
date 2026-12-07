@@ -199,6 +199,7 @@
                 class="language-select"
                 aria-label="Language"
                 title="Choose language"
+                disabled
               >
                 <option value="en">English</option>
                 <option value="zh-Hans">简体中文</option>
@@ -395,9 +396,23 @@
               />
             </a>
             <script>
-              window.TabManagerSite?.applyScreenshotVariant?.(
-                document.currentScript.previousElementSibling,
-              )
+              {
+                const theme = document.documentElement.dataset.theme
+                const dark =
+                  theme === 'dark' ||
+                  (theme === 'system' &&
+                    window.matchMedia('(prefers-color-scheme: dark)').matches)
+                if (dark) {
+                  const frame = document.currentScript.previousElementSibling
+                  const image = frame.querySelector('img')
+                  frame.dataset.screenshotTheme = 'dark'
+                  frame.href = frame.dataset.darkHref
+                  frame.dataset.title = frame.dataset.darkTitle
+                  image.srcset = frame.dataset.darkSrcset
+                  image.src = frame.dataset.darkSrc
+                  image.alt = frame.dataset.darkAlt
+                }
+              }
             </script>
           </div>
 

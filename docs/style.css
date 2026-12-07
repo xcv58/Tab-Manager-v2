@@ -383,7 +383,6 @@ code {
   max-height: calc(100vh - 84px);
   max-height: calc(100dvh - 84px);
   overflow-y: auto;
-  overscroll-behavior: contain;
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -422,7 +421,7 @@ code {
   max-width: 100%;
 }
 
-@media (width > 1050px) {
+@media (width > 65.625em) {
   .site-header:not([data-menu-compact]) {
     grid-template-columns: auto minmax(0, 1fr) var(--tap-target-size);
     align-items: center;

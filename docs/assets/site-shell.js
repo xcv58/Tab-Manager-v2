@@ -320,8 +320,8 @@
   }
   applyPreferences()
 
-  function initializeHeaderMenu({ header, menu, control, panel, breakpoint }) {
-    const phone = window.matchMedia(`(max-width: ${breakpoint}px)`)
+  function initializeHeaderMenu({ header, menu, control, panel }) {
+    const compactViewport = window.matchMedia('(max-width: 65.625em)')
     let lastHeaderFocus = null
     let compact
     const desktopFits = () => {
@@ -351,7 +351,7 @@
       if (returnFocus) control.focus({ preventScroll: true })
     }
     const sync = (reset = false) => {
-      const nextCompact = phone.matches || !desktopFits()
+      const nextCompact = compactViewport.matches || !desktopFits()
       if (nextCompact === compact) {
         if (reset) close(panel.contains(document.activeElement))
         return
@@ -366,7 +366,7 @@
       const menuFocused = active === control
       compact = nextCompact
       header.toggleAttribute('data-menu-compact', compact)
-      // On the initial phone layout the native menu may already be in use.
+      // The native menu may already be in use before initialization.
       if (!compact) {
         menu.open = true
         if (menuFocused || panelFocused) {
@@ -375,7 +375,7 @@
             : panel.querySelector('a, summary, select, button')
           destination?.focus({ preventScroll: true })
         }
-      } else if (wasInitialized || !phone.matches) {
+      } else if (wasInitialized) {
         close()
         if (panelFocused) control.focus({ preventScroll: true })
       }
@@ -460,7 +460,7 @@
         sync()
       })
     }
-    phone.addEventListener('change', scheduleSync)
+    compactViewport.addEventListener('change', scheduleSync)
     window.addEventListener('resize', scheduleSync)
     document.addEventListener('site:language-change', scheduleSync)
     document.fonts?.ready.then(scheduleSync)
@@ -490,7 +490,6 @@
         menu,
         control: menuToggle,
         panel: navigation,
-        breakpoint: 1050,
       })
     }
     updateControls()
@@ -501,7 +500,10 @@
       button.addEventListener('click', () => setTheme('system'))
     })
     const selector = document.getElementById('language-selector')
-    selector?.addEventListener('change', () => setLanguage(selector.value))
+    if (selector) {
+      selector.addEventListener('change', () => setLanguage(selector.value))
+      selector.disabled = false
+    }
     document.addEventListener('click', (event) => {
       if (!(event.target instanceof Element)) return
       const link = event.target.closest('a[href]')

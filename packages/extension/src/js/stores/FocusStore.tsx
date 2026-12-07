@@ -1,7 +1,7 @@
 import { makeAutoObservable, observable } from 'mobx'
-import browser from 'webextension-polyfill'
 import Store from 'stores'
 import log from 'libs/log'
+import { canMoveStartupFocus } from 'libs/startupFocus'
 import Tab from './Tab'
 import Window from './Window'
 import Focusable from './Focusable'
@@ -559,14 +559,7 @@ export default class FocusStore {
       return false
     }
     const options: FocusRequestOptions = { reveal }
-    if (
-      'isDemoBrowser' in browser &&
-      window.parent !== window &&
-      !document.hasFocus()
-    ) {
-      // Loading the embedded workspace must leave focus on the outer page.
-      options.moveDomFocus = false
-    }
+    if (!canMoveStartupFocus()) options.moveDomFocus = false
     if (lastFocusedWindow.hide) {
       this.focus(lastFocusedWindow, options)
       return true
