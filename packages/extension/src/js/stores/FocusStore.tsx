@@ -293,11 +293,12 @@ export default class FocusStore {
     this.store.tabGroupStore.ungroupTab(id)
   }
 
-  createGroupFromFocusedOrSelectedTabs = () => {
-    if (!this.canMutateTabGroups() || !this.store.tabGroupStore) {
+  createGroupFromFocusedOrSelectedTabs = async () => {
+    const { tabGroupStore, tabStore } = this.store
+    if (!tabGroupStore || !this.canMutateTabGroups()) {
       return
     }
-    const selectedTabs = this.store.tabStore.sources
+    const selectedTabs = tabStore.sources
     const focusedTab = this.focusedItem instanceof Tab ? [this.focusedItem] : []
     const tabs = Array.from(
       new Map(
@@ -307,11 +308,17 @@ export default class FocusStore {
         ]),
       ).values(),
     )
-    if (!this.store.tabGroupStore.canCreateGroupFromTabs(tabs)) {
+    if (!tabGroupStore.canCreateGroupFromTabs(tabs)) {
       return
     }
-    this.store.tabGroupStore.createGroup(tabs.map((tab) => tab.id))
-    this.store.tabStore.unselectAll()
+    const groupId = await tabGroupStore.createGroup(
+      tabs.map((tab) => tab.id),
+      { windowId: tabs[0].windowId },
+    )
+    if (tabGroupStore.isNoGroupId(groupId)) {
+      throw new Error('Browser did not return a tab group')
+    }
+    tabStore.unselectAll(tabs)
   }
 
   _getGrid = (focusedItem: Focusable) => {

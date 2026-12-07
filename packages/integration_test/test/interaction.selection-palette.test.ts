@@ -152,6 +152,64 @@ for (const activationKey of ['Enter', 'Alt+Shift+G']) {
   )
 }
 
+test('keeps the selection after a grouping error and retries in the source window', async () => {
+  await page.addInitScript(() => {
+    const browser = (globalThis as { browser?: typeof chrome }).browser
+    const tabs = browser?.tabs?.group ? browser.tabs : chrome.tabs
+    const group = tabs.group
+    let firstAttempt = true
+    tabs.group = ((options: chrome.tabs.GroupOptions, ...args: unknown[]) => {
+      const tabIds = firstAttempt ? [chrome.tabs.TAB_ID_NONE] : options.tabIds
+      firstAttempt = false
+      return Reflect.apply(group, tabs, [{ ...options, tabIds }, ...args])
+    }) as typeof group
+  })
+  const sourceWindow = await page.evaluate(async (tabIds) => {
+    const window = await chrome.windows.create({
+      url: 'about:blank',
+      focused: false,
+    })
+    await chrome.tabs.move(tabIds, { windowId: window.id, index: -1 })
+    return window.id
+  }, ids)
+  await page.bringToFront()
+  await page.reload()
+  expect(
+    await page.evaluate(async () => (await chrome.windows.getCurrent()).id),
+  ).not.toBe(sourceWindow)
+
+  await select(0)
+  await select(1)
+  await focusActions()
+  await query().fill('Create a new group from selected/focused tabs')
+  await query().press('Enter')
+  await expect(panel().getByRole('alert')).toHaveText(
+    'Could not complete this action. Please try again.',
+  )
+  await expect(row(0).getByRole('checkbox')).toBeChecked()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+
+  await expect(query()).toBeFocused()
+  await query().press('Enter')
+  await expect(panel()).toBeHidden()
+  await expect
+    .poll(() =>
+      page.evaluate(async (tabIds) => {
+        const tabs = await Promise.all(tabIds.map((id) => chrome.tabs.get(id)))
+        const groupId = tabs[0].groupId
+        if (
+          groupId === chrome.tabGroups.TAB_GROUP_ID_NONE ||
+          !tabs.every((tab) => tab.groupId === groupId)
+        ) {
+          return null
+        }
+        const group = await chrome.tabGroups.get(groupId)
+        return group.windowId
+      }, ids),
+    )
+    .toBe(sourceWindow)
+})
+
 test('searches actions, keeps native editing local and routes modifier actions from format steps', async () => {
   await select(0)
   await focusActions()

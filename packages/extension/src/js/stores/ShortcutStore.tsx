@@ -581,10 +581,7 @@ export default class ShortcutStore {
       ['alt+shift+g'],
       (event: Event) => {
         preventDefault(event)
-        if (!this.store.tabGroupStore?.canMutateGroups?.()) {
-          return
-        }
-        this.store.focusStore.createGroupFromFocusedOrSelectedTabs()
+        this.runPaletteCommand('create-group')
       },
       'Create a new group from selected/focused tabs',
     ],
@@ -686,6 +683,14 @@ export default class ShortcutStore {
 
   willUnmount = () => Mousetrap.reset()
 
+  private runPaletteCommand = (id: string) => {
+    const { actionStore } = this.store
+    const command = actionStore
+      .getCommands({ includeSteps: false })
+      .find((item) => item.id === id)
+    if (command) void actionStore.execute(command)
+  }
+
   resume = () => {
     this.shortcuts.map(([key, func, description]) =>
       Mousetrap.bind(key, (e, combo) => {
@@ -699,10 +704,7 @@ export default class ShortcutStore {
           selectionPaletteCommandIds[combo]
         ) {
           preventDefault(e)
-          const command = this.store.actionStore
-            .getCommands({ includeSteps: false })
-            .find((item) => item.id === selectionPaletteCommandIds[combo])
-          if (command) void this.store.actionStore.execute(command)
+          this.runPaletteCommand(selectionPaletteCommandIds[combo])
           return
         }
         func(e)
