@@ -389,10 +389,6 @@ body {
     font-size: 1rem;
   }
 
-  .window-title-tab-count {
-    display: none;
-  }
-
   .window-header-actions {
     column-gap: 0;
     padding-inline-end: 0;

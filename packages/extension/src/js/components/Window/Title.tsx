@@ -135,12 +135,13 @@ export default observer((props: Props) => {
     return () => window.removeEventListener('resize', updateTitleMode)
   }, [])
   const headerSurface = uiColors.headerSurface
+  // Wrap the count out of the visible line when there is only room for the label.
   const titleTextNode = label ? (
-    <div className="flex min-w-0 items-baseline gap-1.5 overflow-hidden whitespace-nowrap">
-      <bdi className="window-title-label min-w-0 truncate text-lg leading-none">
+    <div className="flex h-5 w-full min-w-0 flex-wrap content-start items-baseline gap-x-1.5 overflow-clip whitespace-nowrap">
+      <bdi className="window-title-label max-w-full flex-none truncate text-lg leading-5">
         {label}
       </bdi>
-      <span className="window-title-tab-count shrink-0 text-xs font-normal">
+      <span className="window-title-tab-count flex-none text-xs font-normal">
         {text}
         {hiddenText}
       </span>
