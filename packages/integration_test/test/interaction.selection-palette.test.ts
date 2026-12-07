@@ -134,19 +134,36 @@ for (const activationKey of ['Enter', 'Alt+Shift+G']) {
       await query().fill(shortcutQuery)
       await expect(createGroup).toBeEnabled()
       await query().press(activationKey)
+      const dialog = page.getByRole('dialog', { name: 'Create group' })
+      const name = dialog.getByRole('textbox', { name: 'Group name' })
+      await expect(name).toBeFocused()
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(row(0).getByRole('checkbox')).toBeChecked()
+      await expect(row(1).getByRole('checkbox')).toBeChecked()
+      await expect(query()).toBeFocused()
+
+      await query().press(activationKey)
+      await name.fill('Project tabs')
+      await dialog.getByRole('button', { name: 'blue', exact: true }).click()
+      await name.press('Enter')
       await expect
         .poll(() =>
           page.evaluate(async (tabIds) => {
             const [first, second] = await Promise.all(
               tabIds.map((tabId) => chrome.tabs.get(tabId)),
             )
-            return (
-              first.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
-              first.groupId === second.groupId
+            if (
+              first.groupId === chrome.tabGroups.TAB_GROUP_ID_NONE ||
+              first.groupId !== second.groupId
             )
+              return null
+            const group = await chrome.tabGroups.get(first.groupId)
+            return { title: group.title, color: group.color }
           }, ids),
         )
-        .toBe(true)
+        .toEqual({ title: 'Project tabs', color: 'blue' })
+      await expect(dialog).toBeHidden()
       await expect(panel()).toBeHidden()
     },
   )
@@ -183,14 +200,19 @@ test('keeps the selection after a grouping error and retries in the source windo
   await focusActions()
   await query().fill('Create a new group from selected/focused tabs')
   await query().press('Enter')
-  await expect(panel().getByRole('alert')).toHaveText(
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+  await name.fill('Retry these tabs')
+  await name.press('Enter')
+  await expect(dialog.getByRole('alert')).toHaveText(
     'Could not complete this action. Please try again.',
   )
   await expect(row(0).getByRole('checkbox')).toBeChecked()
   await expect(row(1).getByRole('checkbox')).toBeChecked()
+  await expect(name).toHaveValue('Retry these tabs')
 
-  await expect(query()).toBeFocused()
-  await query().press('Enter')
+  await name.press('Enter')
+  await expect(dialog).toBeHidden()
   await expect(panel()).toBeHidden()
   await expect
     .poll(() =>
@@ -208,6 +230,38 @@ test('keeps the selection after a grouping error and retries in the source windo
       }, ids),
     )
     .toBe(sourceWindow)
+})
+
+test('does not pull back a selected tab moved while the group dialog is open', async () => {
+  await select(0)
+  await select(1)
+  await focusActions()
+  await query().fill('Create a new group from selected/focused tabs')
+  await query().press('Enter')
+
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
+  await expect(dialog).toBeVisible()
+  const [source, destination] = await page.evaluate(async (tabId) => {
+    const tab = await chrome.tabs.get(tabId)
+    const window = await chrome.windows.create({
+      url: 'about:blank',
+      focused: false,
+    })
+    await chrome.tabs.move(tabId, { windowId: window.id, index: -1 })
+    return [tab.windowId, window.id]
+  }, ids[1])
+  await page.bringToFront()
+
+  await dialog.getByRole('button', { name: 'Create group' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Some selected tabs moved or closed. Select the tabs again.',
+  )
+  const tabs = await page.evaluate(
+    (tabIds) => Promise.all(tabIds.map((id) => chrome.tabs.get(id))),
+    ids,
+  )
+  expect(tabs.map((tab) => tab.windowId)).toEqual([source, destination])
+  expect(tabs.every((tab) => tab.groupId === -1)).toBe(true)
 })
 
 test('searches actions, keeps native editing local and routes modifier actions from format steps', async () => {

@@ -141,7 +141,7 @@ export default class TabStore {
     tabs.forEach(this.select)
   }
 
-  unselectAll = (tabs?: Tab[]) => {
+  unselectAll = (tabs?: Pick<Tab, 'id'>[]) => {
     if (!tabs) {
       return this.selection.clear()
     }

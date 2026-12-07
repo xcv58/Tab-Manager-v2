@@ -632,6 +632,7 @@ export default class ShortcutStore {
   ) => {
     if (isImeKey(e)) return true
     if (!this.canRunShortcut(sequence || combo)) return true
+    if (this.store.actionStore?.groupCreation) return true
     // Native Safari action buttons must keep Enter and Space for activation.
     if (isSafari && element.closest?.('[data-safari-action-controls]'))
       return true

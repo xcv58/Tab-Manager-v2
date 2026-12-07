@@ -460,6 +460,13 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
     )
     if (!create) throw new Error('Missing create-group command')
     await create.click()
+    const creation = await waitForCss(
+      driver,
+      '[data-testid="create-group-dialog"]',
+    )
+    const groupName = await creation.findElement(By.css('input'))
+    await groupName.sendKeys('Created in Firefox', Key.ENTER)
+    await waitForTestIdCount(driver, 'create-group-dialog', 0)
     let groupId = -1
     await driver.wait(async () => {
       const current = await executeInExtension(
@@ -470,6 +477,9 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
       groupId = current[0].groupId ?? -1
       return groupId !== -1 && current.every((tab) => tab.groupId === groupId)
     }, 10000)
+    expect((await getTabGroup(driver, groupId)).title).toBe(
+      'Created in Firefox',
+    )
     await waitForTestIdCount(driver, 'command-palette', 0)
     await expectFocus(row(tabs[0].id!))
     await dismissSearchResults()

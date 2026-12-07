@@ -166,6 +166,7 @@ export default class ActionStore {
   failedMove: { target: PaletteMoveTarget; tabIds: number[] } | null = null
   failedSync: PaletteCommand | null = null
   groupEditorId: number | null = null
+  groupCreation: { tabIds: number[]; windowId: number } | null = null
   destinationEdge: 'beginning' | 'end' = 'end'
   paletteFocusTarget: HTMLElement | null = null
   paletteToolbarFocusTarget = false
@@ -336,6 +337,31 @@ export default class ActionStore {
     this.groupEditorId = null
   }
 
+  openGroupCreation = () => {
+    const { tabStore, tabGroupStore } = this.store
+    const tabs = tabStore.sources
+    if (
+      this.groupCreation ||
+      !tabGroupStore?.canMutateGroups() ||
+      !tabGroupStore.canCreateGroupFromTabs(tabs)
+    )
+      return
+    this.groupCreation = {
+      tabIds: tabs.map((tab) => tab.id),
+      windowId: tabs[0].windowId,
+    }
+  }
+
+  closeGroupCreation = (created: boolean) => {
+    const draft = this.groupCreation
+    this.groupCreation = null
+    if (!draft || !created) return
+    const { tabStore } = this.store
+    tabStore.unselectAll(draft.tabIds.map((id) => ({ id })))
+    if (this.selectionPaletteOpen && tabStore.selection.size) return
+    this.closePalette(true, this.selectionPaletteOpen)
+  }
+
   openMenu = (anchor: ActionMenuAnchor, target?: Focusable) => {
     if (this.store.dragStore.dragging || this.busy) return
     this.closePalette(false)
@@ -453,12 +479,13 @@ export default class ActionStore {
     this.paletteOpen = true
   }
 
-  closePalette = (restoreFocus = true) => {
+  closePalette = (restoreFocus = true, fromSelectionDialog = false) => {
     if (this.busy) return
     const fromSelection =
       this.selectionPaletteOpen &&
-      document.activeElement instanceof HTMLElement &&
-      !!document.activeElement.closest('[data-selection-palette]')
+      (fromSelectionDialog ||
+        (document.activeElement instanceof HTMLElement &&
+          !!document.activeElement.closest('[data-selection-palette]')))
     this.closeSelectionPalette()
     const wasOpen = this.paletteOpen
     this.paletteOpen = false
@@ -1091,7 +1118,8 @@ export default class ActionStore {
           ? t('Select at least two tabs in the same window')
           : undefined,
       shortcut: 'Alt Shift G',
-      run: () => focusStore.createGroupFromFocusedOrSelectedTabs(),
+      keepOpen: true,
+      run: this.openGroupCreation,
     }
     const selectionControls = this.getSelectionControls(translation)
     if (selectionOnly)
