@@ -9,7 +9,17 @@
       content="Explore Tab Manager v2 with sample workspaces, from one tab to 1,500. No extension required."
     />
     <link rel="icon" href="./site/logo.png" />
-    <script src="./site/site-shell.js"></script>
+    <script>
+      try {
+        const theme = localStorage.getItem('theme')
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme
+        }
+      } catch {
+        // CSS uses the system appearance when storage is unavailable.
+      }
+    </script>
+    <script src="./site/site-shell.js" defer></script>
     <link rel="stylesheet" href="./site/style.css" />
     <title>Try Tab Manager v2 · Interactive demo</title>
   </head>

@@ -3,8 +3,8 @@
 exports[`Url render correct components 1`] = `
 <div>
   <div
-    class="w-full overflow-hidden truncate text-xs opacity-75 transition-colors group-hover:opacity-100 group-hover:text-gray-900"
-    style="color: rgb(100, 116, 139);"
+    class="w-full overflow-hidden truncate text-xs transition-colors group-hover:opacity-100 opacity-90 group-hover:text-gray-900"
+    style="color: rgb(83, 100, 124);"
   >
     url
   </div>
@@ -14,8 +14,8 @@ exports[`Url render correct components 1`] = `
 exports[`Url render getHighlightNode(url) as children 1`] = `
 <div>
   <div
-    class="w-full overflow-hidden truncate text-xs opacity-75 transition-colors group-hover:opacity-100 group-hover:text-gray-900"
-    style="color: rgb(100, 116, 139);"
+    class="w-full overflow-hidden truncate text-xs transition-colors group-hover:opacity-100 opacity-90 group-hover:text-gray-900"
+    style="color: rgb(83, 100, 124);"
   >
     test
   </div>

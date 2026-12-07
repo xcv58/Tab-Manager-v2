@@ -28,24 +28,32 @@ export default (props: UrlProps) => {
     duplicated,
   } = props
   const { userStore } = useStore()
+  const { increaseContrast } = userStore
   const isDarkTheme = useTheme()
   const uiColors = getUiColorTokens(
     isDarkTheme,
     duplicated ? 'classic' : 'modern',
-    userStore.increaseContrast,
+    increaseContrast,
   )
+  const urlColor = isDarkTheme
+    ? increaseContrast
+      ? '#d2dbe6'
+      : '#c2ccd8'
+    : increaseContrast
+      ? uiColors.mutedText
+      : '#53647c'
   return (
     <div
       className={classNames(
-        'w-full overflow-hidden truncate text-xs opacity-75 transition-colors group-hover:opacity-100',
+        'w-full overflow-hidden truncate text-xs transition-colors group-hover:opacity-100',
+        duplicated && isDarkTheme ? 'opacity-100' : 'opacity-90',
         {
-          'group-hover:text-red-400': duplicated,
           'group-hover:text-gray-900': !isDarkTheme && !duplicated,
           'group-hover:text-gray-100': isDarkTheme && !duplicated,
         },
       )}
       style={{
-        color: duplicated ? uiColors.duplicateUrl : uiColors.mutedText,
+        color: duplicated ? uiColors.duplicateUrl : urlColor,
       }}
     >
       {getHighlightNode(url)}

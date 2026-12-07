@@ -12,7 +12,7 @@ describe('Url', () => {
     const { container, getByText } = render(<Url {...props} />)
     expect(getByText(/url/i)).toBeInTheDocument()
     expect(getByText(/url/i)).toHaveClass(
-      'w-full overflow-hidden truncate text-xs opacity-75 group-hover:opacity-100',
+      'w-full overflow-hidden truncate text-xs opacity-90 group-hover:opacity-100',
     )
     expect(container).toMatchSnapshot()
   })
@@ -29,7 +29,7 @@ describe('Url', () => {
   it('renders classic duplicate styling when duplicated is enabled', () => {
     const { getByText } = render(<Url {...props} duplicated />)
 
-    expect(getByText(/url/i)).toHaveClass('group-hover:text-red-400')
-    expect(getByText(/url/i)).toHaveStyle({ color: '#fca5a5' })
+    expect(getByText(/url/i)).toHaveClass('opacity-90')
+    expect(getByText(/url/i)).toHaveStyle({ color: '#991b1b' })
   })
 })

@@ -43,6 +43,11 @@ export default observer(function TabOption(props: Props) {
     userStore.uiPreset === 'classic' &&
     userStore.highlightDuplicatedTab &&
     tab.isDuplicated
+  const urlOpacity = classicDuplicate
+    ? theme.mode === 'dark'
+      ? 'opacity-100'
+      : 'opacity-90'
+    : 'opacity-75'
   const hasTabGroupsApi = !!tabGroupStore?.hasTabGroupsApi?.()
   const tabGroup =
     hasTabGroupsApi && !tabGroupStore.isNoGroupId(tab.groupId)
@@ -80,13 +85,11 @@ export default observer(function TabOption(props: Props) {
 
   const rowButton = (
     <button
-      className={classNames(
-        'group m-0 flex h-12 flex-1 flex-col justify-center overflow-hidden rounded-sm text-left text-base',
-        {
-          'text-red-400': classicDuplicate,
-        },
-      )}
-      style={{ minHeight: MIN_INTERACTIVE_ROW_HEIGHT }}
+      className="group m-0 flex h-12 flex-1 flex-col justify-center overflow-hidden rounded-sm text-left text-base"
+      style={{
+        minHeight: MIN_INTERACTIVE_ROW_HEIGHT,
+        color: classicDuplicate ? uiColors.duplicateTitle : undefined,
+      }}
       onAuxClick={onAuxClick}
     >
       <div className="w-full min-w-0 overflow-hidden truncate">
@@ -95,9 +98,9 @@ export default observer(function TabOption(props: Props) {
       {(userStore.showUrl || showInlineGroupContext) && (
         <div
           className={classNames(
-            'flex w-full items-center gap-1 overflow-hidden text-xs opacity-75 transition-colors group-hover:opacity-100',
+            'flex w-full items-center gap-1 overflow-hidden text-xs transition-colors group-hover:opacity-100',
+            urlOpacity,
             {
-              'group-hover:text-red-400': classicDuplicate,
               'group-hover:text-gray-900':
                 theme.mode !== 'dark' && !classicDuplicate,
               'group-hover:text-gray-100':

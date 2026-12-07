@@ -1,4 +1,5 @@
 import { makeAutoObservable, observable } from 'mobx'
+import browser from 'webextension-polyfill'
 import Store from 'stores'
 import log from 'libs/log'
 import Tab from './Tab'
@@ -557,14 +558,23 @@ export default class FocusStore {
       })
       return false
     }
+    const options: FocusRequestOptions = { reveal }
+    if (
+      'isDemoBrowser' in browser &&
+      window.parent !== window &&
+      !document.hasFocus()
+    ) {
+      // Loading the embedded workspace must leave focus on the outer page.
+      options.moveDomFocus = false
+    }
     if (lastFocusedWindow.hide) {
-      this.focus(lastFocusedWindow, { reveal })
+      this.focus(lastFocusedWindow, options)
       return true
     }
     const activeTab = lastFocusedWindow.tabs.find((x) => x.active)
     log.debug('setDefaultFocusedTab active tab:', { tab: activeTab })
     if (activeTab?.isVisible) {
-      this.focus(activeTab, { reveal })
+      this.focus(activeTab, options)
       return true
     }
     if (activeTab && !fallbackWhenActiveHidden) {
@@ -572,7 +582,7 @@ export default class FocusStore {
     }
     const [firstVisibleItem] = lastFocusedWindow.focusableRows
     if (firstVisibleItem) {
-      this.focus(firstVisibleItem, { reveal })
+      this.focus(firstVisibleItem, options)
       return true
     }
     return false
