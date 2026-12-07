@@ -488,8 +488,9 @@ const AutocompleteSearch = observer((props: Props) => {
   const isOpen = resultMenuEnabled && !dismissed && (requestedOpen || isCommand)
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
-      // The palette overlays this list. Keep its mounted rows and scroll offset.
-      if (!nextOpen && actionStore.paletteOpen) return
+      // Keep the mounted results and scroll offset while a dialog overlays search.
+      if (!nextOpen && (actionStore.paletteOpen || actionStore.groupCreation))
+        return
       if (nextOpen) setDismissed(false)
       // The portal menu receives focus while its search result remains mounted.
       // Closing that result list would also unmount the menu being used.

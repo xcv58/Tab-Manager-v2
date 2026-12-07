@@ -35,6 +35,7 @@ export default observer(function TabDetailsAnchor({
     userStore.dialogOpen ||
     shortcutStore?.dialogOpen ||
     actionStore?.paletteOpen ||
+    Boolean(actionStore?.groupCreation) ||
     Boolean(actionStore?.menu) ||
     !userStore.showTabTooltip
   const open = ownsTooltip && hoverStore.hovered && !blocked

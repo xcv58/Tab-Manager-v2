@@ -152,7 +152,7 @@ class DemoBoundary extends React.Component<
 const setView = (view: 'full' | 'popup') => {
   const { actionStore } = store
   if (popupPreview !== (view === 'popup') && !actionStore.groupCreation?.busy) {
-    actionStore.closeGroupCreation(false)
+    actionStore.closeGroupCreation(false, false)
     actionStore.closeMenu()
     actionStore.closePalette(false)
     popupPreview = view === 'popup'

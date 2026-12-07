@@ -227,6 +227,55 @@ test('keeps Create Group focused above the workspace and preserves selection on 
   await expect(row(1).getByRole('checkbox')).toBeChecked()
 })
 
+test('dismisses held tab details before opening Create Group', async () => {
+  await select(0)
+  await select(1)
+  const details = page.getByTestId('tab-details-tooltip')
+  await row(0).locator('button[aria-haspopup="dialog"]').hover()
+  await expect(details).toBeVisible()
+  await details.hover()
+
+  await page.keyboard.press('Alt+Shift+G')
+  const dialog = page.getByTestId('create-group-dialog')
+  await expect(
+    dialog.getByRole('textbox', { name: 'Group name' }),
+  ).toBeFocused()
+  await expect(details).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(row(0).getByRole('checkbox')).toBeChecked()
+  await expect(row(1).getByRole('checkbox')).toBeChecked()
+})
+
+test('restores the search result on Create Group cancel and falls back if it closes', async () => {
+  await select(0)
+  await select(1)
+  const search = page.getByRole('combobox', { name: 'Search tabs or URLs' })
+  await search.fill('Selection')
+  const result = page.getByTestId('search-tab-row-' + ids[1])
+  await result.click({ button: 'right' })
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(result).toBeFocused()
+
+  const dialog = page.getByTestId('create-group-dialog')
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+  const cancel = dialog.getByRole('button', { name: 'Cancel' })
+  await page.keyboard.press('Alt+Shift+G')
+  await expect(name).toBeFocused()
+  await cancel.click()
+  await expect(dialog).toBeHidden()
+  await expect(result).toBeFocused()
+  await expect(result.locator('..')).toHaveAttribute('aria-selected', 'true')
+
+  await page.keyboard.press('Alt+Shift+G')
+  await expect(name).toBeFocused()
+  await page.evaluate((tabId) => chrome.tabs.remove(tabId), ids[1])
+  await cancel.click()
+  await expect(dialog).toBeHidden()
+  await expect(search).toBeFocused()
+})
+
 test('returns focus to the toolbar after grouping from the collapsed selection handle', async () => {
   await select(0)
   await select(1)
