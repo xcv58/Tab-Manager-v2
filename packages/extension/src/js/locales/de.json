@@ -377,7 +377,18 @@
   "Current: {theme}": "Aktuelles Design: {theme}",
   "Tab groups are unavailable in this browser": "Tab-Gruppen sind in diesem Browser nicht verfügbar",
   "Focus a grouped tab or group first": "Fokussiere zuerst eine Gruppe oder einen ihrer Tabs",
-  "Select at least two tabs in the same window": "Wähle mindestens zwei Tabs im selben Fenster aus",
+  "Select at least two tabs": "Wähle mindestens zwei Tabs aus",
+  "Destination window": "Zielfenster",
+  "Move {count} tabs and create group": {
+    "one": "{count} Tab verschieben und Gruppe erstellen",
+    "other": "{count} Tabs verschieben und Gruppe erstellen"
+  },
+  "{count} selected tabs moved to the destination window.": {
+    "one": "{count} ausgewählter Tab wurde in das Zielfenster verschoben.",
+    "other": "{count} ausgewählte Tabs wurden in das Zielfenster verschoben."
+  },
+  "No selected tabs moved to the destination window.": "Keiner der ausgewählten Tabs wurde in das Zielfenster verschoben.",
+  "Could not verify which tabs moved. Check your tabs before retrying.": "Es konnte nicht überprüft werden, welche Tabs verschoben wurden. Prüfe deine Tabs und versuche es erneut.",
   "Toggle selection for {scope}": "Auswahl umschalten · {scope}",
   "Toggle selection in {scope}": "Tab-Auswahl umschalten · {scope}",
   "Create a group from {scope}": "Gruppe erstellen · {scope}",

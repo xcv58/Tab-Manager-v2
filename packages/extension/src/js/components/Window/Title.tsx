@@ -137,7 +137,7 @@ export default observer((props: Props) => {
   const headerSurface = uiColors.headerSurface
   // Wrap the count out of the visible line when there is only room for the label.
   const titleTextNode = label ? (
-    <div className="flex h-5 w-full min-w-0 flex-wrap content-start items-baseline gap-x-1.5 overflow-clip whitespace-nowrap">
+    <div className="flex h-5 w-full min-w-0 flex-wrap content-start items-baseline gap-x-2 overflow-clip whitespace-nowrap">
       <bdi className="window-title-label max-w-full flex-none truncate text-lg leading-5">
         {label}
       </bdi>

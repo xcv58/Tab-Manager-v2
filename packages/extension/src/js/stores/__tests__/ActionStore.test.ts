@@ -562,17 +562,18 @@ test('tab details explains a hidden anchor and uses a mounted search result', ()
   expect(details().disabledReason).toMatch(/Reveal this tab/)
 })
 
-test('selection toggles describe focus, and group creation rejects invalid source sets', () => {
+test('selection toggles describe focus and group creation accepts compatible windows', () => {
   const { store, actions, tab } = setup()
   store.focusStore.focusedItem = tab
   store.tabGroupStore = {
     canMutateGroups: () => true,
     getTabGroup: () => null,
     isNoGroupId: () => true,
-    canCreateGroupFromTabs: (tabs) =>
-      tabs.length >= 2 &&
-      tabs.every((item) => item.windowId === tabs[0].windowId),
   }
+  store.windowStore.windows = [
+    { id: 7, type: 'normal' },
+    { id: 8, type: 'normal' },
+  ]
   const command = (id) => actions.commands.find((item) => item.id === id)!
   expect(command('select-focused').label).toBe('Toggle selection for this tab')
   expect(command('create-group').disabledReason).toMatch(/at least two/)
@@ -580,7 +581,7 @@ test('selection toggles describe focus, and group creation rejects invalid sourc
     { id: 1, windowId: 7 },
     { id: 2, windowId: 8 },
   ]
-  expect(command('create-group').disabledReason).toMatch(/same window/)
-  store.tabStore.sources[1].windowId = 7
   expect(command('create-group').disabledReason).toBeUndefined()
+  store.tabStore.sources[1].incognito = true
+  expect(command('create-group').disabledReason).toMatch(/regular and private/)
 })

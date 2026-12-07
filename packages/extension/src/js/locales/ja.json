@@ -361,7 +361,18 @@
   "Current: {theme}": "現在のテーマ: {theme}",
   "Tab groups are unavailable in this browser": "このブラウザーではタブグループを使えません",
   "Focus a grouped tab or group first": "先にグループか、その中のタブにフォーカスしてください",
-  "Select at least two tabs in the same window": "同じウィンドウ内でタブを 2 件以上選択してください",
+  "Select at least two tabs": "タブを 2 件以上選択してください",
+  "Destination window": "移動先のウィンドウ",
+  "Move {count} tabs and create group": {
+    "one": "{count} 件のタブを移動してグループを作成",
+    "other": "{count} 件のタブを移動してグループを作成"
+  },
+  "{count} selected tabs moved to the destination window.": {
+    "one": "選択したタブのうち {count} 件を移動先のウィンドウに移動しました。",
+    "other": "選択したタブのうち {count} 件を移動先のウィンドウに移動しました。"
+  },
+  "No selected tabs moved to the destination window.": "移動先のウィンドウに移動したタブはありません。",
+  "Could not verify which tabs moved. Check your tabs before retrying.": "どのタブが移動したか確認できませんでした。タブを確認してから再試行してください。",
   "Toggle selection for {scope}": "選択を切り替える · {scope}",
   "Toggle selection in {scope}": "タブの選択を切り替える · {scope}",
   "Create a group from {scope}": "グループを作成 · {scope}",

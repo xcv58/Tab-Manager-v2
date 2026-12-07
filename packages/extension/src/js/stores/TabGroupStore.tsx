@@ -532,7 +532,14 @@ export default class GroupStore {
     if (!tabIds.length) {
       return null
     }
-    if (this.getSharedWindowIdForTabIds(tabIds) === false) {
+    // The caller may have just moved the tabs and the workspace may still be
+    // catching up. Ask the browser when there is an explicit target window.
+    const windowId = createProperties?.windowId
+    if (windowId != null) {
+      const tabs: chrome.tabs.Tab[] = await browser.tabs.query({ windowId })
+      const availableIds = new Set(tabs.map((tab) => tab.id))
+      if (!tabIds.every((id) => availableIds.has(id))) return null
+    } else if (this.getSharedWindowIdForTabIds(tabIds) === false) {
       log.warn('TabGroupStore.createGroup requires tabs from the same window', {
         tabIds,
       })

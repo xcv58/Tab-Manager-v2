@@ -120,9 +120,7 @@ for (const activationKey of ['Enter', 'Alt+Shift+G']) {
         name: /^Create a group from/,
       })
       await expect(createGroup).toBeDisabled()
-      await expect(createGroup).toContainText(
-        'Select at least two tabs in the same window',
-      )
+      await expect(createGroup).toContainText('Select at least two tabs')
 
       await query().fill(shortcutQuery)
       await query().press(activationKey)
@@ -438,6 +436,110 @@ test('preserves the selection and can create again if the group disappears durin
       }, ids[0]),
     )
     .toBe('Group to keep')
+})
+
+test('groups tabs in the chosen window after retrying a partial move', async () => {
+  await page.addInitScript(() => {
+    const browser = (globalThis as { browser?: typeof chrome }).browser
+    const tabs = browser?.tabs?.move ? browser.tabs : chrome.tabs
+    const move = tabs.move
+    let transfers = 0
+    tabs.move = ((
+      tabId: number,
+      options: chrome.tabs.MoveProperties,
+      ...args: unknown[]
+    ) => {
+      const id =
+        options.windowId != null && options.index === -1 && ++transfers === 2
+          ? chrome.tabs.TAB_ID_NONE
+          : tabId
+      return Reflect.apply(move, tabs, [id, options, ...args])
+    }) as typeof move
+  })
+
+  const { sourceId, destinationId, thirdId } = await page.evaluate(
+    async ([first, second]) => {
+      const source = await chrome.tabs.get(first)
+      const destination = await chrome.windows.create({
+        url: 'about:blank',
+        focused: false,
+      })
+      await chrome.tabs.move(second, { windowId: destination.id, index: -1 })
+      const third = await chrome.tabs.create({
+        windowId: source.windowId,
+        url: 'data:text/html,<title>Selection Gamma</title>Sample',
+        active: false,
+      })
+      return {
+        sourceId: source.windowId,
+        destinationId: destination.id,
+        thirdId: third.id,
+      }
+    },
+    ids,
+  )
+  ids.push(thirdId)
+  await page.bringToFront()
+  await page.reload()
+
+  for (const index of [0, 1, 2]) await select(index)
+  await focusActions()
+  await query().fill('Create a group')
+  const command = panel().getByRole('option', { name: /^Create a group from/ })
+  await expect(command).toBeEnabled()
+  await query().press('Enter')
+
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
+  const destination = dialog.getByRole('combobox', {
+    name: 'Destination window',
+  })
+  await expect(destination).toHaveValue(String(sourceId))
+  await expect(
+    dialog.getByRole('button', { name: 'Move 1 tab and create group' }),
+  ).toBeVisible()
+
+  const readTabs = () =>
+    page.evaluate(
+      (tabIds) => Promise.all(tabIds.map((tabId) => chrome.tabs.get(tabId))),
+      ids,
+    )
+  expect((await readTabs()).map((tab) => tab.windowId)).toEqual([
+    sourceId,
+    destinationId,
+    sourceId,
+  ])
+  await destination.selectOption(String(destinationId))
+  await dialog.getByRole('textbox', { name: 'Group name' }).fill('Project tabs')
+  await dialog.getByRole('button', { name: 'blue', exact: true }).click()
+  await dialog
+    .getByRole('button', { name: 'Move 2 tabs and create group' })
+    .click()
+
+  const error = dialog.getByRole('alert')
+  await expect(error).toContainText('Couldn’t move these tabs.')
+  await expect(error).toContainText(
+    '1 selected tab moved to the destination window.',
+  )
+  const partiallyMoved = await readTabs()
+  expect(
+    partiallyMoved.filter((tab) => tab.windowId === destinationId),
+  ).toHaveLength(2)
+  expect(partiallyMoved.every((tab) => tab.groupId === -1)).toBe(true)
+  for (const index of [0, 1, 2])
+    await expect(row(index).getByRole('checkbox')).toBeChecked()
+
+  await dialog
+    .getByRole('button', { name: 'Move 1 tab and create group' })
+    .click()
+  await expect(dialog).toBeHidden()
+  await expect(panel()).toBeHidden()
+  const grouped = await readTabs()
+  expect(grouped.every((tab) => tab.windowId === destinationId)).toBe(true)
+  const [{ groupId }] = grouped
+  expect(groupId).not.toBe(-1)
+  expect(grouped.every((tab) => tab.groupId === groupId)).toBe(true)
+  const group = await page.evaluate((id) => chrome.tabGroups.get(id), groupId)
+  expect(group).toMatchObject({ title: 'Project tabs', color: 'blue' })
 })
 
 test('keeps the selection after a grouping error and retries in the source window', async () => {
