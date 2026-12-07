@@ -495,14 +495,14 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
       `[data-testid="tab-group-editor-title-${groupId}"]`,
     )
     await expectFocus(`[data-testid="tab-group-editor-title-${groupId}"]`)
-    await name.sendKeys(Key.chord(Key.CONTROL, 'a'), 'Edited in Firefox')
-    expect(await name.getAttribute('value')).toBe('Edited in Firefox')
+    const editedName = 'Created in Firefox (edited)'
+    await name.sendKeys(Key.END, ' (edited)')
+    expect(await name.getAttribute('value')).toBe(editedName)
     // Moving to a color control commits the name through the editor's blur
     // handler without depending on whether Firefox focuses clicked buttons.
     await name.sendKeys(Key.TAB)
     await driver.wait(
-      async () =>
-        (await getTabGroup(driver, groupId)).title === 'Edited in Firefox',
+      async () => (await getTabGroup(driver, groupId)).title === editedName,
       10000,
     )
     await clickByTestId(driver, `tab-group-editor-color-${groupId}-red`)
@@ -515,10 +515,10 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
     await waitForText(
       driver,
       `[data-testid="tab-group-title-${groupId}"]`,
-      'Edited in Firefox',
+      editedName,
     )
     const group = await getTabGroup(driver, groupId)
-    expect(group.title).toBe('Edited in Firefox')
+    expect(group.title).toBe(editedName)
     expect(group.color).toBe('red')
     expect((await getGroupMembers(driver, groupId)).tabIds.sort()).toEqual(
       tabs.map((tab) => tab.id!).sort(),
