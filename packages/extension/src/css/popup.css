@@ -378,6 +378,44 @@ body {
   container-name: window-drop-header;
 }
 
+/* The header controls take 118px plus 0.625rem. Prioritize the label and give
+   the editor the whole row when the title slot has less than 80px left. */
+@container window-drop-header (max-width: calc(198px + 0.625rem)) {
+  .window-title-button {
+    padding-inline-start: 0;
+  }
+
+  .window-title-label {
+    font-size: 1rem;
+  }
+
+  .window-header-actions {
+    column-gap: 0;
+    padding-inline-end: 0;
+  }
+
+  [data-window-label-editing] > :not([data-window-title-slot]),
+  [data-window-label-editing] > :not([data-window-title-slot]) * {
+    visibility: hidden;
+  }
+
+  [data-window-label-editor] {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 2px;
+    z-index: 1;
+    width: auto;
+    margin-block: auto;
+  }
+}
+
+/* In very small columns, Collapse and Close are still in Window actions. */
+@container window-drop-header (max-width: calc(134px + 0.625rem)) {
+  .window-header-secondary-action {
+    display: none;
+  }
+}
+
 .window-header-drop-targets {
   --window-header-count-width: var(--window-header-full-count-width);
 }

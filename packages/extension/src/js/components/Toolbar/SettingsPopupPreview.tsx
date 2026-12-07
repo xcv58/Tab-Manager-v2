@@ -13,6 +13,7 @@ import { browser } from 'libs'
 import { websiteIcons } from 'libs/websiteIcons'
 import { getTranslation, plural, t } from 'libs/translation'
 import { drawActionIcon, formatActionTabCountLabel } from 'libs/verify'
+import { DISMISS_WINDOW_LABEL_EDITOR } from 'libs/windowLabel'
 import tabManagerIcon from 'img/icon-128.png'
 import tabManagerDarkIcon from 'img/icon-128-dark.png'
 import { Example } from './SettingsExamples'
@@ -70,6 +71,28 @@ export default observer(function SettingsPopupPreview({
     )
   }, [settings])
   useEffect(sendPreferences, [sendPreferences])
+  useEffect(() => {
+    // Forward interactions in Settings and dismissals from the outer demo shell.
+    const notifyOutsidePreview = (event: Event) => {
+      const frame = frameRef.current
+      if (!frame || event.target === frame) return
+      frame.contentWindow?.postMessage(
+        { type: 'settings-preview:outside-workspace' },
+        window.location.origin,
+      )
+    }
+    document.addEventListener('pointerdown', notifyOutsidePreview, true)
+    document.addEventListener('focusin', notifyOutsidePreview)
+    document.addEventListener(DISMISS_WINDOW_LABEL_EDITOR, notifyOutsidePreview)
+    return () => {
+      document.removeEventListener('pointerdown', notifyOutsidePreview, true)
+      document.removeEventListener('focusin', notifyOutsidePreview)
+      document.removeEventListener(
+        DISMISS_WINDOW_LABEL_EDITOR,
+        notifyOutsidePreview,
+      )
+    }
+  }, [])
   useEffect(() => {
     const onState = (event: MessageEvent) => {
       if (

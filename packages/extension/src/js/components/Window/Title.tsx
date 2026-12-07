@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react'
+import React, { useRef, useEffect, useLayoutEffect, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useAppTheme } from 'libs/appTheme'
 import { contextMenuHandlers } from 'components/hooks/useActionMenu'
@@ -10,19 +10,26 @@ import { plural, t } from 'libs/translation'
 import classNames from 'classnames'
 import HideToggle from './HideToggle'
 import WindowActionsMenu from './WindowActionsMenu'
+import WindowLabelEditor from './WindowLabelEditor'
 import { WinProps } from 'components/types'
 import { useTheme } from 'components/hooks/useTheme'
 import { useStore } from 'components/hooks/useStore'
 import Tooltip from 'components/ui/Tooltip'
 import { MIN_INTERACTIVE_ROW_HEIGHT } from 'libs/layoutMetrics'
 import { getUiColorTokens } from 'libs/uiColorTokens'
+import { formatShortcutLabel } from 'libs/shortcutLabel'
 
 type Props = WinProps & { className: string; dropOverlay?: boolean }
+type RenameOrigin = 'title' | 'menu'
 
 export default observer((props: Props) => {
   const nodeRef = useRef(null)
+  const titleSlotRef = useRef<HTMLDivElement>(null)
   const titleButtonRef = useRef<HTMLButtonElement | null>(null)
-  const { focusStore, userStore, actionStore } = useStore()
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const renameFocusReturn = useRef<RenameOrigin | null>(null)
+  const [renameOrigin, setRenameOrigin] = useState<RenameOrigin | null>(null)
+  const { focusStore, userStore, actionStore, windowStore } = useStore()
   const theme = useAppTheme()
   const isDarkTheme = useTheme()
   const uiColors = getUiColorTokens(
@@ -33,6 +40,9 @@ export default observer((props: Props) => {
   const isClassicUi = userStore.uiPreset === 'classic'
   const { className, win, dropOverlay = false } = props
   const { tabs, activate, invisibleTabs, hide, toggleHide, isFocused } = win
+  const label = win.label
+  const canRename = windowStore?.canLabelWindows && !dropOverlay
+  const isRenaming = canRename && renameOrigin !== null
   const { length } = tabs
   const text = plural(length, { one: '{count} tab', other: '{count} tabs' })
   const invisibleLength = invisibleTabs.length
@@ -49,9 +59,19 @@ export default observer((props: Props) => {
       : titleDisplayMode === 'compact' && hasHiddenTabs
         ? t(' · {count}h', { count: invisibleLength })
         : ''
-  const fullTitleText = text + fullHiddenText
-  const needsTooltip =
-    !hide && invisibleLength > 0 && titleDisplayMode !== 'full'
+  const fullTitleText = label
+    ? `${label} · ${text}${fullHiddenText}`
+    : text + fullHiddenText
+  const renameHint = canRename
+    ? t('{modifier}-click to edit the window label', {
+        modifier: formatShortcutLabel('alt'),
+      })
+    : ''
+  const titleTooltip = renameHint
+    ? `${fullTitleText} · ${renameHint}`
+    : label || (hasHiddenTabs && titleDisplayMode !== 'full')
+      ? fullTitleText
+      : ''
   useEffect(() => {
     if (isFocused && nodeRef.current) {
       if (win.shouldMoveDomFocus) {
@@ -79,9 +99,17 @@ export default observer((props: Props) => {
   useEffect(() => {
     win.setNodeRef(nodeRef)
   }, [win])
+  useLayoutEffect(() => {
+    if (dropOverlay && renameOrigin !== null) setRenameOrigin(null)
+    if (isRenaming || !renameFocusReturn.current) return
+    const target =
+      renameFocusReturn.current === 'menu' ? menuButtonRef : titleButtonRef
+    renameFocusReturn.current = null
+    target.current?.focus({ preventScroll: true })
+  }, [dropOverlay, isRenaming, renameOrigin])
   useEffect(() => {
     const updateTitleMode = () => {
-      const width = titleButtonRef.current?.clientWidth ?? 0
+      const width = titleSlotRef.current?.clientWidth ?? 0
       if (width <= 0) {
         return
       }
@@ -98,8 +126,8 @@ export default observer((props: Props) => {
     updateTitleMode()
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(updateTitleMode)
-      if (titleButtonRef.current) {
-        observer.observe(titleButtonRef.current)
+      if (titleSlotRef.current) {
+        observer.observe(titleSlotRef.current)
       }
       return () => observer.disconnect()
     }
@@ -107,7 +135,18 @@ export default observer((props: Props) => {
     return () => window.removeEventListener('resize', updateTitleMode)
   }, [])
   const headerSurface = uiColors.headerSurface
-  const titleTextNode = (
+  // Wrap the count out of the visible line when there is only room for the label.
+  const titleTextNode = label ? (
+    <div className="flex h-5 w-full min-w-0 flex-wrap content-start items-baseline gap-x-1.5 overflow-clip whitespace-nowrap">
+      <bdi className="window-title-label max-w-full flex-none truncate text-lg leading-5">
+        {label}
+      </bdi>
+      <span className="window-title-tab-count flex-none text-xs font-normal">
+        {text}
+        {hiddenText}
+      </span>
+    </div>
+  ) : (
     <div className="flex-auto overflow-hidden text-2xl leading-none whitespace-nowrap">
       {text}
       {hiddenText}
@@ -123,9 +162,30 @@ export default observer((props: Props) => {
       moveDomFocus: false,
     })
   }, [focusStore, win])
-  const onTitleClick = React.useCallback(() => {
+  const saveLabel = async (value: string) =>
+    windowStore.saveWindowLabel(win.id, value)
+  const dismissRename = React.useCallback(
+    (restoreFocus: boolean) => {
+      renameFocusReturn.current = restoreFocus ? renameOrigin : null
+      setRenameOrigin(null)
+    },
+    [renameOrigin],
+  )
+  const onTitleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (
+      canRename &&
+      event.detail > 0 &&
+      event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey
+    ) {
+      event.preventDefault()
+      setRenameOrigin('title')
+      return
+    }
     activate({ origin: 'mouse', reveal: false })
-  }, [activate])
+  }
   return (
     <div
       {...(dropOverlay ? { inert: '' } : {})}
@@ -156,32 +216,39 @@ export default observer((props: Props) => {
       }}
     >
       <div
-        className="flex min-h-10 w-full items-center justify-between"
+        className="relative flex min-h-10 w-full items-center justify-between"
         style={{ minHeight: MIN_INTERACTIVE_ROW_HEIGHT }}
+        data-window-label-editing={isRenaming ? '' : undefined}
       >
         <SelectAll {...props} />
-        <button
-          ref={titleButtonRef}
-          onClick={onTitleClick}
-          className={classNames(
-            'flex h-10 flex-auto items-center overflow-hidden pl-1 text-base text-left rounded-sm',
-            {
-              'text-gray-900': !isDarkTheme,
-              'text-gray-100': isDarkTheme,
-            },
-          )}
+        <div
+          ref={titleSlotRef}
+          className="flex h-10 min-w-0 flex-1 items-center"
           style={{ minHeight: MIN_INTERACTIVE_ROW_HEIGHT }}
+          data-window-title-slot=""
         >
-          {needsTooltip ? (
-            <Tooltip title={fullTitleText}>
-              <div>{titleTextNode}</div>
-            </Tooltip>
+          {isRenaming ? (
+            <WindowLabelEditor
+              label={label}
+              onSave={saveLabel}
+              onDismiss={dismissRename}
+            />
           ) : (
-            titleTextNode
+            <Tooltip title={titleTooltip}>
+              <button
+                ref={titleButtonRef}
+                type="button"
+                onClick={onTitleClick}
+                aria-label={label ? fullTitleText : undefined}
+                className="window-title-button flex h-full w-full min-w-0 items-center overflow-hidden rounded-sm pl-1 text-left text-base"
+              >
+                {titleTextNode}
+              </button>
+            </Tooltip>
           )}
-        </button>
-        <RowActionRail>
-          <RowActionSlot visible>
+        </div>
+        <RowActionRail className="window-header-actions">
+          <RowActionSlot visible className="window-header-secondary-action">
             <HideToggle
               {...{
                 hide,
@@ -190,9 +257,14 @@ export default observer((props: Props) => {
             />
           </RowActionSlot>
           <RowActionSlot visible>
-            <WindowActionsMenu win={win} />
+            <WindowActionsMenu
+              win={win}
+              buttonRef={menuButtonRef}
+              isRenaming={isRenaming}
+              onRename={canRename ? () => setRenameOrigin('menu') : undefined}
+            />
           </RowActionSlot>
-          <RowActionSlot visible>
+          <RowActionSlot visible className="window-header-secondary-action">
             <Tooltip title={t('Close window')}>
               <span className="inline-flex">
                 <CloseButton

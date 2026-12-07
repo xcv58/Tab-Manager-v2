@@ -636,9 +636,11 @@ export default class ShortcutStore {
     // Native Safari action buttons must keep Enter and Space for activation.
     if (isSafari && element.closest?.('[data-safari-action-controls]'))
       return true
-    // Details controls keep native text copying and keyboard interaction, but
-    // must never invoke the workspace's printable or modifier shortcuts.
-    if (element.closest?.('[data-tab-details-panel]')) return true
+    // Keep native keyboard behavior inside these controls, including on buttons.
+    if (
+      element.closest?.('[data-tab-details-panel], [data-window-label-editor]')
+    )
+      return true
     if (element.closest?.('[data-selection-palette]'))
       return !selectionPaletteAllowedCombos.has(combo)
     if (this.store.actionStore?.paletteOpen) {

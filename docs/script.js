@@ -239,8 +239,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Yes, where supported by the browser. Tab Manager v2 lets you manage your browser’s tab groups directly without leaving the extension.':
         '支持，前提是浏览器本身支持。Tab Manager v2 让你不用离开扩展，就能直接管理浏览器标签页组。',
       'Can I rename windows?': '我可以重命名窗口吗？',
-      'No. If you want labels for related tabs, use your browser’s tab groups instead. Tab Manager v2 can rename and recolor those groups where supported by the browser.':
-        '不可以。如果你想给相关标签页加标签，请改用浏览器标签页组。只要浏览器支持，Tab Manager v2 可以重命名这些组并修改颜色。',
+      'Yes, on supported browsers. Use the window menu or Option/Alt-click the title to edit its label in Tab Manager v2. Labels clear when the browser restarts.':
+        '可以，前提是浏览器支持。使用窗口菜单，或按住 Option/Alt 键点击窗口标题，即可在 Tab Manager v2 中编辑窗口标签。浏览器重启后会清除这些标签。',
       Issues: '问题反馈',
       'Privacy Policy': '隐私政策',
       'Back to Top': '返回顶部',
@@ -442,8 +442,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Yes, where supported by the browser. Tab Manager v2 lets you manage your browser’s tab groups directly without leaving the extension.':
         '支援，前提是瀏覽器本身支援。Tab Manager v2 讓你不用離開擴充功能，就能直接管理瀏覽器分頁群組。',
       'Can I rename windows?': '我可以重新命名視窗嗎？',
-      'No. If you want labels for related tabs, use your browser’s tab groups instead. Tab Manager v2 can rename and recolor those groups where supported by the browser.':
-        '不可以。如果你想替相關分頁加標籤，請改用瀏覽器分頁群組。只要瀏覽器支援，Tab Manager v2 可以重新命名這些群組並修改顏色。',
+      'Yes, on supported browsers. Use the window menu or Option/Alt-click the title to edit its label in Tab Manager v2. Labels clear when the browser restarts.':
+        '可以，前提是瀏覽器支援。使用視窗選單，或按住 Option/Alt 鍵點擊視窗標題，即可在 Tab Manager v2 中編輯視窗標籤。瀏覽器重新啟動後會清除這些標籤。',
       'See permission names': '查看權限名稱',
       Issues: '問題回報',
       'Privacy Policy': '隱私權政策',

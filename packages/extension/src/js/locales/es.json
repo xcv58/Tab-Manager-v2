@@ -749,5 +749,13 @@
   "Nest branch · {count} tabs": {
     "one": "Anidar {count} pestaña",
     "other": "Anidar rama · {count} pestañas"
-  }
+  },
+  "Window label": "Etiqueta de la ventana",
+  "Add window label": "Añadir etiqueta a la ventana",
+  "Rename window label": "Cambiar la etiqueta de la ventana",
+  "Save window label": "Guardar etiqueta de la ventana",
+  "Could not save the window label. Try again.": "No se pudo guardar la etiqueta de la ventana. Vuelve a intentarlo.",
+  "{modifier}-click to edit the window label": "Haz clic con {modifier} para editar la etiqueta de la ventana",
+  "Move to beginning of {window}": "Mover al principio de {window}",
+  "Move to end of {window}": "Mover al final de {window}"
 }

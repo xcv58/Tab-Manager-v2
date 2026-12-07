@@ -24,6 +24,7 @@ type ExportTab = {
 
 export type ExportWindow = {
   id: number
+  label?: string
   tabs: Array<
     Pick<ExportTab, 'title' | 'titleUnavailable'> & { active?: boolean }
   >

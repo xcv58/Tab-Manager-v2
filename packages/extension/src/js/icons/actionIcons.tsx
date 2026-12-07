@@ -251,3 +251,16 @@ export const EditActionIcon = (props: BaseSvgIconProps) => (
     />
   </BaseSvgIcon>
 )
+
+export const CheckActionIcon = (props: BaseSvgIconProps) => (
+  <BaseSvgIcon {...props}>
+    <path
+      d="m5 12 4 4L19 6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </BaseSvgIcon>
+)

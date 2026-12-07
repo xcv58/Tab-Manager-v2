@@ -275,6 +275,7 @@ const api = {
   contextualIdentities: undefined as undefined,
   storage: {
     local: raw.storage.local,
+    session: raw.storage.session,
     sync: raw.storage.local,
     onChanged: raw.storage.onChanged,
   },

@@ -508,6 +508,30 @@ test.describe('The Extension page should', () => {
       .fill('Design review')
     await expect(frame.getByTestId('tab-row-9304')).toBeVisible()
     await frame.getByRole('combobox', { name: 'Search tabs or URLs' }).fill('')
+
+    const label = frame.getByRole('textbox', { name: 'Window label' })
+    const startLabelDraft = async (text: string) => {
+      // Search results can overlap the menu trigger in the scaled popup.
+      await frame
+        .getByRole('button', { name: 'Window actions' })
+        .first()
+        .press('Space')
+      await frame
+        .getByRole('menuitem', { name: 'Add window label' })
+        .press('Enter')
+      await label.fill(text)
+    }
+    await startLabelDraft('Unsaved preview label')
+    await settings.getByRole('textbox', { name: 'Search settings' }).click()
+    await expect(label).toBeHidden()
+
+    await startLabelDraft('Another unsaved preview label')
+    // The website workspace dispatches this when its outer shell is clicked.
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('dismiss-window-label-editor'))
+    })
+    await expect(label).toBeHidden()
+
     // Search dismisses its own result list first; a toolbar control supplies
     // an unhandled Escape to the enclosing Settings dialog.
     await frame

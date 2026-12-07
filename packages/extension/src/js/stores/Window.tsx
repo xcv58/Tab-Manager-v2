@@ -117,6 +117,10 @@ export default class Window extends Focusable {
 
   incognito = false
 
+  get label() {
+    return this.store.windowStore?.getCustomWindowLabel?.(this.id) || ''
+  }
+
   activate = (options: FocusRequestOptions = {}) => {
     browser.windows.update(this.id, { focused: true })
     this.store.focusStore.focus(this, options)

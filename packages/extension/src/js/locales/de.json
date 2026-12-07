@@ -749,5 +749,13 @@
   "Nest branch · {count} tabs": {
     "one": "{count} Tab unterordnen",
     "other": "Zweig mit {count} Tabs unterordnen"
-  }
+  },
+  "Window label": "Fensterbezeichnung",
+  "Add window label": "Fensterbezeichnung hinzufügen",
+  "Rename window label": "Fensterbezeichnung ändern",
+  "Save window label": "Fensterbezeichnung speichern",
+  "Could not save the window label. Try again.": "Die Fensterbezeichnung konnte nicht gespeichert werden. Versuche es erneut.",
+  "{modifier}-click to edit the window label": "Mit {modifier} klicken, um die Fensterbezeichnung zu bearbeiten",
+  "Move to beginning of {window}": "An den Anfang von {window} verschieben",
+  "Move to end of {window}": "Ans Ende von {window} verschieben"
 }

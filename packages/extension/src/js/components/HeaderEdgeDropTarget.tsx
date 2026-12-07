@@ -58,6 +58,13 @@ export default observer(({ win, position, groupId }: Props) => {
         group: groupTitle,
       },
     )
+  } else if (win.label) {
+    label = t(
+      beginning ? 'Move to beginning of {window}' : 'Move to end of {window}',
+      {
+        window: win.label,
+      },
+    )
   } else {
     label = t(beginning ? 'Move to beginning' : 'Move to end')
   }

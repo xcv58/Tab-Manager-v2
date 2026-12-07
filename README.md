@@ -95,7 +95,7 @@ Yes, where supported by the browser. Tab Manager v2 lets you manage native tab g
 
 ### Can I rename windows?
 
-Custom window names would only exist inside this extension and would duplicate browser-native grouping features. The current window title area is kept focused on window activation and summary, while labels belong to browser tab groups. If you want named buckets of tabs, use built-in tab groups and rename them from Tab Manager v2 where supported by the browser.
+Yes, on browsers with extension session storage. Use **Add window label** or **Rename window label** in the window menu, or Option/Alt-click the window title. The label appears in Tab Manager v2 and clears when the browser restarts.
 
 ### Where are my settings stored?
 

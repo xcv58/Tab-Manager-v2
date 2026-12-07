@@ -5,15 +5,25 @@ type TabLabel = {
   titleUnavailable?: boolean
 }
 
+export const MAX_WINDOW_LABEL_LENGTH = 48
+export const WINDOW_LABEL_STORAGE_PREFIX = 'windowLabel:'
+export const DISMISS_WINDOW_LABEL_EDITOR = 'dismiss-window-label-editor'
+export const windowLabelStorageKey = (windowId: number) =>
+  `${WINDOW_LABEL_STORAGE_PREFIX}${windowId}`
+
+export const normalizeWindowLabel = (value: unknown) =>
+  typeof value === 'string'
+    ? value.trim().slice(0, MAX_WINDOW_LABEL_LENGTH)
+    : ''
+
 export const getTabLabel = (tab?: TabLabel, translate = t) =>
   tab?.titleUnavailable ? translate('Untitled tab') : tab?.title
 
-// Browser windows have no user-visible names. Identify them by the active tab,
-// consistently across destinations, search results and tab details.
 export const getWindowLabel = (
-  win?: { tabs?: Array<TabLabel & { active?: boolean }> },
+  win?: { label?: string; tabs?: Array<TabLabel & { active?: boolean }> },
   translate = t,
 ) =>
+  win?.label ||
   getTabLabel(
     win?.tabs?.find((tab) => tab.active),
     translate,

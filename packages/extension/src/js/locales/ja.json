@@ -717,5 +717,13 @@
   "Could not check the drag destination. Try the drop again": "ドロップ先を確認できませんでした。もう一度ドロップしてください",
   "Nest branch · {count} tabs": {
     "other": "このタブの配下に分岐を移動（タブ {count} 件）"
-  }
+  },
+  "Window label": "ウィンドウのラベル",
+  "Add window label": "ウィンドウにラベルを追加",
+  "Rename window label": "ウィンドウのラベルを変更",
+  "Save window label": "ウィンドウのラベルを保存",
+  "Could not save the window label. Try again.": "ウィンドウのラベルを保存できませんでした。もう一度お試しください。",
+  "{modifier}-click to edit the window label": "{modifier}キーを押しながらクリックしてウィンドウのラベルを編集",
+  "Move to beginning of {window}": "{window}の先頭に移動",
+  "Move to end of {window}": "{window}の末尾に移動"
 }
