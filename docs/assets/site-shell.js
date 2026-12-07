@@ -324,6 +324,7 @@
     const compactViewport = window.matchMedia('(max-width: 65.625em)')
     let lastHeaderFocus = null
     let compact
+    let waitingForMenuInteraction = false
     const desktopFits = () => {
       const logo = header.querySelector('.logo')
       const appearance = header.querySelector('.theme-toggle')
@@ -351,7 +352,14 @@
       if (returnFocus) control.focus({ preventScroll: true })
     }
     const sync = (reset = false) => {
-      const nextCompact = compactViewport.matches || !desktopFits()
+      // The fallback menu may already have a pointer or keyboard interaction.
+      const viewportIsCompact = compactViewport.matches
+      waitingForMenuInteraction =
+        !viewportIsCompact &&
+        compact !== false &&
+        (menu.open || control.matches(':active'))
+      const nextCompact =
+        viewportIsCompact || waitingForMenuInteraction || !desktopFits()
       if (nextCompact === compact) {
         if (reset) close(panel.contains(document.activeElement))
         return
@@ -460,6 +468,12 @@
         sync()
       })
     }
+    const resumeAfterMenuInteraction = () => {
+      if (waitingForMenuInteraction && !menu.open) scheduleSync()
+    }
+    menu.addEventListener('toggle', resumeAfterMenuInteraction)
+    document.addEventListener('pointerup', resumeAfterMenuInteraction, true)
+    document.addEventListener('pointercancel', resumeAfterMenuInteraction, true)
     compactViewport.addEventListener('change', scheduleSync)
     window.addEventListener('resize', scheduleSync)
     document.addEventListener('site:language-change', scheduleSync)
