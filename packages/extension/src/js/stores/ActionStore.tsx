@@ -166,7 +166,11 @@ export default class ActionStore {
   failedMove: { target: PaletteMoveTarget; tabIds: number[] } | null = null
   failedSync: PaletteCommand | null = null
   groupEditorId: number | null = null
-  groupCreation: { tabIds: number[]; windowId: number } | null = null
+  groupCreation: {
+    tabIds: number[]
+    windowId: number
+    fromSelectionPalette: boolean
+  } | null = null
   destinationEdge: 'beginning' | 'end' = 'end'
   paletteFocusTarget: HTMLElement | null = null
   paletteToolbarFocusTarget = false
@@ -348,9 +352,13 @@ export default class ActionStore {
       !tabGroupStore.canCreateGroupFromTabs(tabs)
     )
       return
+    const caller = document.activeElement
     this.groupCreation = {
       tabIds: tabs.map((tab) => tab.id),
       windowId: tabs[0].windowId,
+      fromSelectionPalette:
+        this.selectionPaletteOpen &&
+        !!caller?.closest('[data-selection-palette]'),
     }
   }
 
@@ -361,7 +369,7 @@ export default class ActionStore {
     const { tabStore } = this.store
     tabStore.unselectAll(draft.tabIds.map((id) => ({ id })))
     if (this.selectionPaletteOpen && tabStore.selection.size) return
-    this.closePalette(true, this.selectionPaletteOpen)
+    this.closePalette(true, draft.fromSelectionPalette)
   }
 
   openMenu = (anchor: ActionMenuAnchor, target?: Focusable) => {

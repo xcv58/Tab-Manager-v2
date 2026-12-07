@@ -25,8 +25,29 @@ export default function GroupCreateDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const close = () => {
-    if (!busy) actionStore.closeGroupCreation(groupId != null)
+  const groupStillExists = async (id: number) => {
+    const members: chrome.tabs.Tab[] | null = await browser.tabs
+      .query({ groupId: id })
+      .catch(() => null)
+    return members == null ? null : members.length > 0
+  }
+
+  const resetMissingGroup = async (id: number) => {
+    if ((await groupStillExists(id)) !== false) return false
+    setGroupId(null)
+    setError('This group is no longer available')
+    return true
+  }
+
+  const close = async () => {
+    if (busy) return
+    if (groupId == null) {
+      actionStore.closeGroupCreation(false)
+      return
+    }
+
+    setBusy(true)
+    actionStore.closeGroupCreation((await groupStillExists(groupId)) === true)
   }
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -49,10 +70,11 @@ export default function GroupCreateDialog({
           throw new Error('Browser did not return a tab group')
         }
         setGroupId(createdId)
+      } else if (await resetMissingGroup(createdId)) {
+        return
       }
 
-      // Native group creation and metadata updates are separate operations.
-      // A retry after an update failure must reuse the group already created.
+      // Reuse the native group if saving its properties needs a retry.
       const title = name.trim()
       if (title || color) {
         await tabGroupStore.updateTabGroup(createdId, {
@@ -64,6 +86,7 @@ export default function GroupCreateDialog({
       actionStore.closeGroupCreation(true)
     } catch (cause) {
       log.warn('Could not finish creating a tab group', cause)
+      if (createdId != null && (await resetMissingGroup(createdId))) return
       setError(
         createdId == null
           ? 'Could not complete this action. Please try again.'
@@ -77,7 +100,7 @@ export default function GroupCreateDialog({
   return (
     <Dialog
       open
-      onClose={close}
+      onClose={() => void close()}
       aria-labelledby={headingId}
       data-testid="create-group-dialog"
       fullWidth
@@ -150,7 +173,7 @@ export default function GroupCreateDialog({
               type="button"
               className="rounded-lg px-3 py-2 text-sm"
               disabled={busy}
-              onClick={close}
+              onClick={() => void close()}
             >
               {t(groupId == null ? 'Cancel' : 'Close')}
             </button>
