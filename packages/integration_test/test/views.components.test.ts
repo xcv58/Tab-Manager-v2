@@ -1238,12 +1238,15 @@ test.describe('The Extension page should', () => {
       },
     )
 
+    await expect(unmatchedRow).not.toHaveClass(/opacity-25/)
+    await page.mouse.move(1, 1)
     const focusRowButton = unmatchedRow.getByRole('button', {
       name: /unmatched-row-state/i,
     })
     await focusRowButton.focus()
     await unmatchedRow.focus()
     await expect(unmatchedRow).toBeFocused()
+    await waitForAnimationsToFinish(unmatchedRow)
     const focusedRowShot = await unmatchedRow.screenshot()
     expect(focusedRowShot).toMatchSnapshot('tab-row-state-focused-row.png', {
       maxDiffPixelRatio: 0.12,
@@ -1257,6 +1260,7 @@ test.describe('The Extension page should', () => {
     await page.waitForTimeout(600)
     await unmatchedRow.focus()
     await expect(unmatchedRow).toBeFocused()
+    await waitForAnimationsToFinish(unmatchedRow)
     const focusedRowDarkShot = await unmatchedRow.screenshot()
     expect(focusedRowDarkShot).toMatchSnapshot(
       'tab-row-state-focused-row-dark.png',

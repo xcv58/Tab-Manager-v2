@@ -8,11 +8,18 @@ import React, {
 import { observer } from 'mobx-react-lite'
 import Url from 'components/Tab/Url'
 import { useStore } from 'components/hooks/useStore'
+import { useTheme } from 'components/hooks/useTheme'
 import { TabProps } from 'components/types'
 import HighlightNode from 'components/HighlightNode'
 import { MIN_INTERACTIVE_ROW_HEIGHT } from 'libs/layoutMetrics'
+import { getUiColorTokens } from 'libs/uiColorTokens'
 import { getTabLabel } from 'libs/windowLabel'
 import TabDetailsAnchor from './TabDetailsAnchor'
+
+const classicDuplicateTitle = {
+  light: getUiColorTokens(false, 'classic').duplicateTitle,
+  dark: getUiColorTokens(true, 'classic').duplicateTitle,
+}
 
 const TabContent = observer(
   (
@@ -58,6 +65,7 @@ const TabContent = observer(
 
 export default observer((props: TabProps) => {
   const { userStore } = useStore()
+  const isDarkTheme = useTheme()
   const { faked } = props
   const {
     isMatched,
@@ -86,11 +94,13 @@ export default observer((props: TabProps) => {
     uiPreset === 'classic' && highlightDuplicatedTab
       ? props.tab.isDuplicated
       : false
-  const buttonClassName = duplicated
-    ? 'group flex flex-col justify-center flex-1 h-12 overflow-hidden text-left m-0 rounded-sm text-base text-red-400'
-    : 'group flex flex-col justify-center flex-1 h-12 overflow-hidden text-left m-0 rounded-sm text-base'
+  const buttonClassName =
+    'group flex flex-col justify-center flex-1 h-12 overflow-hidden text-left m-0 rounded-sm text-base'
   const buttonStyle = {
     minHeight: MIN_INTERACTIVE_ROW_HEIGHT,
+    color: duplicated
+      ? classicDuplicateTitle[isDarkTheme ? 'dark' : 'light']
+      : undefined,
   }
   const content = (
     <>

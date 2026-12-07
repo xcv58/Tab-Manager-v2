@@ -40,6 +40,7 @@ import { getUiColorTokens } from 'libs/uiColorTokens'
 import { DEFAULT_CONTROL_SIZE } from 'libs/layoutMetrics'
 import { plural, t } from 'libs/translation'
 import { isImeKey } from 'libs/ime'
+import { canMoveStartupFocus } from 'libs/startupFocus'
 
 const SEARCH_PLACEHOLDER = 'Search tabs or URLs'
 const SEARCH_HINT = '/ search · > commands'
@@ -809,6 +810,7 @@ const AutocompleteSearch = observer((props: Props) => {
           }}
           autoFocus={
             (autoFocus ?? userStore.autoFocusSearch) &&
+            canMoveStartupFocus() &&
             !userStore.dialogOpen &&
             !shortcutStore.dialogOpen &&
             !actionStore.paletteOpen

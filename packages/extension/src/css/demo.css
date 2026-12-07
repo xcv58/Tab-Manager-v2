@@ -123,7 +123,7 @@
 }
 .demo-view-toggle button[aria-pressed='true'] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--border);
 }
 .demo-actions {
@@ -165,7 +165,7 @@
 }
 .demo-about[open] summary {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 .demo-guide {
