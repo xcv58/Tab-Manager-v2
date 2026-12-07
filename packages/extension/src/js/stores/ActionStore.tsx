@@ -1076,8 +1076,26 @@ export default class ActionStore {
         this.query = ''
       },
     })
+    const creationTabs = count ? tabStore.sources : tab ? [tab] : []
+    const createGroupCommand: PaletteCommand = {
+      id: 'create-group',
+      icon: 'group',
+      label: count
+        ? t('Create a group from {scope}', { scope: selectedScope })
+        : t('Create a group from selected tabs'),
+      section: count ? 'Selected tabs' : 'Selection',
+      aliases: t('Create a new group from selected/focused tabs'),
+      disabledReason: !tabGroupStore?.canMutateGroups?.()
+        ? t('Tab groups are unavailable in this browser')
+        : !tabGroupStore.canCreateGroupFromTabs(creationTabs)
+          ? t('Select at least two tabs in the same window')
+          : undefined,
+      shortcut: 'Alt Shift G',
+      run: () => focusStore.createGroupFromFocusedOrSelectedTabs(),
+    }
     const selectionControls = this.getSelectionControls(translation)
-    if (selectionOnly) return [...commands, ...selectionControls]
+    if (selectionOnly)
+      return [...commands, createGroupCommand, ...selectionControls]
     const duplicateCount = windowStore.getDuplicateTabsToRemoveCount()
     const hasTabs = windowStore.windows.some((window) => window.tabs?.length)
     if (tab) {
@@ -1326,12 +1344,6 @@ export default class ActionStore {
       : !focusedGroup
         ? t('Focus a grouped tab or group first')
         : undefined
-    const creationTabs = count ? tabStore.sources : tab ? [tab] : []
-    const createGroupReason = !tabGroupStore?.canMutateGroups?.()
-      ? t('Tab groups are unavailable in this browser')
-      : !tabGroupStore.canCreateGroupFromTabs(creationTabs)
-        ? t('Select at least two tabs in the same window')
-        : undefined
     const focusedLabel = tab
       ? t('this tab')
       : focusedItem instanceof TabGroupRow
@@ -1412,17 +1424,7 @@ export default class ActionStore {
         shortcut: 'Shift X',
         run: () => focusStore.selectWindow(),
       },
-      {
-        id: 'create-group',
-        icon: 'group',
-        label: count
-          ? t('Create a group from {scope}', { scope: selectedScope })
-          : t('Create a group from selected tabs'),
-        section: count ? 'Selected tabs' : 'Selection',
-        disabledReason: createGroupReason,
-        shortcut: 'Alt Shift G',
-        run: () => focusStore.createGroupFromFocusedOrSelectedTabs(),
-      },
+      createGroupCommand,
       {
         id: 'collapse-all',
         icon: 'collapse',
