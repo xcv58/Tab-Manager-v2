@@ -70,9 +70,11 @@ export const moveTabs = async (
           ...currentTabs.filter((tab) => !tab.pinned),
         ]
       : currentTabs
-  let destination = (await browser.tabs.query({ windowId }))
-    .filter((tab) => tab.windowId === windowId)
-    .sort((a, b) => a.index - b.index)
+  const getDestinationTabs = async () =>
+    (await browser.tabs.query({ windowId }))
+      .filter((tab) => tab.windowId === windowId)
+      .sort((a, b) => a.index - b.index)
+  let destination = await getDestinationTabs()
 
   const track = (tab) => {
     if (!tab || tab.windowId !== windowId) {
@@ -104,6 +106,18 @@ export const moveTabs = async (
     const moved = Array.isArray(result) ? result[0] : result
     if (Array.isArray(result) && !moved) {
       throw new Error(`Tab ${tab.id} was not moved to window ${windowId}`)
+    }
+    if (
+      checkBeforeMove &&
+      process.env.TARGET_BROWSER === 'firefox' &&
+      tab.windowId !== windowId &&
+      moved?.splitViewId != null &&
+      moved.splitViewId >= 0
+    ) {
+      // Firefox moves both panes but returns only the requested tab. Refresh
+      // both positions: moving one pane onto the other pane's index swaps them.
+      destination = await getDestinationTabs()
+      return
     }
     track(moved ?? { ...tab, windowId, index: position })
     // Chromium can unpin a tab when transferring it between windows.

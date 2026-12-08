@@ -199,6 +199,46 @@ describe('ItemTypes', () => {
     expect(model.getTab(pending.id).windowId).toBe(7)
   })
 
+  it('keeps Firefox Split View pane order when the right pane transfers first', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      TARGET_BROWSER: 'firefox',
+    })
+    try {
+      const left = { ...makeTab(1, 2, 0), splitViewId: 40, active: true }
+      const right = { ...makeTab(2, 2, 1), splitViewId: 40 }
+      const anchor = makeTab(3, 9, 0)
+      const model = simulateBrowser([left, right, anchor])
+      const nativeMove = mockTabsMove.getMockImplementation()
+      mockTabsMove.mockImplementation(async (id, options) => {
+        if (model.getTab(id).windowId !== options.windowId) {
+          // Firefox adopts the whole split in order and returns the requested pane.
+          await nativeMove(left.id, options)
+          await nativeMove(right.id, options)
+          return [model.getTab(id)]
+        }
+        return [await nativeMove(id, options)]
+      })
+
+      await moveTabs([left, right], 9, -1, (live, expected) => {
+        expect(live.windowId).toBe(expected?.windowId)
+      })
+
+      expect(mockTabsMove).toHaveBeenCalledTimes(1)
+      expect(mockTabsMove).toHaveBeenCalledWith(right.id, {
+        windowId: 9,
+        index: -1,
+      })
+      expect(model.windows.get(9).map((tab) => tab.id)).toEqual([
+        anchor.id,
+        left.id,
+        right.id,
+      ])
+    } finally {
+      env.restore()
+    }
+  })
+
   it.each([0, -1])(
     'moves nonadjacent same-window tabs together at edge %s',
     async (from) => {
