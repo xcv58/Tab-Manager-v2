@@ -625,6 +625,8 @@
   "Some selected tabs moved or closed. Select the tabs again.": "選択したタブの一部が移動または閉じられました。タブを選び直してください。",
   "Group created. Could not save its name or color.": "グループを作成しました。名前または色を保存できませんでした。",
   "Select both tabs in Split View before creating a group.": "グループを作成する前に、分割表示の両方のタブを選択してください。",
+  "Moving these tabs to another window will separate their Split View.": "これらのタブを別のウィンドウに移動すると、分割表示が解除されます。",
+  "Separate Split View when moving these tabs": "これらのタブを移動するときに分割表示を解除する",
   "Window {number}": "ウィンドウ {number}",
   "Group name": "グループ名",
   "Invert": "選択を反転",

@@ -625,6 +625,8 @@
   "Some selected tabs moved or closed. Select the tabs again.": "部分选中的标签页已移动或关闭。请重新选择标签页。",
   "Group created. Could not save its name or color.": "标签页组已创建，但未能保存名称或颜色。",
   "Select both tabs in Split View before creating a group.": "创建标签页组前，请选择拆分视图中的两个标签页。",
+  "Moving these tabs to another window will separate their Split View.": "将这些标签页移动到其他窗口会解除其拆分视图。",
+  "Separate Split View when moving these tabs": "移动这些标签页时解除拆分视图",
   "Window {number}": "窗口 {number}",
   "Group name": "标签页组名称",
   "Invert": "反选",

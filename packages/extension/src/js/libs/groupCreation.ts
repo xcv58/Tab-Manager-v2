@@ -10,6 +10,11 @@ import { getTabMoveDestinationHint } from './tabMovePlan'
 
 export type TabLocation = { id: number; windowId: number }
 
+type SplitViewMove = {
+  windowId: number
+  panes: string[]
+}
+
 export type GroupCreationRequest = {
   tabs: TabLocation[]
   windowId: number
@@ -17,6 +22,7 @@ export type GroupCreationRequest = {
   color?: chrome.tabGroups.ColorEnum
   groupId?: number
   pendingMove?: number
+  confirmedSplitViewMove?: SplitViewMove
 }
 
 export type GroupCreationFailure = {
@@ -24,6 +30,7 @@ export type GroupCreationFailure = {
   draft: GroupCreationRequest
   error: string
   movedCount?: number | null
+  splitViewMove?: SplitViewMove
 }
 
 export type GroupCreationResult =
@@ -72,7 +79,10 @@ export const groupStillExists = async (groupId: number) => {
 export const createSelectedTabGroup = async (
   request: GroupCreationRequest,
 ): Promise<GroupCreationResult> => {
-  let draft = request
+  // A later attempt must show the warning again if it still needs to separate
+  // a split. Keep consent out of the failure draft stored by the toolbar.
+  const { confirmedSplitViewMove, ...savedDraft } = request
+  let draft = savedDraft
   let movedCount: GroupCreationFailure['movedCount'] =
     request.pendingMove == null ? undefined : null
   const fail = (error: string): GroupCreationFailure => ({
@@ -81,7 +91,7 @@ export const createSelectedTabGroup = async (
     error,
     movedCount,
   })
-  const { windowId, title, color } = request
+  const { windowId, title, color } = savedDraft
   const tabIds = request.tabs.map(({ id }) => id)
   const tabIdSet = new Set(tabIds)
 
@@ -138,6 +148,27 @@ export const createSelectedTabGroup = async (
           selected,
         )
         if (hint) return fail(hint)
+
+        // Firefox adopts a split together. Chromium detaches each pane, so
+        // require consent for these exact panes and destination before moving.
+        if (process.env.TARGET_BROWSER !== 'firefox') {
+          const panes = moving
+            .filter((tab) => tab.splitViewId != null && tab.splitViewId >= 0)
+            .map((tab) => `${tab.windowId}:${tab.splitViewId}:${tab.id}`)
+            .sort()
+          if (
+            panes.length &&
+            (confirmedSplitViewMove?.windowId !== windowId ||
+              panes.join(',') !== confirmedSplitViewMove.panes.join(','))
+          ) {
+            return {
+              ...fail(
+                'Moving these tabs to another window will separate their Split View.',
+              ),
+              splitViewMove: { windowId, panes },
+            }
+          }
+        }
 
         let moveFailed = false
         draft = { ...draft, pendingMove: windowId }

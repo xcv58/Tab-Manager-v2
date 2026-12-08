@@ -45,6 +45,50 @@ describe('createSelectedTabGroup', () => {
     expect(browser.tabs.group).not.toHaveBeenCalled()
   })
 
+  it('requires consent before separating a complete Chromium split', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      TARGET_BROWSER: 'chrome',
+    })
+    try {
+      const splitTabs = [
+        { ...sourceTab, splitViewId: 38 },
+        { id: 11, windowId: 1, splitViewId: 38 },
+      ]
+      const request = { ...draft, tabs: [...draft.tabs, splitTabs[1]] }
+      const query = browser.tabs.query as jest.Mock
+      query.mockResolvedValueOnce([...splitTabs, destinationTab])
+
+      const warning = await createSelectedTabGroup(request)
+      if (warning.ok) throw new Error('Expected a Split View warning')
+      expect(warning.splitViewMove).toEqual({
+        windowId: 2,
+        panes: ['1:38:10', '1:38:11'],
+      })
+      expect(moveTabs).not.toHaveBeenCalled()
+      expect(browser.tabs.group).not.toHaveBeenCalled()
+
+      query.mockResolvedValueOnce([...splitTabs, destinationTab])
+      query.mockResolvedValueOnce([
+        movedTab,
+        { id: 11, windowId: 2 },
+        destinationTab,
+      ])
+      ;(browser.tabs.group as jest.Mock).mockResolvedValue(123)
+      ;(browser.tabGroups.update as jest.Mock).mockResolvedValue({ id: 123 })
+
+      expect(
+        await createSelectedTabGroup({
+          ...warning.draft,
+          confirmedSplitViewMove: warning.splitViewMove,
+        }),
+      ).toMatchObject({ ok: true })
+      expect(moveTabs).toHaveBeenCalledWith(splitTabs, 2, -1)
+    } finally {
+      env.restore()
+    }
+  })
+
   it('reconciles a confirmed transfer after the destination read fails', async () => {
     const query = browser.tabs.query as jest.Mock
     query.mockResolvedValueOnce([sourceTab, destinationTab])

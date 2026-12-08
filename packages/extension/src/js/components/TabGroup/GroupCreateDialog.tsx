@@ -68,15 +68,28 @@ export default function GroupCreateDialog({
     recovery?.failure.draft.pendingMove,
   )
   const [error, setError] = useState(recovery?.failure)
-  const moveCount = tabLocations.filter(
-    (tab) => tab.windowId !== windowId,
-  ).length
+  const [separateSplitView, setSeparateSplitView] = useState(false)
+  const destinationUnavailable =
+    groupId == null &&
+    destinations != null &&
+    !destinations.some(({ id }) => id === windowId)
+  const errorMessage = destinationUnavailable
+    ? 'That destination is no longer available.'
+    : error?.error
+  const splitViewMove = destinationUnavailable
+    ? undefined
+    : error?.splitViewMove
+  const canSubmit =
+    !destinationUnavailable && (!splitViewMove || separateSplitView)
+  const moveCount = destinationUnavailable
+    ? 0
+    : tabLocations.filter((tab) => tab.windowId !== windowId).length
   const moveFeedback = getMoveFeedback(error?.movedCount)
 
   const close = async () => {
     if (actionStore.groupCreation?.busy) return
     actionStore.setGroupCreationBusy(true)
-    if (usesBackground && (error || recovery)) {
+    if (usesBackground) {
       try {
         await browser.runtime.sendMessage({
           action: actions.dismissGroupCreationFailure,
@@ -94,9 +107,10 @@ export default function GroupCreateDialog({
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (actionStore.groupCreation?.busy) return
+    if (actionStore.groupCreation?.busy || !canSubmit) return
     actionStore.setGroupCreationBusy(true)
     setError(undefined)
+    setSeparateSplitView(false)
     const draft: GroupCreationRequest = {
       tabs: tabLocations,
       windowId,
@@ -104,6 +118,9 @@ export default function GroupCreateDialog({
       color,
       groupId,
       pendingMove,
+      ...(separateSplitView && splitViewMove
+        ? { confirmedSplitViewMove: splitViewMove }
+        : {}),
     }
 
     // Keep the workspace selection attached to its tab IDs during transfers.
@@ -208,13 +225,23 @@ export default function GroupCreateDialog({
                   borderColor: theme.palette.divider,
                   colorScheme: theme.mode,
                 }}
-                value={windowId}
-                disabled={busy || groupId != null || pendingMove != null}
+                value={destinationUnavailable ? '' : windowId}
+                disabled={
+                  busy ||
+                  groupId != null ||
+                  (pendingMove != null && !destinationUnavailable)
+                }
                 onChange={(event) => {
                   setWindowId(Number(event.target.value))
+                  setSeparateSplitView(false)
                   setError(undefined)
                 }}
               >
+                {destinationUnavailable && (
+                  <option value="" disabled>
+                    {t('Choose a destination')}
+                  </option>
+                )}
                 {destinations.map(({ id, label }) => (
                   <option key={id} value={id}>
                     {label}
@@ -245,15 +272,27 @@ export default function GroupCreateDialog({
             onSelect={setColor}
             disabled={busy}
           />
-          {error && (
+          {errorMessage && (
             <p
               role="alert"
               className="mt-4 text-sm"
               style={{ color: theme.palette.danger.activeColor }}
             >
-              {t(error.error)}
+              {t(errorMessage)}
               {moveFeedback && <span className="block">{moveFeedback}</span>}
             </p>
+          )}
+          {splitViewMove && (
+            <label className="mt-3 flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={separateSplitView}
+                disabled={busy}
+                onChange={(event) => setSeparateSplitView(event.target.checked)}
+              />
+              {t('Separate Split View when moving these tabs')}
+            </label>
           )}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             <button
@@ -267,7 +306,8 @@ export default function GroupCreateDialog({
             <button
               type="submit"
               className="rounded-lg px-3 py-2 text-sm font-semibold aria-disabled:opacity-60"
-              aria-disabled={busy}
+              aria-disabled={busy || !canSubmit}
+              disabled={!canSubmit}
               style={{
                 backgroundColor: theme.palette.primary.main,
                 color: theme.palette.background.paper,

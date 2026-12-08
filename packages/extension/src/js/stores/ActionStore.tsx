@@ -441,6 +441,7 @@ export default class ActionStore {
     const tabs = windowStore.tabs.filter(
       (tab) => ids.has(tab.id) && Boolean(tab.incognito) === incognito,
     )
+    if (!tabs.length) return false
     tabStore.selectAll(tabs)
     const destinations =
       draft.pendingMove != null ||

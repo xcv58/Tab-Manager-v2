@@ -1,5 +1,6 @@
 import { isSafari } from 'libs/browserCapabilities'
 import { browser } from 'libs'
+import actions from 'libs/actions'
 import {
   groupCreationFailureKey,
   type SavedGroupCreationFailure,
@@ -80,8 +81,20 @@ export default observer(() => {
       const incognito = Boolean(win.incognito)
       const key = groupCreationFailureKey(incognito)
       const restore = (recovery?: SavedGroupCreationFailure) => {
-        if (mounted && recovery)
-          actionStore.restoreToolbarGroupCreation(recovery, incognito)
+        if (!mounted || !recovery) return
+        if (
+          actionStore.restoreToolbarGroupCreation(recovery, incognito) === false
+        ) {
+          void browser.runtime
+            .sendMessage({
+              action: actions.dismissGroupCreationFailure,
+              id: recovery.id,
+              incognito,
+            })
+            .catch((cause) =>
+              log.warn('Could not discard an obsolete group draft', cause),
+            )
+        }
       }
       const onChanged = (
         changes: Record<string, chrome.storage.StorageChange>,
