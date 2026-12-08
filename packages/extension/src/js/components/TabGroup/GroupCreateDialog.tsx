@@ -71,9 +71,7 @@ export default observer(function GroupCreateDialog({
   const [error, setError] = useState(recovery?.failure)
   const [separateSplitView, setSeparateSplitView] = useState(false)
   const destinationUnavailable =
-    groupId == null &&
-    destinations != null &&
-    !destinations.some(({ id }) => id === windowId)
+    destinations != null && !destinations.some(({ id }) => id === windowId)
   const currentLocations = tabLocations.map(({ id }) => {
     const tab = tabStore.selection.get(id)
     return typeof tab?.windowId === 'number'
@@ -106,7 +104,7 @@ export default observer(function GroupCreateDialog({
       ? undefined
       : error?.splitViewMove
   const canSubmit =
-    !destinationUnavailable &&
+    (groupId != null || !destinationUnavailable) &&
     !selectionChanged &&
     (!splitViewMove || separateSplitView)
   const canAct = canSubmit || canUpdateSelection
@@ -291,7 +289,9 @@ export default observer(function GroupCreateDialog({
               >
                 {destinationUnavailable && (
                   <option value="" disabled>
-                    {t('Choose a destination')}
+                    {groupId == null
+                      ? t('Choose a destination')
+                      : t('That destination is no longer available.')}
                   </option>
                 )}
                 {destinations.map(({ id, label }) => (

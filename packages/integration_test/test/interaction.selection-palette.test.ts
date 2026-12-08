@@ -438,6 +438,54 @@ test('preserves the selection and can create again if the group disappears durin
     .toBe('Group to keep')
 })
 
+test('shows the destination as unavailable when it closes during a name or color retry', async () => {
+  await page.addInitScript(() => {
+    const browser = (globalThis as { browser?: typeof chrome }).browser
+    const failUpdate = () => {
+      throw new Error('Could not save tab group metadata')
+    }
+    if (browser?.tabGroups?.update) browser.tabGroups.update = failUpdate
+    chrome.tabGroups.update = failUpdate
+  })
+  const destinationId = await page.evaluate(async (tabId) => {
+    const destination = await chrome.windows.create({
+      url: 'about:blank',
+      focused: false,
+    })
+    await chrome.tabs.move(tabId, { windowId: destination.id, index: -1 })
+    return destination.id!
+  }, ids[1])
+  await page.bringToFront()
+  await page.reload()
+  await select(0)
+  await select(1)
+  await focusActions()
+  await query().fill('Create a group')
+  await query().press('Enter')
+
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
+  const destination = dialog.getByRole('combobox', {
+    name: 'Destination window',
+  })
+  await destination.selectOption(String(destinationId))
+  await dialog.getByRole('textbox', { name: 'Group name' }).fill('Research')
+  await dialog
+    .getByRole('button', { name: 'Move 1 tab and create group' })
+    .click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Group created. Could not save its name or color.',
+  )
+  await expect(destination).toHaveValue(String(destinationId))
+
+  await page.evaluate((id) => chrome.windows.remove(id), destinationId)
+  await expect(destination).toBeDisabled()
+  await expect(destination).toHaveValue('')
+  await expect(destination.locator('option:checked')).toHaveText(
+    'That destination is no longer available.',
+  )
+  await expect(dialog.getByRole('button', { name: 'Try again' })).toBeEnabled()
+})
+
 test('groups tabs in the chosen window after retrying a partial move', async () => {
   await page.addInitScript(() => {
     const browser = (globalThis as { browser?: typeof chrome }).browser
@@ -736,10 +784,16 @@ test('does not pull back a selected tab moved while the group dialog is open', a
   }, ids[1])
   await page.bringToFront()
 
-  await dialog.getByRole('button', { name: 'Create group' }).click()
   await expect(dialog.getByRole('alert')).toHaveText(
-    'Some selected tabs moved or closed. Select the tabs again.',
+    'Some selected tabs moved to another window.',
   )
+  await expect(dialog.locator('button[type="submit"]')).toHaveCount(0)
+  await dialog
+    .getByRole('button', { name: 'Use current tab locations' })
+    .click()
+  await expect(
+    dialog.getByRole('button', { name: 'Move 1 tab and create group' }),
+  ).toBeEnabled()
   const tabs = await page.evaluate(
     (tabIds) => Promise.all(tabIds.map((id) => chrome.tabs.get(id))),
     ids,
