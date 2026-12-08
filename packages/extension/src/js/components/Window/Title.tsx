@@ -41,6 +41,9 @@ export default observer((props: Props) => {
   const { className, win, dropOverlay = false } = props
   const { tabs, activate, invisibleTabs, hide, toggleHide, isFocused } = win
   const label = win.label
+  const destinationIdentifier = actionStore.groupCreation?.destinations?.find(
+    (destination) => destination.id === win.id,
+  )?.identifier
   const canRename = windowStore?.canLabelWindows && !dropOverlay
   const isRenaming = canRename && renameOrigin !== null
   const { length } = tabs
@@ -239,9 +242,20 @@ export default observer((props: Props) => {
                 ref={titleButtonRef}
                 type="button"
                 onClick={onTitleClick}
-                aria-label={label ? fullTitleText : undefined}
+                aria-label={
+                  label
+                    ? [destinationIdentifier, fullTitleText]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : undefined
+                }
                 className="window-title-button flex h-full w-full min-w-0 items-center overflow-hidden rounded-sm pl-1 text-left text-base"
               >
+                {destinationIdentifier && (
+                  <span className="mr-2 shrink-0 whitespace-nowrap text-xs font-normal">
+                    {destinationIdentifier}
+                  </span>
+                )}
                 {titleTextNode}
               </button>
             </Tooltip>

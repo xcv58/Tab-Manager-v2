@@ -1,0 +1,208 @@
+import { browser, moveTabs } from 'libs'
+import log from 'libs/log'
+import {
+  groupTabsInBrowser,
+  tabGroupsApi,
+  updateTabGroupInBrowser,
+  type TabGroup,
+} from './tabGroupsApi'
+import { getTabMoveDestinationHint } from './tabMovePlan'
+
+export type TabLocation = { id: number; windowId: number }
+
+export type GroupCreationRequest = {
+  tabs: TabLocation[]
+  windowId: number
+  title: string
+  color?: chrome.tabGroups.ColorEnum
+  groupId?: number
+  pendingMove?: number
+}
+
+export type GroupCreationFailure = {
+  ok: false
+  draft: GroupCreationRequest
+  error: string
+  movedCount?: number | null
+}
+
+export type GroupCreationResult =
+  | { ok: true; group: TabGroup | null }
+  | GroupCreationFailure
+
+export type SavedGroupCreationFailure = {
+  id: string
+  failure: GroupCreationFailure
+}
+
+export const groupCreationFailureKey = (incognito: boolean) =>
+  `groupCreationFailure:${incognito ? 'private' : 'regular'}`
+
+const hasUnselectedSplitPane = (
+  selected: chrome.tabs.Tab[],
+  openTabs: chrome.tabs.Tab[],
+) => {
+  const splitKey = (tab: chrome.tabs.Tab) =>
+    `${tab.windowId}:${tab.splitViewId}`
+  const splits = new Set(
+    selected
+      .filter((tab) => tab.splitViewId != null && tab.splitViewId >= 0)
+      .map(splitKey),
+  )
+  const selectedIds = new Set(selected.map((tab) => tab.id))
+  return openTabs.some(
+    (tab) => !selectedIds.has(tab.id) && splits.has(splitKey(tab)),
+  )
+}
+
+const changedTabs = 'Some selected tabs moved or closed. Select the tabs again.'
+const missingSplitPane =
+  'Select both tabs in Split View before creating a group.'
+const unavailableGroup = 'This group is no longer available'
+
+export const groupStillExists = async (groupId: number) => {
+  const members: chrome.tabs.Tab[] | null = await browser.tabs
+    .query({ groupId })
+    .catch(() => null)
+  return members == null ? null : members.length > 0
+}
+
+// The same operation runs in a workspace page, the demo, or the extension
+// background. Refreshing a window model must never interrupt a native move.
+export const createSelectedTabGroup = async (
+  request: GroupCreationRequest,
+): Promise<GroupCreationResult> => {
+  let draft = request
+  let movedCount: GroupCreationFailure['movedCount'] =
+    request.pendingMove == null ? undefined : null
+  const fail = (error: string): GroupCreationFailure => ({
+    ok: false,
+    draft,
+    error,
+    movedCount,
+  })
+  const { windowId, title, color } = request
+  const tabIds = request.tabs.map(({ id }) => id)
+  const tabIdSet = new Set(tabIds)
+
+  try {
+    if (draft.groupId == null) {
+      if (tabIds.length < 2) return fail(changedTabs)
+      const allInDestination = draft.tabs.every(
+        (tab) => tab.windowId === windowId,
+      )
+      const liveTabs: chrome.tabs.Tab[] = await browser.tabs.query(
+        allInDestination ? { windowId } : {},
+      )
+      const liveById = new Map(liveTabs.map((tab) => [tab.id, tab]))
+      const selected: chrome.tabs.Tab[] = []
+      for (const location of draft.tabs) {
+        const tab = liveById.get(location.id)
+        if (
+          !tab ||
+          (tab.windowId !== location.windowId &&
+            tab.windowId !== draft.pendingMove)
+        )
+          return fail(changedTabs)
+        selected.push(tab)
+      }
+
+      if (draft.pendingMove != null) {
+        movedCount = selected.filter(
+          (tab, index) => tab.windowId !== draft.tabs[index].windowId,
+        ).length
+        draft = {
+          ...draft,
+          pendingMove: undefined,
+          tabs: draft.tabs.map(({ id }, index) => ({
+            id,
+            windowId: selected[index].windowId,
+          })),
+        }
+      }
+
+      if (hasUnselectedSplitPane(selected, liveTabs))
+        return fail(missingSplitPane)
+      const moving = selected.filter((tab) => tab.windowId !== windowId)
+      if (moving.length) {
+        const destination = await browser.windows
+          .get(windowId)
+          .catch(() => null)
+        if (!destination)
+          return fail('That destination is no longer available.')
+        const hint = getTabMoveDestinationHint(
+          {
+            canDrop: destination.type === 'normal',
+            incognito: destination.incognito,
+          },
+          selected,
+        )
+        if (hint) return fail(hint)
+
+        let moveFailed = false
+        draft = { ...draft, pendingMove: windowId }
+        movedCount = null
+        try {
+          await moveTabs(moving, windowId, -1)
+        } catch (cause) {
+          log.warn('Could not move tabs for group creation', cause)
+          moveFailed = true
+        }
+        const arrived: chrome.tabs.Tab[] = await browser.tabs.query({
+          windowId,
+        })
+        const arrivedIds = new Set(arrived.map((tab) => tab.id))
+        movedCount = moving.filter((tab) => arrivedIds.has(tab.id)).length
+        draft = {
+          ...draft,
+          pendingMove: undefined,
+          tabs: draft.tabs.map((tab) =>
+            arrivedIds.has(tab.id) ? { id: tab.id, windowId } : tab,
+          ),
+        }
+        if (moveFailed || !tabIds.every((id) => arrivedIds.has(id)))
+          return fail('Couldn’t move these tabs.')
+        if (
+          hasUnselectedSplitPane(
+            arrived.filter((tab) => tabIdSet.has(tab.id)),
+            arrived,
+          )
+        )
+          return fail(missingSplitPane)
+      }
+
+      const groupId = await groupTabsInBrowser({
+        tabIds,
+        createProperties: { windowId },
+      })
+      if (
+        groupId == null ||
+        groupId === -1 ||
+        groupId === tabGroupsApi.getNoGroupId()
+      )
+        throw new Error('Browser did not return a tab group')
+      draft = { ...draft, groupId }
+    } else if ((await groupStillExists(draft.groupId)) === false) {
+      draft = { ...draft, groupId: undefined }
+      return fail(unavailableGroup)
+    }
+
+    const group =
+      title || color
+        ? await updateTabGroupInBrowser(draft.groupId, {
+            ...(title && { title }),
+            ...(color && { color }),
+          })
+        : await tabGroupsApi.get(draft.groupId)
+    return { ok: true, group }
+  } catch (cause) {
+    log.warn('Could not finish creating a tab group', cause)
+    if (draft.groupId != null) {
+      if ((await groupStillExists(draft.groupId)) !== false)
+        return fail('Group created. Could not save its name or color.')
+      draft = { ...draft, groupId: undefined }
+      return fail(unavailableGroup)
+    }
+    return fail('Could not complete this action. Please try again.')
+  }
+}

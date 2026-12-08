@@ -188,6 +188,7 @@ describe('WindowStore layout policy', () => {
 
       expect(windowStore.windows).toHaveLength(1)
       expect(windowStore.getTargetWindow(7)).toBe(created)
+      expect(created.type).toBe('normal')
       expect(created.incognito).toBe(incognito)
     },
   )

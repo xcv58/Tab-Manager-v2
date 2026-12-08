@@ -1,4 +1,10 @@
 import { isSafari } from 'libs/browserCapabilities'
+import { browser } from 'libs'
+import {
+  groupCreationFailureKey,
+  type SavedGroupCreationFailure,
+} from 'libs/groupCreation'
+import log from 'libs/log'
 import SafariStatus from 'safari/SafariStatus'
 import React, { useEffect, lazy } from 'react'
 import { observer } from 'mobx-react-lite'
@@ -54,6 +60,44 @@ export default observer(() => {
       windowStore.willUnmount()
     }
   }, [])
+  const windowsReady = !windowStore.initialLoading
+  useEffect(() => {
+    const session = browser.storage.session
+    if (
+      !isPopup ||
+      !windowsReady ||
+      isSafari ||
+      'isDemoBrowser' in browser ||
+      !session
+    )
+      return
+
+    let mounted = true
+    let unsubscribe: (() => void) | undefined
+    void (async () => {
+      const win = await browser.windows.getCurrent()
+      if (!mounted) return
+      const incognito = Boolean(win.incognito)
+      const key = groupCreationFailureKey(incognito)
+      const restore = (recovery?: SavedGroupCreationFailure) => {
+        if (mounted && recovery)
+          actionStore.restoreToolbarGroupCreation(recovery, incognito)
+      }
+      const onChanged = (
+        changes: Record<string, chrome.storage.StorageChange>,
+      ) => restore(changes[key]?.newValue)
+      session.onChanged.addListener(onChanged)
+      unsubscribe = () => session.onChanged.removeListener(onChanged)
+      restore((await session.get(key))[key])
+    })().catch((cause) =>
+      log.warn('Could not restore the toolbar group creation error', cause),
+    )
+
+    return () => {
+      mounted = false
+      unsubscribe?.()
+    }
+  }, [actionStore, isPopup, windowsReady])
   useEffect(() => {
     document.getElementsByTagName('html')[0].style.fontSize = `${fontSize}px`
   }, [fontSize])

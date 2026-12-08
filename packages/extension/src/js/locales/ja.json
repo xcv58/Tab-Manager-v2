@@ -624,6 +624,8 @@
   "Automatic": "自動",
   "Some selected tabs moved or closed. Select the tabs again.": "選択したタブの一部が移動または閉じられました。タブを選び直してください。",
   "Group created. Could not save its name or color.": "グループを作成しました。名前または色を保存できませんでした。",
+  "Select both tabs in Split View before creating a group.": "グループを作成する前に、分割表示の両方のタブを選択してください。",
+  "Window {number}": "ウィンドウ {number}",
   "Group name": "グループ名",
   "Invert": "選択を反転",
   "Invert matching tab selection": "一致するタブの選択を反転",

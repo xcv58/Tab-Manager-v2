@@ -1,20 +1,25 @@
 import React, { useId, useState } from 'react'
 import { useStore } from 'components/hooks/useStore'
 import Dialog, { DialogContent, DialogTitle } from 'components/ui/Dialog'
-import { browser, moveTabs } from 'libs'
+import { browser } from 'libs'
+import actions from 'libs/actions'
 import { useAppTheme } from 'libs/appTheme'
 import { isImeKey } from 'libs/ime'
 import log from 'libs/log'
-import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
+import {
+  createSelectedTabGroup,
+  groupStillExists,
+  type GroupCreationFailure,
+  type GroupCreationRequest,
+  type GroupCreationResult,
+  type SavedGroupCreationFailure,
+  type TabLocation,
+} from 'libs/groupCreation'
+import { isPopupMode } from 'libs/popupMode'
 import { plural, t } from 'libs/translation'
 import GroupColorPicker from './GroupColorPicker'
 
-type CreateError = {
-  message: string
-  movedCount?: number | null
-}
-
-const getMoveFeedback = (movedCount: CreateError['movedCount']) => {
+const getMoveFeedback = (movedCount: GroupCreationFailure['movedCount']) => {
   if (movedCount === undefined) return ''
   if (movedCount === null)
     return t(
@@ -33,183 +38,117 @@ export default function GroupCreateDialog({
   windowId: initialWindowId,
   destinations,
   busy,
+  incognito,
+  recovery,
 }: {
-  tabs: Array<{ id: number; windowId: number }>
+  tabs: TabLocation[]
   windowId: number
   destinations?: Array<{ id: number; label: string }>
   busy: boolean
+  incognito: boolean
+  recovery?: SavedGroupCreationFailure
 }) {
   const { actionStore, tabGroupStore, windowStore } = useStore()
   const theme = useAppTheme()
   const headingId = useId()
   const nameId = useId()
   const destinationId = useId()
-  const [name, setName] = useState('')
-  const [color, setColor] = useState<chrome.tabGroups.ColorEnum>()
+  const usesBackground = isPopupMode() && !('isDemoBrowser' in browser)
+  const [id] = useState(
+    () =>
+      recovery?.id ??
+      Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+  )
+  const [name, setName] = useState(recovery?.failure.draft.title ?? '')
+  const [color, setColor] = useState(recovery?.failure.draft.color)
   const [windowId, setWindowId] = useState(initialWindowId)
   const [tabLocations, setTabLocations] = useState(tabs)
-  const [groupId, setGroupId] = useState<number | null>(null)
-  const [error, setError] = useState<CreateError | null>(null)
+  const [groupId, setGroupId] = useState(recovery?.failure.draft.groupId)
+  const [pendingMove, setPendingMove] = useState(
+    recovery?.failure.draft.pendingMove,
+  )
+  const [error, setError] = useState(recovery?.failure)
   const moveCount = tabLocations.filter(
     (tab) => tab.windowId !== windowId,
   ).length
   const moveFeedback = getMoveFeedback(error?.movedCount)
 
-  const groupStillExists = async (id: number) => {
-    const members: chrome.tabs.Tab[] | null = await browser.tabs
-      .query({ groupId: id })
-      .catch(() => null)
-    return members == null ? null : members.length > 0
-  }
-
-  const resetMissingGroup = async (id: number) => {
-    if ((await groupStillExists(id)) !== false) return false
-    setGroupId(null)
-    setError({ message: t('This group is no longer available') })
-    return true
-  }
-
-  const moveIntoWindow = async (moving: chrome.tabs.Tab[]) => {
-    let moveFailed = false
-    windowStore.suspend()
-    try {
-      await moveTabs(moving, windowId, -1)
-    } catch (cause) {
-      log.warn('Could not move tabs for group creation', cause)
-      moveFailed = true
-    } finally {
-      await windowStore.resume({
-        repackPolicy: 'never',
-        reason: 'window-change',
-      })
-    }
-
-    const arrived: chrome.tabs.Tab[] | null = await browser.tabs
-      .query({ windowId })
-      .catch(() => null)
-    if (!arrived) return { complete: false, movedCount: null }
-
-    const arrivedIds = new Set(arrived.map((tab) => tab.id))
-    // Retry starts from the actual result of the previous move. Keep the
-    // original location of tabs that have not reached the chosen window.
-    setTabLocations(
-      tabLocations.map((tab) =>
-        arrivedIds.has(tab.id) ? { id: tab.id, windowId } : tab,
-      ),
-    )
-    return {
-      complete: !moveFailed && tabs.every((tab) => arrivedIds.has(tab.id)),
-      movedCount: moving.filter((tab) => arrivedIds.has(tab.id)).length,
-    }
-  }
-
   const close = async () => {
     if (actionStore.groupCreation?.busy) return
-    if (groupId == null) {
-      actionStore.closeGroupCreation(false)
-      return
-    }
-
     actionStore.setGroupCreationBusy(true)
-    actionStore.closeGroupCreation((await groupStillExists(groupId)) === true)
+    if (usesBackground && (error || recovery)) {
+      try {
+        await browser.runtime.sendMessage({
+          action: actions.dismissGroupCreationFailure,
+          id,
+          incognito,
+        })
+      } catch (cause) {
+        log.warn('Could not dismiss toolbar group creation error', cause)
+      }
+    }
+    actionStore.closeGroupCreation(
+      groupId != null && (await groupStillExists(groupId)) === true,
+    )
   }
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (actionStore.groupCreation?.busy) return
     actionStore.setGroupCreationBusy(true)
-    setError(null)
-    let createdId = groupId
-    let movedCount: CreateError['movedCount']
+    setError(undefined)
+    const draft: GroupCreationRequest = {
+      tabs: tabLocations,
+      windowId,
+      title: name.trim(),
+      color,
+      groupId,
+      pendingMove,
+    }
+
+    // Keep the workspace selection attached to its tab IDs during transfers.
+    // The browser operation and its retry state are independent of this refresh.
+    if (destinations) windowStore.suspend()
+    let result: GroupCreationResult
     try {
-      if (createdId == null) {
-        const liveTabs: chrome.tabs.Tab[] = await browser.tabs.query(
-          destinations ? {} : { windowId },
-        )
-        const liveById = new Map(liveTabs.map((tab) => [tab.id, tab]))
-        const selected: chrome.tabs.Tab[] = []
-        for (const { id, windowId: expectedWindowId } of tabLocations) {
-          const tab = liveById.get(id)
-          if (!tab || tab.windowId !== expectedWindowId) {
-            setError({
-              message: t(
-                'Some selected tabs moved or closed. Select the tabs again.',
-              ),
-            })
-            return
-          }
-          selected.push(tab)
-        }
-
-        const moving = selected.filter((tab) => tab.windowId !== windowId)
-        if (moving.length) {
-          const destination = await browser.windows
-            .get(windowId)
-            .catch(() => null)
-          if (!destination) {
-            setError({ message: t('That destination is no longer available.') })
-            return
-          }
-          const hint = getTabMoveDestinationHint(
-            {
-              canDrop: destination.type === 'normal',
-              incognito: destination.incognito,
-            },
-            selected,
-          )
-          if (hint) {
-            setError({ message: t(hint) })
-            return
-          }
-          // A failed browser read after the transfer leaves the result unknown.
-          movedCount = null
-          const result = await moveIntoWindow(moving)
-          movedCount = result.movedCount
-          if (!result.complete) {
-            setError({ message: t('Couldn’t move these tabs.'), movedCount })
-            return
-          }
-        }
-
-        createdId = await tabGroupStore.createGroup(
-          tabs.map((tab) => tab.id),
-          {
-            windowId,
-          },
-        )
-        if (tabGroupStore.isNoGroupId(createdId)) {
-          createdId = null
-          throw new Error('Browser did not return a tab group')
-        }
-        setGroupId(createdId)
-      } else if (await resetMissingGroup(createdId)) {
-        return
-      }
-
-      // Reuse the native group if saving its properties needs a retry.
-      const title = name.trim()
-      if (title || color) {
-        const updated = await tabGroupStore.updateTabGroup(createdId, {
-          ...(title && { title }),
-          ...(color && { color }),
-        })
-        if (updated) tabGroupStore.onTabGroup(updated)
-      }
-
-      actionStore.closeGroupCreation(true)
+      const response: GroupCreationResult | undefined = usesBackground
+        ? await browser.runtime.sendMessage({
+            action: actions.createTabGroup,
+            id,
+            incognito,
+            draft,
+          })
+        : await createSelectedTabGroup(draft)
+      if (!response)
+        throw new Error('The group creation request received no reply')
+      result = response
     } catch (cause) {
-      log.warn('Could not finish creating a tab group', cause)
-      if (createdId != null && (await resetMissingGroup(createdId))) return
-      setError({
-        message:
-          createdId == null
-            ? t('Could not complete this action. Please try again.')
-            : t('Group created. Could not save its name or color.'),
-        movedCount,
-      })
+      log.warn('Could not send the group creation request', cause)
+      result = {
+        ok: false,
+        draft,
+        error: 'Could not complete this action. Please try again.',
+      }
     } finally {
+      if (destinations) {
+        await windowStore
+          .resume({ repackPolicy: 'never', reason: 'window-change' })
+          .catch((cause) =>
+            log.warn('Could not refresh tabs after group creation', cause),
+          )
+      }
       actionStore.setGroupCreationBusy(false)
     }
+
+    if (result.ok) {
+      if (result.group) tabGroupStore.onTabGroup(result.group)
+      actionStore.closeGroupCreation(true)
+      return
+    }
+    setTabLocations(result.draft.tabs)
+    setGroupId(result.draft.groupId)
+    setPendingMove(result.draft.pendingMove)
+    setError(result)
   }
 
   return (
@@ -270,10 +209,10 @@ export default function GroupCreateDialog({
                   colorScheme: theme.mode,
                 }}
                 value={windowId}
-                disabled={busy || groupId != null}
+                disabled={busy || groupId != null || pendingMove != null}
                 onChange={(event) => {
                   setWindowId(Number(event.target.value))
-                  setError(null)
+                  setError(undefined)
                 }}
               >
                 {destinations.map(({ id, label }) => (
@@ -312,7 +251,7 @@ export default function GroupCreateDialog({
               className="mt-4 text-sm"
               style={{ color: theme.palette.danger.activeColor }}
             >
-              {error.message}
+              {t(error.error)}
               {moveFeedback && <span className="block">{moveFeedback}</span>}
             </p>
           )}
@@ -334,7 +273,7 @@ export default function GroupCreateDialog({
                 color: theme.palette.background.paper,
               }}
             >
-              {groupId != null
+              {groupId != null || pendingMove != null
                 ? t('Try again')
                 : moveCount > 0
                   ? plural(moveCount, {

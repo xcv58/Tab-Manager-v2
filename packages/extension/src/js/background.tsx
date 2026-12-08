@@ -2,6 +2,10 @@ import TabHistory from 'background/TabHistory'
 import TabCountIcon from 'background/TabCountIcon'
 import TreeStyleTabConnection from 'background/TreeStyleTabConnection'
 import { registerWindowLabelActions } from 'background/windowLabels'
+import {
+  createToolbarTabGroup,
+  dismissToolbarGroupFailure,
+} from 'background/groupCreation'
 import actions from 'libs/actions'
 import { createWindow, openInNewTab, openOrTogglePopup, browser } from 'libs'
 
@@ -50,12 +54,19 @@ Object.assign(actionMap, tabHistory.actionMap)
 
 const onMessage = (request, sender, sendResponse) => {
   const { action } = request
-  if (action === actions.saveWindowLabel) {
+  if (
+    action === actions.saveWindowLabel ||
+    action === actions.createTabGroup ||
+    action === actions.dismissGroupCreationFailure
+  ) {
     if (
       sender.id !== browser.runtime.id ||
       (sender.url && !sender.url.startsWith(browser.runtime.getURL('')))
     )
       return
+    if (action === actions.createTabGroup) return createToolbarTabGroup(request)
+    if (action === actions.dismissGroupCreationFailure)
+      return dismissToolbarGroupFailure(request)
     return saveWindowLabel?.(request)
   }
   const func = actionMap[action]
