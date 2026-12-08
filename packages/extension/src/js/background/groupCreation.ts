@@ -10,7 +10,6 @@ import {
 import log from 'libs/log'
 
 const activeGroupCreations = new Set<string>()
-const privateFailureKey = groupCreationFailureKey(true)
 
 let savedFailureUpdates = Promise.resolve()
 
@@ -29,29 +28,50 @@ const hasLivePrivateTabs = async (locations: TabLocation[]) => {
   return tabs.some((tab) => tab.incognito && ids.has(tab.id))
 }
 
-export const discardOrphanedPrivateGroupFailure = () => {
+const canRestoreFailure = async (
+  saved: SavedGroupCreationFailure,
+  toolbarIncognito: boolean,
+) => {
+  if (saved.tabsIncognito ?? toolbarIncognito)
+    return hasLivePrivateTabs(saved.failure.draft.tabs)
+  if (!toolbarIncognito) return true
+
+  // Regular tabs can outlive the private window that opened the dialog.
+  if (saved.privateToolbarWindowId == null) return false
+  const win = await browser.windows
+    .get(saved.privateToolbarWindowId)
+    .catch(() => undefined)
+  return Boolean(win?.incognito)
+}
+
+export const discardOrphanedGroupFailures = () => {
   const session = browser.storage.session
   if (!session) return
 
   return updateSavedFailures(async () => {
-    const saved: SavedGroupCreationFailure | undefined = (
-      await session.get(privateFailureKey)
-    )[privateFailureKey]
-    if (saved && !(await hasLivePrivateTabs(saved.failure.draft.tabs)))
-      await session.remove(privateFailureKey)
+    for (const toolbarIncognito of [false, true]) {
+      const key = groupCreationFailureKey(toolbarIncognito)
+      const saved: SavedGroupCreationFailure | undefined = (
+        await session.get(key)
+      )[key]
+      if (saved && !(await canRestoreFailure(saved, toolbarIncognito)))
+        await session.remove(key)
+    }
   })
 }
 
 export const createToolbarTabGroup = async ({
   id,
-  incognito,
+  toolbar,
+  tabsIncognito,
   draft,
 }: {
   id: string
-  incognito: boolean
+  toolbar: { windowId?: number; incognito: boolean }
+  tabsIncognito: boolean
   draft: GroupCreationRequest
 }): Promise<GroupCreationResult> => {
-  const key = groupCreationFailureKey(incognito)
+  const key = groupCreationFailureKey(toolbar.incognito)
   if (activeGroupCreations.has(key))
     return { ok: false, draft, error: 'An action is already in progress' }
 
@@ -63,14 +83,21 @@ export const createToolbarTabGroup = async ({
     const session = browser.storage.session
     if (session) {
       await updateSavedFailures(async () => {
-        if (
-          result.ok ||
-          (incognito && !(await hasLivePrivateTabs(result.draft.tabs)))
-        ) {
+        if (result.ok) {
           await session.remove(key)
           return
         }
-        await session.set({ [key]: { id, failure: result } })
+        const saved: SavedGroupCreationFailure = {
+          id,
+          failure: result,
+          tabsIncognito,
+          ...(toolbar.incognito && !tabsIncognito
+            ? { privateToolbarWindowId: toolbar.windowId }
+            : {}),
+        }
+        if (await canRestoreFailure(saved, toolbar.incognito))
+          await session.set({ [key]: saved })
+        else await session.remove(key)
       })
     }
     return result

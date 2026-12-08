@@ -181,7 +181,10 @@ export default observer(() => {
         <CommandPalette />
       </DeferredContent>
       {actionStore.groupCreation && (
-        <GroupCreateDialog {...actionStore.groupCreation} />
+        <GroupCreateDialog
+          {...actionStore.groupCreation}
+          destinations={actionStore.groupCreationDestinations}
+        />
       )}
       <DeferredContent open={userStore.dialogOpen}>
         <SettingsDialog />

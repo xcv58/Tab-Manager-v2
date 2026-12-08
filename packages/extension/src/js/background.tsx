@@ -4,7 +4,7 @@ import TreeStyleTabConnection from 'background/TreeStyleTabConnection'
 import { registerWindowLabelActions } from 'background/windowLabels'
 import {
   createToolbarTabGroup,
-  discardOrphanedPrivateGroupFailure,
+  discardOrphanedGroupFailures,
   dismissToolbarGroupFailure,
 } from 'background/groupCreation'
 import actions from 'libs/actions'
@@ -37,7 +37,7 @@ const tabHistory = new TabHistory()
 // Instantiation is enough here because the constructor registers listeners.
 new TabCountIcon()
 const saveWindowLabel = registerWindowLabelActions(browser)
-browser.windows.onRemoved.addListener(discardOrphanedPrivateGroupFailure)
+browser.windows.onRemoved.addListener(discardOrphanedGroupFailures)
 if (process.env.TARGET_BROWSER === 'firefox') {
   new TreeStyleTabConnection()
 }

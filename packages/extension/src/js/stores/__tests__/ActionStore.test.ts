@@ -585,3 +585,55 @@ test('selection toggles describe focus and group creation accepts compatible win
   store.tabStore.sources[1].incognito = true
   expect(command('create-group').disabledReason).toMatch(/regular and private/)
 })
+
+test('restores a saved grouping draft with tabs in a collapsed window', () => {
+  const { store, actions } = setup()
+  const tabs = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 7 },
+  ]
+  store.windowStore.windows = [{ id: 7, hide: true, tabs }]
+  store.windowStore.tabs = []
+  store.tabStore.selectAll = jest.fn()
+  const recovery = {
+    id: 'saved-draft',
+    failure: {
+      ok: false as const,
+      draft: { tabs, windowId: 7, title: 'Research' },
+      error: 'Could not group the tabs.',
+    },
+  }
+
+  actions.restoreToolbarGroupCreation(recovery, false)
+
+  expect(store.tabStore.selectAll).toHaveBeenCalledWith(tabs)
+  expect(actions.groupCreation?.recovery).toEqual(recovery)
+  expect(store.windowStore.windows[0].hide).toBe(true)
+})
+
+test('updates the destination options while the group dialog is open', () => {
+  const { store, actions } = setup()
+  store.tabGroupStore = { canMutateGroups: () => true }
+  store.tabStore.sources = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 8 },
+  ]
+  const [first, second, third, replacement] = [7, 8, 9, 10].map((id) => ({
+    id,
+    type: 'normal',
+    label: `Window ${id}`,
+  }))
+  store.windowStore.windows = [first, second, third]
+  actions.openGroupCreation()
+  const openDraft = actions.groupCreation
+  expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([
+    7, 8, 9,
+  ])
+
+  store.windowStore.windows = [first, second, replacement]
+
+  expect(actions.groupCreation).toBe(openDraft)
+  expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([
+    7, 8, 10,
+  ])
+})

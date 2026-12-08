@@ -40,6 +40,8 @@ export type GroupCreationResult =
 export type SavedGroupCreationFailure = {
   id: string
   failure: GroupCreationFailure
+  tabsIncognito?: boolean
+  privateToolbarWindowId?: number
 }
 
 export const groupCreationFailureKey = (incognito: boolean) =>

@@ -170,7 +170,7 @@ export default class ActionStore {
   groupCreation: {
     tabs: TabLocation[]
     windowId: number
-    destinations?: Array<{ id: number; label: string; identifier?: string }>
+    chooseDestination: boolean
     incognito: boolean
     recovery?: SavedGroupCreationFailure
     fromSelectionPalette: boolean
@@ -350,9 +350,11 @@ export default class ActionStore {
     this.groupEditorId = null
   }
 
-  private getGroupDestinations = (tabs: Tab[]) =>
+  private getGroupDestinations = (incognito: boolean) =>
     this.store.windowStore.windows.filter(
-      (win) => win.type === 'normal' && !getTabMoveDestinationHint(win, tabs),
+      (win) =>
+        win.type === 'normal' &&
+        !getTabMoveDestinationHint(win, [{ incognito }]),
     )
 
   private getGroupCreationDisabledReason = (tabs: Tab[]) => {
@@ -367,20 +369,25 @@ export default class ActionStore {
       tabs,
     )
     if (hint) return t(hint)
-    if (!this.getGroupDestinations(tabs).length)
+    if (!this.getGroupDestinations(Boolean(tabs[0].incognito)).length)
       return t('That destination is no longer available.')
   }
 
-  private describeGroupDestinations = (tabs: Tab[]) => {
+  private describeGroupDestinations = (
+    tabs: TabLocation[],
+    incognito: boolean,
+  ) => {
     const windowCounts = new Map<number, number>()
     for (const tab of tabs)
       windowCounts.set(tab.windowId, (windowCounts.get(tab.windowId) ?? 0) + 1)
     const countInWindow = (id: number) => windowCounts.get(id) ?? 0
-    const destinations = this.getGroupDestinations(tabs).map((win, index) => ({
-      id: win.id,
-      label: getWindowLabel(win),
-      number: index + 1,
-    }))
+    const destinations = this.getGroupDestinations(incognito).map(
+      (win, index) => ({
+        id: win.id,
+        label: getWindowLabel(win),
+        number: index + 1,
+      }),
+    )
     const labelCounts = new Map<string, number>()
     for (const { label } of destinations)
       labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1)
@@ -400,13 +407,23 @@ export default class ActionStore {
       })
   }
 
+  get groupCreationDestinations() {
+    const draft = this.groupCreation
+    if (draft?.chooseDestination)
+      return this.describeGroupDestinations(draft.tabs, draft.incognito)
+  }
+
   openGroupCreation = () => {
     const { tabStore } = this.store
     const tabs = tabStore.sources
     if (this.groupCreation || this.getGroupCreationDisabledReason(tabs)) return
 
-    const destinations = tabs.some((tab) => tab.windowId !== tabs[0].windowId)
-      ? this.describeGroupDestinations(tabs)
+    const incognito = Boolean(tabs[0].incognito)
+    const chooseDestination = tabs.some(
+      (tab) => tab.windowId !== tabs[0].windowId,
+    )
+    const destinations = chooseDestination
+      ? this.describeGroupDestinations(tabs, incognito)
       : undefined
 
     const active = document.activeElement
@@ -418,8 +435,8 @@ export default class ActionStore {
     this.groupCreation = {
       tabs: tabs.map(({ id, windowId }) => ({ id, windowId })),
       windowId: destinations?.[0]?.id ?? tabs[0].windowId,
-      destinations,
-      incognito: Boolean(tabs[0].incognito),
+      chooseDestination,
+      incognito,
       fromSelectionPalette: !!caller?.closest('[data-selection-palette]'),
       caller,
       searchResultKey: searchResult?.dataset.resultKey,
@@ -432,27 +449,35 @@ export default class ActionStore {
 
   restoreToolbarGroupCreation = (
     recovery: SavedGroupCreationFailure,
-    incognito: boolean,
+    toolbarIncognito: boolean,
   ) => {
     if (this.groupCreation) return
     const { tabStore, windowStore } = this.store
     const { draft } = recovery.failure
-    const ids = new Set(draft.tabs.map((tab) => tab.id))
-    const tabs = windowStore.tabs.filter(
-      (tab) => ids.has(tab.id) && Boolean(tab.incognito) === incognito,
+    const incognito = recovery.tabsIncognito ?? toolbarIncognito
+    if (
+      toolbarIncognito &&
+      !incognito &&
+      !windowStore.windows.some(
+        (win) => win.id === recovery.privateToolbarWindowId && win.incognito,
+      )
     )
+      return false
+
+    const ids = new Set(draft.tabs.map((tab) => tab.id))
+    const tabs = windowStore.windows
+      .flatMap((win) => win.tabs)
+      .filter((tab) => ids.has(tab.id) && Boolean(tab.incognito) === incognito)
     if (!tabs.length) return false
     tabStore.selectAll(tabs)
-    const destinations =
+    const chooseDestination =
       draft.pendingMove != null ||
       draft.tabs.some((tab) => tab.windowId !== draft.windowId)
-        ? this.describeGroupDestinations(tabs)
-        : undefined
     this.closeMenu()
     this.closeGroupEditor()
     this.groupCreation = {
       tabs: draft.tabs,
-      destinations,
+      chooseDestination,
       windowId: draft.windowId,
       incognito,
       recovery,

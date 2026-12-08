@@ -41,7 +41,7 @@ export default observer((props: Props) => {
   const { className, win, dropOverlay = false } = props
   const { tabs, activate, invisibleTabs, hide, toggleHide, isFocused } = win
   const label = win.label
-  const destinationIdentifier = actionStore?.groupCreation?.destinations?.find(
+  const destinationIdentifier = actionStore?.groupCreationDestinations?.find(
     (destination) => destination.id === win.id,
   )?.identifier
   const canRename = windowStore?.canLabelWindows && !dropOverlay

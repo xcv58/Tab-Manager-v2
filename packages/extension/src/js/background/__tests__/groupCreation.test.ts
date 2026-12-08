@@ -5,13 +5,14 @@ import {
 } from 'libs/groupCreation'
 import {
   createToolbarTabGroup,
-  discardOrphanedPrivateGroupFailure,
+  discardOrphanedGroupFailures,
   dismissToolbarGroupFailure,
 } from '../groupCreation'
 
 jest.mock('libs', () => ({
   browser: {
     tabs: { query: jest.fn() },
+    windows: { get: jest.fn() },
     storage: {
       session: { get: jest.fn(), set: jest.fn(), remove: jest.fn() },
     },
@@ -34,17 +35,24 @@ const draft = {
   title: 'Private fixture',
 }
 const failure = { ok: false, draft, error: 'Could not group the tabs.' }
-const request = { id: 'private-attempt', incognito: true, draft }
+const request = {
+  id: 'private-attempt',
+  tabsIncognito: true,
+  toolbar: { windowId: 10, incognito: true },
+  draft,
+}
 
 describe('saved toolbar grouping errors', () => {
   const records = new Map<string, unknown>()
   const session = browser.storage.session
   const query = browser.tabs.query as jest.Mock
+  const getWindow = browser.windows.get as jest.Mock
   const create = createSelectedTabGroup as jest.Mock
 
   beforeEach(() => {
     records.clear()
     query.mockReset()
+    getWindow.mockReset()
     create.mockResolvedValue(failure)
     ;(session.get as jest.Mock).mockImplementation(async (key) => ({
       [key]: records.get(key),
@@ -65,7 +73,7 @@ describe('saved toolbar grouping errors', () => {
 
     records.set(regularKey, { id: 'regular-attempt' })
     query.mockResolvedValueOnce([{ id: 3, incognito: true }])
-    await discardOrphanedPrivateGroupFailure()
+    await discardOrphanedGroupFailures()
     expect(records.has(privateKey)).toBe(false)
     expect(records.has(regularKey)).toBe(true)
   })
@@ -79,9 +87,44 @@ describe('saved toolbar grouping errors', () => {
   it('dismisses only the draft whose ID was cancelled', async () => {
     query.mockResolvedValue([{ id: 1, incognito: true }])
     await createToolbarTabGroup(request)
-    await dismissToolbarGroupFailure({ ...request, id: 'older-attempt' })
+    await dismissToolbarGroupFailure({ id: 'older-attempt', incognito: true })
     expect(records.has(privateKey)).toBe(true)
-    await dismissToolbarGroupFailure(request)
+    await dismissToolbarGroupFailure({ id: request.id, incognito: true })
     expect(records.has(privateKey)).toBe(false)
+  })
+
+  it('keeps a regular-tab failure in the private toolbar until its window closes', async () => {
+    getWindow.mockResolvedValue({ id: 20, incognito: true })
+    await createToolbarTabGroup({
+      ...request,
+      tabsIncognito: false,
+      toolbar: { windowId: 20, incognito: true },
+    })
+    expect(records.get(privateKey)).toMatchObject({
+      id: request.id,
+      failure,
+      tabsIncognito: false,
+      privateToolbarWindowId: 20,
+    })
+    expect(records.has(regularKey)).toBe(false)
+
+    getWindow.mockRejectedValue(new Error('Window closed'))
+    await discardOrphanedGroupFailures()
+    expect(getWindow).toHaveBeenLastCalledWith(20)
+    expect(records.has(privateKey)).toBe(false)
+  })
+
+  it('clears a regular toolbar draft when its selected private tabs close', async () => {
+    query.mockResolvedValueOnce([{ id: 1, incognito: true }])
+    await createToolbarTabGroup({
+      ...request,
+      toolbar: { windowId: 20, incognito: false },
+    })
+    expect(records.get(regularKey)).toMatchObject({ tabsIncognito: true })
+    expect(records.has(privateKey)).toBe(false)
+
+    query.mockResolvedValueOnce([{ id: 3, incognito: true }])
+    await discardOrphanedGroupFailures()
+    expect(records.has(regularKey)).toBe(false)
   })
 })

@@ -91,10 +91,11 @@ export default function GroupCreateDialog({
     actionStore.setGroupCreationBusy(true)
     if (usesBackground) {
       try {
+        const toolbar = await browser.windows.getCurrent()
         await browser.runtime.sendMessage({
           action: actions.dismissGroupCreationFailure,
           id,
-          incognito,
+          incognito: Boolean(toolbar.incognito),
         })
       } catch (cause) {
         log.warn('Could not dismiss toolbar group creation error', cause)
@@ -128,14 +129,22 @@ export default function GroupCreateDialog({
     if (destinations) windowStore.suspend()
     let result: GroupCreationResult
     try {
-      const response: GroupCreationResult | undefined = usesBackground
-        ? await browser.runtime.sendMessage({
-            action: actions.createTabGroup,
-            id,
-            incognito,
-            draft,
-          })
-        : await createSelectedTabGroup(draft)
+      let response: GroupCreationResult | undefined
+      if (usesBackground) {
+        const toolbar = await browser.windows.getCurrent()
+        response = await browser.runtime.sendMessage({
+          action: actions.createTabGroup,
+          id,
+          toolbar: {
+            windowId: toolbar.id,
+            incognito: Boolean(toolbar.incognito),
+          },
+          tabsIncognito: incognito,
+          draft,
+        })
+      } else {
+        response = await createSelectedTabGroup(draft)
+      }
       if (!response)
         throw new Error('The group creation request received no reply')
       result = response
