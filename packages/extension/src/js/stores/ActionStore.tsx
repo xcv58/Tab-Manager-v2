@@ -478,6 +478,7 @@ export default class ActionStore {
     if (!tabs.length) return false
     tabStore.selectAll(tabs)
     const chooseDestination =
+      draft.chooseDestination ||
       draft.pendingMove != null ||
       draft.tabs.some((tab) => tab.windowId !== draft.windowId)
     this.closeMenu()

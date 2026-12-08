@@ -611,6 +611,31 @@ test('restores a saved grouping draft with tabs in a collapsed window', () => {
   expect(store.windowStore.windows[0].hide).toBe(true)
 })
 
+test('restores the destination picker after all selected tabs have arrived', () => {
+  const { store, actions } = setup()
+  const tabs = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 7 },
+  ]
+  store.windowStore.windows = [
+    { id: 7, type: 'normal', tabs },
+    { id: 8, type: 'normal', tabs: [] },
+  ]
+  store.tabStore.selectAll = jest.fn()
+  const recovery = {
+    id: 'cross-window-draft',
+    failure: {
+      ok: false as const,
+      draft: { tabs, windowId: 7, title: 'Research', chooseDestination: true },
+      error: 'Could not group the tabs.',
+    },
+  }
+  actions.restoreToolbarGroupCreation(recovery, false)
+
+  expect(actions.groupCreation?.windowId).toBe(7)
+  expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([7, 8])
+})
+
 test('closes a removed toolbar draft unless this popup is submitting it', () => {
   const { store, actions } = setup()
   const tabs = [{ id: 1, windowId: 7 }]

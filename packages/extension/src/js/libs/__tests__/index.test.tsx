@@ -177,6 +177,28 @@ describe('ItemTypes', () => {
     return { getTab, windows, reloaded }
   }
 
+  it('checks the live source of a pending tab after an earlier transfer', async () => {
+    const first = makeTab(1, 2, 0)
+    const pending = { ...makeTab(2, 2, 1), active: true }
+    const model = simulateBrowser([first, pending])
+    const nativeMove = mockTabsMove.getMockImplementation()
+    mockTabsMove.mockImplementation(async (id, options) => {
+      const moved = await nativeMove(id, options)
+      if (id === first.id)
+        await nativeMove(pending.id, { windowId: 7, index: -1 })
+      return moved
+    })
+    const changed = new Error('The pending tab changed windows')
+    await expect(
+      moveTabs([first, pending], 9, -1, (live, expected) => {
+        if (live.windowId !== expected.windowId) throw changed
+      }),
+    ).rejects.toBe(changed)
+    expect(mockTabsMove).toHaveBeenCalledTimes(1)
+    expect(model.getTab(first.id).windowId).toBe(9)
+    expect(model.getTab(pending.id).windowId).toBe(7)
+  })
+
   it.each([0, -1])(
     'moves nonadjacent same-window tabs together at edge %s',
     async (from) => {

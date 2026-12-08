@@ -156,6 +156,7 @@ export default observer(function GroupCreateDialog({
     const draft: GroupCreationRequest = {
       tabs: tabLocations,
       windowId,
+      chooseDestination: destinations != null,
       title: name.trim(),
       color,
       groupId,

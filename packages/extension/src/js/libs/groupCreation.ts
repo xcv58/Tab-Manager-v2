@@ -18,6 +18,7 @@ type SplitViewMove = {
 export type GroupCreationRequest = {
   tabs: TabLocation[]
   windowId: number
+  chooseDestination?: boolean
   title: string
   color?: chrome.tabGroups.ColorEnum
   groupId?: number
@@ -172,14 +173,27 @@ export const createSelectedTabGroup = async (
           }
         }
 
-        let moveFailed = false
+        const invalidatedMove = new Error(changedTabs)
+        let moveError: string | undefined
         draft = { ...draft, pendingMove: windowId }
         movedCount = null
         try {
-          await moveTabs(moving, windowId, -1)
+          await moveTabs(moving, windowId, -1, (live, expected) => {
+            if (
+              !expected ||
+              live.windowId !== expected.windowId ||
+              (live.splitViewId != null &&
+                live.splitViewId >= 0 &&
+                live.splitViewId !== expected.splitViewId)
+            )
+              throw invalidatedMove
+          })
         } catch (cause) {
           log.warn('Could not move tabs for group creation', cause)
-          moveFailed = true
+          moveError =
+            cause === invalidatedMove
+              ? changedTabs
+              : 'Couldn’t move these tabs.'
         }
         const arrived: chrome.tabs.Tab[] = await browser.tabs.query({
           windowId,
@@ -193,8 +207,8 @@ export const createSelectedTabGroup = async (
             arrivedIds.has(tab.id) ? { id: tab.id, windowId } : tab,
           ),
         }
-        if (moveFailed || !tabIds.every((id) => arrivedIds.has(id)))
-          return fail('Couldn’t move these tabs.')
+        if (moveError || !tabIds.every((id) => arrivedIds.has(id)))
+          return fail(moveError ?? 'Couldn’t move these tabs.')
         if (
           hasUnselectedSplitPane(
             arrived.filter((tab) => tabIdSet.has(tab.id)),

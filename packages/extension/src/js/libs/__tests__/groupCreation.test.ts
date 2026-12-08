@@ -83,10 +83,43 @@ describe('createSelectedTabGroup', () => {
           confirmedSplitViewMove: warning.splitViewMove,
         }),
       ).toMatchObject({ ok: true })
-      expect(moveTabs).toHaveBeenCalledWith(splitTabs, 2, -1)
+      expect(moveTabs).toHaveBeenCalledWith(
+        splitTabs,
+        2,
+        -1,
+        expect.any(Function),
+      )
     } finally {
       env.restore()
     }
+  })
+
+  it.each([
+    ['moves to another window', { windowId: 3 }],
+    ['joins a new Split View', { splitViewId: 39 }],
+  ])('keeps partial progress when a pending tab %s', async (_, change) => {
+    const pending = { id: 11, windowId: 1 }
+    const query = browser.tabs.query as jest.Mock
+    query.mockResolvedValueOnce([sourceTab, pending, destinationTab])
+    query.mockResolvedValueOnce([movedTab, destinationTab])
+    ;(moveTabs as jest.Mock).mockImplementation(
+      async (_tabs, _windowId, _from, checkBeforeMove) => {
+        checkBeforeMove({ ...pending, ...change }, pending)
+      },
+    )
+
+    expect(
+      await createSelectedTabGroup({
+        ...draft,
+        tabs: [...draft.tabs, pending],
+      }),
+    ).toMatchObject({
+      ok: false,
+      error: 'Some selected tabs moved or closed. Select the tabs again.',
+      movedCount: 1,
+      draft: { tabs: [movedTab, destinationTab, pending] },
+    })
+    expect(browser.tabs.group).not.toHaveBeenCalled()
   })
 
   it('reconciles a confirmed transfer after the destination read fails', async () => {
