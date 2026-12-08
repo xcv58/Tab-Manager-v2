@@ -96,12 +96,21 @@ export default observer(() => {
             )
         }
       }
+      let changed = false
       const onChanged = (
         changes: Record<string, chrome.storage.StorageChange>,
-      ) => restore(changes[key]?.newValue)
+      ) => {
+        const change = changes[key]
+        if (!mounted || !change) return
+        changed = true
+        if (change.newValue) restore(change.newValue)
+        else if (change.oldValue)
+          actionStore.clearRestoredToolbarGroupCreation(change.oldValue.id)
+      }
       session.onChanged.addListener(onChanged)
       unsubscribe = () => session.onChanged.removeListener(onChanged)
-      restore((await session.get(key))[key])
+      const initial = (await session.get(key))[key]
+      if (!changed) restore(initial)
     })().catch((cause) =>
       log.warn('Could not restore the toolbar group creation error', cause),
     )

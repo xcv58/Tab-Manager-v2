@@ -542,6 +542,117 @@ test('groups tabs in the chosen window after retrying a partial move', async () 
   expect(group).toMatchObject({ title: 'Project tabs', color: 'blue' })
 })
 
+test('can group the surviving selected tabs when the chosen source window closes', async () => {
+  const { closedWindowId, closedTabId, destinationId } = await page.evaluate(
+    async (first) => {
+      const source = await chrome.tabs.get(first)
+      const other = await chrome.windows.create({
+        url: 'data:text/html,<title>Closing selection</title>Sample',
+        focused: false,
+      })
+      return {
+        closedWindowId: other.id!,
+        closedTabId: other.tabs![0].id!,
+        destinationId: source.windowId,
+      }
+    },
+    ids[0],
+  )
+  ids.push(closedTabId)
+  await page.bringToFront()
+  await page.reload()
+  for (const index of [0, 1, 2]) await select(index)
+  await focusActions()
+  await query().fill('Create a group')
+  await query().press('Enter')
+
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
+  const destination = dialog.getByRole('combobox', {
+    name: 'Destination window',
+  })
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+  const blue = dialog.getByRole('button', { name: 'blue', exact: true })
+  await name.fill('Remaining research')
+  await blue.click()
+  await destination.selectOption(String(closedWindowId))
+  await page.evaluate((id) => chrome.windows.remove(id), closedWindowId)
+  await expect(destination).toHaveValue('')
+  await destination.selectOption(String(destinationId))
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Some selected tabs are no longer available.',
+  )
+  await expect(dialog.locator('button[type="submit"]')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Use remaining tabs' }).click()
+  await expect(name).toHaveValue('Remaining research')
+  await expect(blue).toHaveAttribute('aria-pressed', 'true')
+  await dialog
+    .getByRole('button', { name: 'Create group', exact: true })
+    .click()
+  await expect(dialog).toBeHidden()
+
+  const group = await page.evaluate(
+    async (tabIds) => {
+      const tabs = await Promise.all(tabIds.map((id) => chrome.tabs.get(id)))
+      if (tabs[0].groupId === -1 || tabs[0].groupId !== tabs[1].groupId) return
+      return chrome.tabGroups.get(tabs[0].groupId)
+    },
+    ids.slice(0, 2),
+  )
+  expect(group).toMatchObject({
+    windowId: destinationId,
+    title: 'Remaining research',
+    color: 'blue',
+  })
+})
+
+test('keeps the group draft when a selected tab moves while the dialog is open', async () => {
+  const destinationId = await page.evaluate(async ([first, second]) => {
+    const { windowId } = await chrome.tabs.get(first)
+    const other = await chrome.windows.create({
+      url: 'about:blank',
+      focused: false,
+    })
+    await chrome.tabs.move(second, { windowId: other.id, index: -1 })
+    return windowId
+  }, ids)
+  await page.bringToFront()
+  await page.reload()
+  await select(0)
+  await select(1)
+  await focusActions()
+  await query().fill('Create a group')
+  await query().press('Enter')
+
+  const dialog = page.getByRole('dialog', { name: 'Create group' })
+  const name = dialog.getByRole('textbox', { name: 'Group name' })
+  const blue = dialog.getByRole('button', { name: 'blue', exact: true })
+  await dialog
+    .getByRole('combobox', { name: 'Destination window' })
+    .selectOption(String(destinationId))
+  await name.fill('Moved research')
+  await blue.click()
+  await expect(
+    dialog.getByRole('button', { name: 'Move 1 tab and create group' }),
+  ).toBeEnabled()
+  await page.evaluate(
+    ({ id, windowId }) => chrome.tabs.move(id, { windowId, index: -1 }),
+    { id: ids[1], windowId: destinationId },
+  )
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Some selected tabs moved to another window.',
+  )
+  await dialog
+    .getByRole('button', { name: 'Use current tab locations' })
+    .click()
+  await expect(name).toHaveValue('Moved research')
+  await expect(blue).toHaveAttribute('aria-pressed', 'true')
+  await dialog
+    .getByRole('button', { name: 'Create group', exact: true })
+    .click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Moved research', { exact: true })).toBeVisible()
+})
+
 test('keeps the selection after a grouping error and retries in the source window', async () => {
   await page.addInitScript(() => {
     const browser = (globalThis as { browser?: typeof chrome }).browser

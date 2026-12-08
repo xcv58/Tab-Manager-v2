@@ -79,6 +79,8 @@ export const createToolbarTabGroup = async ({
   // the toolbar popup. Keep errors available when the user opens it again.
   activeGroupCreations.add(key)
   try {
+    // A popup opened during a retry must not recover the previous error.
+    await dismissToolbarGroupFailure({ id, incognito: toolbar.incognito })
     const result = await createSelectedTabGroup(draft)
     const session = browser.storage.session
     if (session) {

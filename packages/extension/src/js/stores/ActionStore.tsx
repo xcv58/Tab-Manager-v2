@@ -388,20 +388,13 @@ export default class ActionStore {
         number: index + 1,
       }),
     )
-    const labelCounts = new Map<string, number>()
-    for (const { label } of destinations)
-      labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1)
-
     return destinations
       .sort((a, b) => countInWindow(b.id) - countInWindow(a.id))
       .map(({ id, label, number }) => {
-        const identifier =
-          labelCounts.get(label) > 1
-            ? t('Window {number}', { number })
-            : undefined
+        const identifier = t('Window {number}', { number })
         return {
           id,
-          label: identifier ? `${identifier} · ${label}` : label,
+          label: `${identifier} · ${label}`,
           identifier,
         }
       })
@@ -411,6 +404,20 @@ export default class ActionStore {
     const draft = this.groupCreation
     if (draft?.chooseDestination)
       return this.describeGroupDestinations(draft.tabs, draft.incognito)
+  }
+
+  updateGroupCreationTabs = (tabs: TabLocation[]) => {
+    const draft = this.groupCreation
+    if (!draft) return
+    const needsDestination =
+      !draft.chooseDestination &&
+      tabs.some((tab) => tab.windowId !== draft.windowId)
+    this.groupCreation = {
+      ...draft,
+      tabs,
+      chooseDestination: draft.chooseDestination || needsDestination,
+    }
+    if (needsDestination) return this.groupCreationDestinations?.[0]?.id
   }
 
   openGroupCreation = () => {
@@ -490,6 +497,12 @@ export default class ActionStore {
 
   setGroupCreationBusy = (busy: boolean) => {
     if (this.groupCreation) this.groupCreation = { ...this.groupCreation, busy }
+  }
+
+  clearRestoredToolbarGroupCreation = (id: string) => {
+    const draft = this.groupCreation
+    if (draft?.recovery?.id === id && !draft.busy)
+      this.closeGroupCreation(false)
   }
 
   closeGroupCreation = (created: boolean, restoreFocus = true) => {

@@ -611,6 +611,32 @@ test('restores a saved grouping draft with tabs in a collapsed window', () => {
   expect(store.windowStore.windows[0].hide).toBe(true)
 })
 
+test('closes a removed toolbar draft unless this popup is submitting it', () => {
+  const { store, actions } = setup()
+  const tabs = [{ id: 1, windowId: 7 }]
+  store.windowStore.windows = [{ id: 7, tabs }]
+  store.tabStore.selectAll = jest.fn()
+  store.searchStore.getSearchInputEl = jest.fn()
+  const recovery = {
+    id: 'saved-draft',
+    failure: {
+      ok: false as const,
+      draft: { tabs, windowId: 7, title: 'Research' },
+      error: 'Could not group the tabs.',
+    },
+  }
+  actions.restoreToolbarGroupCreation(recovery, false)
+
+  actions.clearRestoredToolbarGroupCreation('another-draft')
+  expect(actions.groupCreation?.recovery).toEqual(recovery)
+  actions.setGroupCreationBusy(true)
+  actions.clearRestoredToolbarGroupCreation(recovery.id)
+  expect(actions.groupCreation?.recovery).toEqual(recovery)
+  actions.setGroupCreationBusy(false)
+  actions.clearRestoredToolbarGroupCreation(recovery.id)
+  expect(actions.groupCreation).toBeNull()
+})
+
 test('updates the destination options while the group dialog is open', () => {
   const { store, actions } = setup()
   store.tabGroupStore = { canMutateGroups: () => true }
@@ -636,4 +662,49 @@ test('updates the destination options while the group dialog is open', () => {
   expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([
     7, 8, 10,
   ])
+})
+
+test('distinguishes destination labels that already look numbered', () => {
+  const { store, actions } = setup()
+  store.tabGroupStore = { canMutateGroups: () => true }
+  store.tabStore.sources = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 8 },
+  ]
+  store.windowStore.windows = [
+    { id: 7, type: 'normal', label: 'Research' },
+    { id: 8, type: 'normal', label: 'Research' },
+    { id: 9, type: 'normal', label: 'Window 1 · Research' },
+  ]
+  actions.openGroupCreation()
+
+  expect(actions.groupCreationDestinations?.map(({ label }) => label)).toEqual([
+    'Window 1 · Research',
+    'Window 2 · Research',
+    'Window 3 · Window 1 · Research',
+  ])
+})
+
+test('offers a new destination when a same-window draft has moved away', () => {
+  const { store, actions } = setup()
+  store.tabGroupStore = { canMutateGroups: () => true }
+  store.tabStore.sources = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 7 },
+  ]
+  store.windowStore.windows = [{ id: 7, type: 'normal' }]
+  actions.openGroupCreation()
+  expect(actions.groupCreationDestinations).toBeUndefined()
+
+  store.windowStore.windows = [
+    { id: 8, type: 'normal' },
+    { id: 9, type: 'normal' },
+  ]
+  expect(
+    actions.updateGroupCreationTabs([
+      { id: 1, windowId: 9 },
+      { id: 2, windowId: 9 },
+    ]),
+  ).toBe(9)
+  expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([9, 8])
 })

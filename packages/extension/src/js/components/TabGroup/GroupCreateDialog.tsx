@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react'
+import { observer } from 'mobx-react-lite'
 import { useStore } from 'components/hooks/useStore'
 import Dialog, { DialogContent, DialogTitle } from 'components/ui/Dialog'
 import { browser } from 'libs'
@@ -33,7 +34,7 @@ const getMoveFeedback = (movedCount: GroupCreationFailure['movedCount']) => {
   })
 }
 
-export default function GroupCreateDialog({
+export default observer(function GroupCreateDialog({
   tabs,
   windowId: initialWindowId,
   destinations,
@@ -48,7 +49,7 @@ export default function GroupCreateDialog({
   incognito: boolean
   recovery?: SavedGroupCreationFailure
 }) {
-  const { actionStore, tabGroupStore, windowStore } = useStore()
+  const { actionStore, tabGroupStore, tabStore, windowStore } = useStore()
   const theme = useAppTheme()
   const headingId = useId()
   const nameId = useId()
@@ -73,18 +74,60 @@ export default function GroupCreateDialog({
     groupId == null &&
     destinations != null &&
     !destinations.some(({ id }) => id === windowId)
+  const currentLocations = tabLocations.map(({ id }) => {
+    const tab = tabStore.selection.get(id)
+    return typeof tab?.windowId === 'number'
+      ? { id, windowId: tab.windowId }
+      : null
+  })
+  const availableTabs = currentLocations.filter((tab) => tab != null)
+  const tabsUnavailable = availableTabs.length !== tabLocations.length
+  const tabsMoved = currentLocations.some(
+    (tab, index) =>
+      tab != null &&
+      tab.windowId !== tabLocations[index].windowId &&
+      tab.windowId !== pendingMove,
+  )
+  const selectionChanged =
+    !busy && groupId == null && (tabsUnavailable || tabsMoved)
+  const canUpdateSelection = selectionChanged && availableTabs.length >= 2
+  const selectionError = tabsUnavailable
+    ? canUpdateSelection
+      ? 'Some selected tabs are no longer available.'
+      : 'Some selected tabs moved or closed. Select the tabs again.'
+    : 'Some selected tabs moved to another window.'
   const errorMessage = destinationUnavailable
     ? 'That destination is no longer available.'
-    : error?.error
-  const splitViewMove = destinationUnavailable
-    ? undefined
-    : error?.splitViewMove
+    : selectionChanged
+      ? selectionError
+      : error?.error
+  const splitViewMove =
+    destinationUnavailable || selectionChanged
+      ? undefined
+      : error?.splitViewMove
   const canSubmit =
-    !destinationUnavailable && (!splitViewMove || separateSplitView)
-  const moveCount = destinationUnavailable
-    ? 0
-    : tabLocations.filter((tab) => tab.windowId !== windowId).length
+    !destinationUnavailable &&
+    !selectionChanged &&
+    (!splitViewMove || separateSplitView)
+  const canAct = canSubmit || canUpdateSelection
+  const moveCount =
+    destinationUnavailable || selectionChanged
+      ? 0
+      : tabLocations.filter((tab) => tab.windowId !== windowId).length
   const moveFeedback = getMoveFeedback(error?.movedCount)
+
+  const updateSelection = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault()
+    const suggestedDestination =
+      actionStore.updateGroupCreationTabs(availableTabs)
+    if (suggestedDestination != null) setWindowId(suggestedDestination)
+    setTabLocations(availableTabs)
+    setError(undefined)
+    setSeparateSplitView(false)
+    document
+      .getElementById(destinationUnavailable ? destinationId : nameId)
+      ?.focus()
+  }
 
   const close = async () => {
     if (actionStore.groupCreation?.busy) return
@@ -313,27 +356,32 @@ export default function GroupCreateDialog({
               {t(groupId == null ? 'Cancel' : 'Close')}
             </button>
             <button
-              type="submit"
+              type={canUpdateSelection ? 'button' : 'submit'}
               className="rounded-lg px-3 py-2 text-sm font-semibold aria-disabled:opacity-60"
-              aria-disabled={busy || !canSubmit}
-              disabled={!canSubmit}
+              aria-disabled={busy || !canAct}
+              disabled={!canAct}
+              onClick={canUpdateSelection ? updateSelection : undefined}
               style={{
                 backgroundColor: theme.palette.primary.main,
                 color: theme.palette.background.paper,
               }}
             >
-              {groupId != null || pendingMove != null
-                ? t('Try again')
-                : moveCount > 0
-                  ? plural(moveCount, {
-                      one: 'Move {count} tab and create group',
-                      other: 'Move {count} tabs and create group',
-                    })
-                  : t('Create group')}
+              {canUpdateSelection
+                ? tabsUnavailable
+                  ? t('Use remaining tabs')
+                  : t('Use current tab locations')
+                : groupId != null || pendingMove != null
+                  ? t('Try again')
+                  : moveCount > 0
+                    ? plural(moveCount, {
+                        one: 'Move {count} tab and create group',
+                        other: 'Move {count} tabs and create group',
+                      })
+                    : t('Create group')}
             </button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
   )
-}
+})

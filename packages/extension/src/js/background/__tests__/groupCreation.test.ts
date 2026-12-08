@@ -93,6 +93,23 @@ describe('saved toolbar grouping errors', () => {
     expect(records.has(privateKey)).toBe(false)
   })
 
+  it('removes the previous failure before running a retry', async () => {
+    query.mockResolvedValue([{ id: 1, incognito: true }])
+    await createToolbarTabGroup(request)
+    expect(records.has(privateKey)).toBe(true)
+
+    const retryFailure = { ...failure, error: 'The destination closed.' }
+    create.mockImplementationOnce(async () => {
+      expect(records.has(privateKey)).toBe(false)
+      return retryFailure
+    })
+    await expect(createToolbarTabGroup(request)).resolves.toEqual(retryFailure)
+    expect(records.get(privateKey)).toMatchObject({
+      id: request.id,
+      failure: retryFailure,
+    })
+  })
+
   it('keeps a regular-tab failure in the private toolbar until its window closes', async () => {
     getWindow.mockResolvedValue({ id: 20, incognito: true })
     await createToolbarTabGroup({
