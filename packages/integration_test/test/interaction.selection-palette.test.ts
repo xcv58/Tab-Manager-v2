@@ -1266,3 +1266,29 @@ test('keeps search results open when clicking inside the group editor padding', 
   await expect(search).toBeFocused()
   await expect(search).toHaveValue('Search group')
 })
+
+test('Escape cancels a search group edit while hovering a tab result', async () => {
+  const { firstGroup, gamma, search } = await openSearchGroupFixtures()
+  const tab = page
+    .getByTestId('search-tab-row-' + gamma)
+    .getByRole('button', { name: /^Selection Gamma/ })
+  const details = page.getByTestId('tab-details-tooltip')
+  await tab.hover()
+  await expect(details).toBeVisible()
+
+  const groupChip = page.getByTestId('search-group-header-chip-' + firstGroup)
+  await groupChip.click({ modifiers: ['Alt'], force: true })
+  const editor = page.getByTestId('tab-group-editor-' + firstGroup)
+  const name = editor.getByRole('textbox', { name: 'Group name' })
+  await expect(name).toBeFocused()
+  await name.fill('Discard this draft')
+  await tab.hover()
+  // Allow Tab Details' hover delay to elapse before pressing Escape.
+  await page.waitForTimeout(1100)
+  await page.keyboard.press('Escape')
+
+  await expect(editor).toBeHidden()
+  await expect(details).toBeHidden()
+  await expect(search).toBeFocused()
+  await expect(groupChip).toHaveText('Search group Alpha')
+})
