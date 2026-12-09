@@ -629,6 +629,8 @@
   "Some selected tabs moved or closed. Select the tabs again.": "部分選取的分頁已移動或關閉。請重新選取分頁。",
   "Group created. Could not save its name or color.": "已建立分頁群組，但無法儲存名稱或顏色。",
   "Select both tabs in Split View before creating a group.": "建立分頁群組前，請選取分割檢視中的兩個分頁。",
+  "Add missing Split View tabs": "加入分割檢視中未選取的分頁",
+  "Activate the Split View before moving it to another window, or keep it in its current window.": "請先啟用分割檢視再將它移到其他視窗，或將它留在目前的視窗。",
   "Moving these tabs to another window will separate their Split View.": "將這些分頁移到其他視窗會解除分割檢視。",
   "Separate Split View when moving these tabs": "移動這些分頁時解除分割檢視",
   "Window {number}": "視窗 {number}",

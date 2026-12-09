@@ -43,7 +43,7 @@ export const moveTabs = async (
   checkBeforeMove?: (
     live: chrome.tabs.Tab,
     expected: chrome.tabs.Tab | undefined,
-  ) => void,
+  ) => void | Promise<void>,
 ) => {
   if (!canMoveTabs) throw new Error('Moving tabs is unavailable in Safari.')
   if (!tabs || tabs.length === 0) {
@@ -91,7 +91,8 @@ export const moveTabs = async (
         track(live)
         return
       }
-      checkBeforeMove(live, expectedSources?.get(tab.id))
+      const checked = checkBeforeMove(live, expectedSources?.get(tab.id))
+      if (checked) await checked
       tab = live
     } else {
       track(await browser.tabs.update(tab.id, { pinned: tab.pinned }))
@@ -123,7 +124,7 @@ export const moveTabs = async (
     // Chromium can unpin a tab when transferring it between windows.
     if (moved && moved.pinned !== tab.pinned) {
       if (checkBeforeMove)
-        checkBeforeMove(await browser.tabs.get(tab.id), moved)
+        await checkBeforeMove(await browser.tabs.get(tab.id), moved)
       const restored = await browser.tabs.update(tab.id, {
         pinned: tab.pinned,
       })
@@ -134,7 +135,7 @@ export const moveTabs = async (
     const placed = destination.find((item) => item.id === tab.id)
     if (placed && placed.index !== position) {
       if (checkBeforeMove)
-        checkBeforeMove(await browser.tabs.get(tab.id), placed)
+        await checkBeforeMove(await browser.tabs.get(tab.id), placed)
       const repositioned = await browser.tabs.move(tab.id, {
         windowId,
         index: position,

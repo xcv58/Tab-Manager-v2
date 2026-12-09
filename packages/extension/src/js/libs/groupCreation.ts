@@ -32,6 +32,7 @@ export type GroupCreationFailure = {
   error: string
   movedCount?: number | null
   splitViewMove?: SplitViewMove
+  missingSplitPanes?: true
 }
 
 export type GroupCreationResult =
@@ -48,19 +49,18 @@ export type SavedGroupCreationFailure = {
 export const groupCreationFailureKey = (incognito: boolean) =>
   `groupCreationFailure:${incognito ? 'private' : 'regular'}`
 
-const hasUnselectedSplitPane = (
+const isSplitPane = (tab: chrome.tabs.Tab) =>
+  tab.splitViewId != null && tab.splitViewId >= 0
+
+const splitKey = (tab: chrome.tabs.Tab) => `${tab.windowId}:${tab.splitViewId}`
+
+export const getMissingSplitPanes = (
   selected: chrome.tabs.Tab[],
   openTabs: chrome.tabs.Tab[],
 ) => {
-  const splitKey = (tab: chrome.tabs.Tab) =>
-    `${tab.windowId}:${tab.splitViewId}`
-  const splits = new Set(
-    selected
-      .filter((tab) => tab.splitViewId != null && tab.splitViewId >= 0)
-      .map(splitKey),
-  )
+  const splits = new Set(selected.filter(isSplitPane).map(splitKey))
   const selectedIds = new Set(selected.map((tab) => tab.id))
-  return openTabs.some(
+  return openTabs.filter(
     (tab) => !selectedIds.has(tab.id) && splits.has(splitKey(tab)),
   )
 }
@@ -68,6 +68,8 @@ const hasUnselectedSplitPane = (
 const changedTabs = 'Some selected tabs moved or closed. Select the tabs again.'
 const missingSplitPane =
   'Select both tabs in Split View before creating a group.'
+const inactiveSplitView =
+  'Activate the Split View before moving it to another window, or keep it in its current window.'
 const unavailableGroup = 'This group is no longer available'
 
 export const groupStillExists = async (groupId: number) => {
@@ -93,6 +95,10 @@ export const createSelectedTabGroup = async (
     draft,
     error,
     movedCount,
+  })
+  const failMissingSplitPanes = () => ({
+    ...fail(missingSplitPane),
+    missingSplitPanes: true as const,
   })
   const { windowId, title, color } = savedDraft
   const tabIds = request.tabs.map(({ id }) => id)
@@ -134,8 +140,8 @@ export const createSelectedTabGroup = async (
         }
       }
 
-      if (hasUnselectedSplitPane(selected, liveTabs))
-        return fail(missingSplitPane)
+      if (getMissingSplitPanes(selected, liveTabs).length)
+        return failMissingSplitPanes()
       const moving = selected.filter((tab) => tab.windowId !== windowId)
       if (moving.length) {
         const destination = await browser.windows
@@ -152,11 +158,25 @@ export const createSelectedTabGroup = async (
         )
         if (hint) return fail(hint)
 
-        // Firefox adopts a split together. Chromium detaches each pane, so
-        // require consent for these exact panes and destination before moving.
-        if (process.env.TARGET_BROWSER !== 'firefox') {
+        if (process.env.TARGET_BROWSER === 'firefox') {
+          // Firefox can lose the loaded pages when adopting a background split
+          // across windows (Mozilla bug 2065127). Check before any tab moves.
+          const activeSplits = new Set(
+            liveTabs
+              .filter((tab) => tab.active && isSplitPane(tab))
+              .map(splitKey),
+          )
+          if (
+            moving.some(
+              (tab) => isSplitPane(tab) && !activeSplits.has(splitKey(tab)),
+            )
+          )
+            return fail(inactiveSplitView)
+        } else {
+          // Chromium detaches each pane. Require consent for these exact panes
+          // and destination before moving.
           const panes = moving
-            .filter((tab) => tab.splitViewId != null && tab.splitViewId >= 0)
+            .filter(isSplitPane)
             .map((tab) => `${tab.windowId}:${tab.splitViewId}:${tab.id}`)
             .sort()
           if (
@@ -174,6 +194,7 @@ export const createSelectedTabGroup = async (
         }
 
         const invalidatedMove = new Error(changedTabs)
+        const deactivatedSplit = new Error(inactiveSplitView)
         let moveError: string | undefined
         draft = { ...draft, pendingMove: windowId }
         movedCount = null
@@ -182,17 +203,24 @@ export const createSelectedTabGroup = async (
             if (
               !expected ||
               live.windowId !== expected.windowId ||
-              (live.splitViewId != null &&
-                live.splitViewId >= 0 &&
-                live.splitViewId !== expected.splitViewId)
+              (isSplitPane(live) && live.splitViewId !== expected.splitViewId)
             )
               throw invalidatedMove
+            if (process.env.TARGET_BROWSER === 'firefox' && isSplitPane(live)) {
+              // The user may have switched to an ordinary tab during the moves.
+              return browser.tabs
+                .query({ windowId: live.windowId, active: true })
+                .then(([active]) => {
+                  if (active?.splitViewId !== live.splitViewId)
+                    throw deactivatedSplit
+                })
+            }
           })
         } catch (cause) {
           log.warn('Could not move tabs for group creation', cause)
           moveError =
-            cause === invalidatedMove
-              ? changedTabs
+            cause === invalidatedMove || cause === deactivatedSplit
+              ? cause.message
               : 'Couldn’t move these tabs.'
         }
         const arrived: chrome.tabs.Tab[] = await browser.tabs.query({
@@ -210,12 +238,12 @@ export const createSelectedTabGroup = async (
         if (moveError || !tabIds.every((id) => arrivedIds.has(id)))
           return fail(moveError ?? 'Couldn’t move these tabs.')
         if (
-          hasUnselectedSplitPane(
+          getMissingSplitPanes(
             arrived.filter((tab) => tabIdSet.has(tab.id)),
             arrived,
-          )
+          ).length
         )
-          return fail(missingSplitPane)
+          return failMissingSplitPanes()
       }
 
       const groupId = await groupTabsInBrowser({

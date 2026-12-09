@@ -9,6 +9,7 @@ import { isImeKey } from 'libs/ime'
 import log from 'libs/log'
 import {
   createSelectedTabGroup,
+  getMissingSplitPanes,
   groupStillExists,
   type GroupCreationFailure,
   type GroupCreationRequest,
@@ -103,28 +104,81 @@ export default observer(function GroupCreateDialog({
     destinationUnavailable || selectionChanged
       ? undefined
       : error?.splitViewMove
+  const canAddSplitPanes = !selectionChanged && !!error?.missingSplitPanes
   const canSubmit =
     (groupId != null || !destinationUnavailable) &&
     !selectionChanged &&
+    !canAddSplitPanes &&
     (!splitViewMove || separateSplitView)
-  const canAct = canSubmit || canUpdateSelection
+  const canAct = canSubmit || canUpdateSelection || canAddSplitPanes
   const moveCount =
     destinationUnavailable || selectionChanged
       ? 0
       : tabLocations.filter((tab) => tab.windowId !== windowId).length
   const moveFeedback = getMoveFeedback(error?.movedCount)
 
-  const updateSelection = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault()
-    const suggestedDestination =
-      actionStore.updateGroupCreationTabs(availableTabs)
+  const updateSelection = (nextTabs: TabLocation[]) => {
+    const suggestedDestination = actionStore.updateGroupCreationTabs(nextTabs)
     if (suggestedDestination != null) setWindowId(suggestedDestination)
-    setTabLocations(availableTabs)
+    setTabLocations(nextTabs)
     setError(undefined)
     setSeparateSplitView(false)
     document
       .getElementById(destinationUnavailable ? destinationId : nameId)
       ?.focus()
+  }
+
+  const addSplitPanes = async () => {
+    if (actionStore.groupCreation?.busy || !error?.missingSplitPanes) return
+    actionStore.setGroupCreationBusy(true)
+    try {
+      const liveTabs: chrome.tabs.Tab[] = await browser.tabs.query({})
+      const expectedWindows = new Map(
+        tabLocations.map(({ id, windowId }) => [id, windowId]),
+      )
+      const selected = liveTabs.filter(
+        (tab) => expectedWindows.get(tab.id) === tab.windowId,
+      )
+      if (selected.length !== tabLocations.length) {
+        setError({
+          ...error,
+          error: 'Some selected tabs moved or closed. Select the tabs again.',
+        })
+        return
+      }
+
+      const missing = getMissingSplitPanes(selected, liveTabs)
+      const tabModels = new Map(windowStore.tabs.map((tab) => [tab.id, tab]))
+      const additionalTabs = missing
+        .map(({ id, windowId }) => {
+          const tab = tabModels.get(id)
+          return tab?.windowId === windowId &&
+            Boolean(tab.incognito) === incognito
+            ? tab
+            : undefined
+        })
+        .filter((tab) => tab != null)
+      if (additionalTabs.length !== missing.length) {
+        setError({
+          ...error,
+          error: 'Some selected tabs are no longer available.',
+        })
+        return
+      }
+      tabStore.selectAll(additionalTabs)
+      updateSelection([
+        ...tabLocations,
+        ...additionalTabs.map(({ id, windowId }) => ({ id, windowId })),
+      ])
+    } catch (cause) {
+      log.warn('Could not add missing Split View tabs', cause)
+      setError({
+        ...error,
+        error: 'Could not complete this action. Please try again.',
+      })
+    } finally {
+      actionStore.setGroupCreationBusy(false)
+    }
   }
 
   const close = async () => {
@@ -285,7 +339,7 @@ export default observer(function GroupCreateDialog({
                 onChange={(event) => {
                   setWindowId(Number(event.target.value))
                   setSeparateSplitView(false)
-                  setError(undefined)
+                  if (!error?.missingSplitPanes) setError(undefined)
                 }}
               >
                 {destinationUnavailable && (
@@ -357,11 +411,19 @@ export default observer(function GroupCreateDialog({
               {t(groupId == null ? 'Cancel' : 'Close')}
             </button>
             <button
-              type={canUpdateSelection ? 'button' : 'submit'}
+              type={
+                canUpdateSelection || canAddSplitPanes ? 'button' : 'submit'
+              }
               className="rounded-lg px-3 py-2 text-sm font-semibold aria-disabled:opacity-60"
               aria-disabled={busy || !canAct}
               disabled={!canAct}
-              onClick={canUpdateSelection ? updateSelection : undefined}
+              onClick={
+                canUpdateSelection
+                  ? () => updateSelection(availableTabs)
+                  : canAddSplitPanes
+                    ? () => void addSplitPanes()
+                    : undefined
+              }
               style={{
                 backgroundColor: theme.palette.primary.main,
                 color: theme.palette.background.paper,
@@ -371,14 +433,16 @@ export default observer(function GroupCreateDialog({
                 ? tabsUnavailable
                   ? t('Use remaining tabs')
                   : t('Use current tab locations')
-                : groupId != null || pendingMove != null
-                  ? t('Try again')
-                  : moveCount > 0
-                    ? plural(moveCount, {
-                        one: 'Move {count} tab and create group',
-                        other: 'Move {count} tabs and create group',
-                      })
-                    : t('Create group')}
+                : canAddSplitPanes
+                  ? t('Add missing Split View tabs')
+                  : groupId != null || pendingMove != null
+                    ? t('Try again')
+                    : moveCount > 0
+                      ? plural(moveCount, {
+                          one: 'Move {count} tab and create group',
+                          other: 'Move {count} tabs and create group',
+                        })
+                      : t('Create group')}
             </button>
           </div>
         </form>

@@ -40,10 +40,63 @@ describe('createSelectedTabGroup', () => {
     expect(await createSelectedTabGroup(draft)).toMatchObject({
       ok: false,
       error: 'Select both tabs in Split View before creating a group.',
+      missingSplitPanes: true,
     })
     expect(moveTabs).not.toHaveBeenCalled()
     expect(browser.tabs.group).not.toHaveBeenCalled()
   })
+
+  it.each([false, true])(
+    'blocks a background Firefox split with an earlier transfer: %s',
+    async (afterTransfer) => {
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        TARGET_BROWSER: 'firefox',
+      })
+      try {
+        const left = { ...sourceTab, splitViewId: 38, active: afterTransfer }
+        const right = { id: 11, windowId: 1, splitViewId: 38 }
+        const ordinary = { id: 30, windowId: 3 }
+        const home = { id: 12, windowId: 1, active: true }
+        const moved = { ...ordinary, windowId: 2 }
+        const request = { ...draft, tabs: [...draft.tabs, right, ordinary] }
+        const query = browser.tabs.query as jest.Mock
+        query.mockResolvedValueOnce([
+          left,
+          right,
+          ordinary,
+          destinationTab,
+          ...(afterTransfer ? [] : [home]),
+        ])
+
+        if (afterTransfer) {
+          query.mockResolvedValueOnce([home])
+          query.mockResolvedValueOnce([moved, destinationTab])
+          ;(moveTabs as jest.Mock).mockImplementation(
+            async (_tabs, _windowId, _from, checkBeforeMove) => {
+              await checkBeforeMove(right, right)
+            },
+          )
+        }
+
+        expect(await createSelectedTabGroup(request)).toMatchObject({
+          ok: false,
+          error:
+            'Activate the Split View before moving it to another window, or keep it in its current window.',
+          movedCount: afterTransfer ? 1 : undefined,
+          draft: {
+            tabs: [...draft.tabs, right, afterTransfer ? moved : ordinary],
+          },
+        })
+        expect(moveTabs).toHaveBeenCalledTimes(afterTransfer ? 1 : 0)
+        expect(browser.tabs.group).not.toHaveBeenCalled()
+        if (afterTransfer)
+          expect(query).toHaveBeenCalledWith({ windowId: 1, active: true })
+      } finally {
+        env.restore()
+      }
+    },
+  )
 
   it('requires consent before separating a complete Chromium split', async () => {
     const env = jest.replaceProperty(process, 'env', {
@@ -104,7 +157,7 @@ describe('createSelectedTabGroup', () => {
     query.mockResolvedValueOnce([movedTab, destinationTab])
     ;(moveTabs as jest.Mock).mockImplementation(
       async (_tabs, _windowId, _from, checkBeforeMove) => {
-        checkBeforeMove({ ...pending, ...change }, pending)
+        await checkBeforeMove({ ...pending, ...change }, pending)
       },
     )
 

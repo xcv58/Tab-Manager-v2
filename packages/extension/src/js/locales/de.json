@@ -658,6 +658,8 @@
   "Some selected tabs moved or closed. Select the tabs again.": "Einige ausgewählte Tabs wurden verschoben oder geschlossen. Wähle die Tabs erneut aus.",
   "Group created. Could not save its name or color.": "Die Gruppe wurde erstellt. Name oder Farbe konnten nicht gespeichert werden.",
   "Select both tabs in Split View before creating a group.": "Wähle beide Tabs der geteilten Ansicht aus, bevor du eine Gruppe erstellst.",
+  "Add missing Split View tabs": "Fehlende Tabs der geteilten Ansicht auswählen",
+  "Activate the Split View before moving it to another window, or keep it in its current window.": "Aktiviere die geteilte Ansicht, bevor du sie in ein anderes Fenster verschiebst, oder belasse sie im aktuellen Fenster.",
   "Moving these tabs to another window will separate their Split View.": "Wenn du diese Tabs in ein anderes Fenster verschiebst, wird ihre geteilte Ansicht aufgehoben.",
   "Separate Split View when moving these tabs": "Geteilte Ansicht beim Verschieben dieser Tabs aufheben",
   "Window {number}": "Fenster {number}",

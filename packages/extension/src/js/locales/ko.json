@@ -629,6 +629,8 @@
   "Some selected tabs moved or closed. Select the tabs again.": "선택한 탭 중 일부가 이동했거나 닫혔습니다. 탭을 다시 선택하세요.",
   "Group created. Could not save its name or color.": "그룹을 만들었습니다. 이름 또는 색상을 저장하지 못했습니다.",
   "Select both tabs in Split View before creating a group.": "그룹을 만들기 전에 분할 보기의 탭 두 개를 모두 선택하세요.",
+  "Add missing Split View tabs": "분할 보기에서 선택하지 않은 탭 추가",
+  "Activate the Split View before moving it to another window, or keep it in its current window.": "분할 보기를 다른 창으로 이동하기 전에 활성화하거나 현재 창에 두세요.",
   "Moving these tabs to another window will separate their Split View.": "이 탭을 다른 창으로 이동하면 분할 보기가 해제됩니다.",
   "Separate Split View when moving these tabs": "이 탭을 이동할 때 분할 보기 해제",
   "Window {number}": "창 {number}",
