@@ -4,4 +4,6 @@ export default {
   lastActiveTab: 'LAST-ACTIVE-TAB',
   createWindow: 'CREATE-WINDOW',
   saveWindowLabel: 'SAVE-WINDOW-LABEL',
+  createTabGroup: 'CREATE-TAB-GROUP',
+  dismissGroupCreationFailure: 'DISMISS-GROUP-CREATION-FAILURE',
 }

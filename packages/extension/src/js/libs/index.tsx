@@ -36,12 +36,23 @@ export const getNoun = (noun, size) => {
   return noun + 's'
 }
 
-export const moveTabs = async (tabs, windowId, from = 0) => {
+export const moveTabs = async (
+  tabs,
+  windowId,
+  from = 0,
+  checkBeforeMove?: (
+    live: chrome.tabs.Tab,
+    expected: chrome.tabs.Tab | undefined,
+  ) => void | Promise<void>,
+) => {
   if (!canMoveTabs) throw new Error('Moving tabs is unavailable in Safari.')
   if (!tabs || tabs.length === 0) {
     return
   }
 
+  const expectedSources = checkBeforeMove
+    ? new Map<number, chrome.tabs.Tab>(tabs.map((tab) => [tab.id, tab]))
+    : undefined
   // Read active state from the browser: the store can be suspended during drops.
   // Keep the caller's pinned value because domain grouping can change pinning.
   const currentTabs = await Promise.all(
@@ -59,9 +70,11 @@ export const moveTabs = async (tabs, windowId, from = 0) => {
           ...currentTabs.filter((tab) => !tab.pinned),
         ]
       : currentTabs
-  let destination = (await browser.tabs.query({ windowId }))
-    .filter((tab) => tab.windowId === windowId)
-    .sort((a, b) => a.index - b.index)
+  const getDestinationTabs = async () =>
+    (await browser.tabs.query({ windowId }))
+      .filter((tab) => tab.windowId === windowId)
+      .sort((a, b) => a.index - b.index)
+  let destination = await getDestinationTabs()
 
   const track = (tab) => {
     if (!tab || tab.windowId !== windowId) {
@@ -71,7 +84,19 @@ export const moveTabs = async (tabs, windowId, from = 0) => {
     destination.splice(tab.index, 0, tab)
   }
   const moveOne = async (tab, index) => {
-    track(await browser.tabs.update(tab.id, { pinned: tab.pinned }))
+    if (checkBeforeMove) {
+      const live = await browser.tabs.get(tab.id)
+      if (live.windowId === windowId) {
+        // Firefox can adopt the other pane of a selected split on the first move.
+        track(live)
+        return
+      }
+      const checked = checkBeforeMove(live, expectedSources?.get(tab.id))
+      if (checked) await checked
+      tab = live
+    } else {
+      track(await browser.tabs.update(tab.id, { pinned: tab.pinned }))
+    }
     const remaining = destination.filter((item) => item.id !== tab.id)
     const position = getTabInsertIndex(remaining, tab, index)
     const moveIndex = index === -1 && !tab.pinned ? -1 : position
@@ -83,9 +108,23 @@ export const moveTabs = async (tabs, windowId, from = 0) => {
     if (Array.isArray(result) && !moved) {
       throw new Error(`Tab ${tab.id} was not moved to window ${windowId}`)
     }
+    if (
+      checkBeforeMove &&
+      process.env.TARGET_BROWSER === 'firefox' &&
+      tab.windowId !== windowId &&
+      moved?.splitViewId != null &&
+      moved.splitViewId >= 0
+    ) {
+      // Firefox moves both panes but returns only the requested tab. Refresh
+      // both positions: moving one pane onto the other pane's index swaps them.
+      destination = await getDestinationTabs()
+      return
+    }
     track(moved ?? { ...tab, windowId, index: position })
     // Chromium can unpin a tab when transferring it between windows.
     if (moved && moved.pinned !== tab.pinned) {
+      if (checkBeforeMove)
+        await checkBeforeMove(await browser.tabs.get(tab.id), moved)
       const restored = await browser.tabs.update(tab.id, {
         pinned: tab.pinned,
       })
@@ -95,6 +134,8 @@ export const moveTabs = async (tabs, windowId, from = 0) => {
     // section instead of honoring the requested cross-window index.
     const placed = destination.find((item) => item.id === tab.id)
     if (placed && placed.index !== position) {
+      if (checkBeforeMove)
+        await checkBeforeMove(await browser.tabs.get(tab.id), placed)
       const repositioned = await browser.tabs.move(tab.id, {
         windowId,
         index: position,

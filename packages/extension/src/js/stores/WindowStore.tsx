@@ -1356,13 +1356,19 @@ export default class WindowsStore {
   // Otherwise, it will create a new Window object and push it to this.windows.
   getOrCreateWinById = async (windowId: number) => {
     let win = this.windows.find((x) => x.id === windowId)
-    if (win) {
-      return win
-    }
+    if (win?.type) return win
     const winData = await browser.windows.get(windowId, {
       populate: true,
     })
     win = this.windows.find((x) => x.id === windowId)
+    if (win && !win.type) {
+      // A tab event may have created the window while this lookup was in flight.
+      // Hydrate its metadata without replacing the live tab models.
+      runInAction(() => {
+        win.type = winData.type ?? ''
+        win.incognito = Boolean(winData.incognito)
+      })
+    }
     if (!win) {
       win = new Window(winData, this.store)
       this.markWindowLastUsed(windowId)

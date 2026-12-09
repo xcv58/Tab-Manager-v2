@@ -1,4 +1,11 @@
 import { isSafari } from 'libs/browserCapabilities'
+import { browser } from 'libs'
+import actions from 'libs/actions'
+import {
+  groupCreationFailureKey,
+  type SavedGroupCreationFailure,
+} from 'libs/groupCreation'
+import log from 'libs/log'
 import SafariStatus from 'safari/SafariStatus'
 import React, { useEffect, lazy } from 'react'
 import { observer } from 'mobx-react-lite'
@@ -54,6 +61,65 @@ export default observer(() => {
       windowStore.willUnmount()
     }
   }, [])
+  const windowsReady = !windowStore.initialLoading
+  useEffect(() => {
+    const session = browser.storage.session
+    if (
+      !isPopup ||
+      !windowsReady ||
+      isSafari ||
+      'isDemoBrowser' in browser ||
+      !session
+    )
+      return
+
+    let mounted = true
+    let unsubscribe: (() => void) | undefined
+    void (async () => {
+      const win = await browser.windows.getCurrent()
+      if (!mounted) return
+      const incognito = Boolean(win.incognito)
+      const key = groupCreationFailureKey(incognito)
+      const restore = (recovery?: SavedGroupCreationFailure) => {
+        if (!mounted || !recovery) return
+        if (
+          actionStore.restoreToolbarGroupCreation(recovery, incognito) === false
+        ) {
+          void browser.runtime
+            .sendMessage({
+              action: actions.dismissGroupCreationFailure,
+              id: recovery.id,
+              incognito,
+            })
+            .catch((cause) =>
+              log.warn('Could not discard an obsolete group draft', cause),
+            )
+        }
+      }
+      let changed = false
+      const onChanged = (
+        changes: Record<string, chrome.storage.StorageChange>,
+      ) => {
+        const change = changes[key]
+        if (!mounted || !change) return
+        changed = true
+        if (change.newValue) restore(change.newValue)
+        else if (change.oldValue)
+          actionStore.clearRestoredToolbarGroupCreation(change.oldValue.id)
+      }
+      session.onChanged.addListener(onChanged)
+      unsubscribe = () => session.onChanged.removeListener(onChanged)
+      const initial = (await session.get(key))[key]
+      if (!changed) restore(initial)
+    })().catch((cause) =>
+      log.warn('Could not restore the toolbar group creation error', cause),
+    )
+
+    return () => {
+      mounted = false
+      unsubscribe?.()
+    }
+  }, [actionStore, isPopup, windowsReady])
   useEffect(() => {
     document.getElementsByTagName('html')[0].style.fontSize = `${fontSize}px`
   }, [fontSize])
@@ -124,7 +190,10 @@ export default observer(() => {
         <CommandPalette />
       </DeferredContent>
       {actionStore.groupCreation && (
-        <GroupCreateDialog {...actionStore.groupCreation} />
+        <GroupCreateDialog
+          {...actionStore.groupCreation}
+          destinations={actionStore.groupCreationDestinations}
+        />
       )}
       <DeferredContent open={userStore.dialogOpen}>
         <SettingsDialog />

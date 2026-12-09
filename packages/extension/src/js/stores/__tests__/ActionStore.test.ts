@@ -562,17 +562,18 @@ test('tab details explains a hidden anchor and uses a mounted search result', ()
   expect(details().disabledReason).toMatch(/Reveal this tab/)
 })
 
-test('selection toggles describe focus, and group creation rejects invalid source sets', () => {
+test('selection toggles describe focus and group creation accepts compatible windows', () => {
   const { store, actions, tab } = setup()
   store.focusStore.focusedItem = tab
   store.tabGroupStore = {
     canMutateGroups: () => true,
     getTabGroup: () => null,
     isNoGroupId: () => true,
-    canCreateGroupFromTabs: (tabs) =>
-      tabs.length >= 2 &&
-      tabs.every((item) => item.windowId === tabs[0].windowId),
   }
+  store.windowStore.windows = [
+    { id: 7, type: 'normal' },
+    { id: 8, type: 'normal' },
+  ]
   const command = (id) => actions.commands.find((item) => item.id === id)!
   expect(command('select-focused').label).toBe('Toggle selection for this tab')
   expect(command('create-group').disabledReason).toMatch(/at least two/)
@@ -580,7 +581,155 @@ test('selection toggles describe focus, and group creation rejects invalid sourc
     { id: 1, windowId: 7 },
     { id: 2, windowId: 8 },
   ]
-  expect(command('create-group').disabledReason).toMatch(/same window/)
-  store.tabStore.sources[1].windowId = 7
   expect(command('create-group').disabledReason).toBeUndefined()
+  store.tabStore.sources[1].incognito = true
+  expect(command('create-group').disabledReason).toMatch(/regular and private/)
+})
+
+test('restores a saved grouping draft with tabs in a collapsed window', () => {
+  const { store, actions } = setup()
+  const tabs = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 7 },
+  ]
+  store.windowStore.windows = [{ id: 7, hide: true, tabs }]
+  store.windowStore.tabs = []
+  store.tabStore.selectAll = jest.fn()
+  const recovery = {
+    id: 'saved-draft',
+    failure: {
+      ok: false as const,
+      draft: { tabs, windowId: 7, title: 'Research' },
+      error: 'Could not group the tabs.',
+    },
+  }
+
+  actions.restoreToolbarGroupCreation(recovery, false)
+
+  expect(store.tabStore.selectAll).toHaveBeenCalledWith(tabs)
+  expect(actions.groupCreation?.recovery).toEqual(recovery)
+  expect(store.windowStore.windows[0].hide).toBe(true)
+})
+
+test('restores the destination picker after all selected tabs have arrived', () => {
+  const { store, actions } = setup()
+  const tabs = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 7 },
+  ]
+  store.windowStore.windows = [
+    { id: 7, type: 'normal', tabs },
+    { id: 8, type: 'normal', tabs: [] },
+  ]
+  store.tabStore.selectAll = jest.fn()
+  const recovery = {
+    id: 'cross-window-draft',
+    failure: {
+      ok: false as const,
+      draft: { tabs, windowId: 7, title: 'Research', chooseDestination: true },
+      error: 'Could not group the tabs.',
+    },
+  }
+  actions.restoreToolbarGroupCreation(recovery, false)
+
+  expect(actions.groupCreation?.windowId).toBe(7)
+  expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([7, 8])
+})
+
+test('closes a removed toolbar draft unless this popup is submitting it', () => {
+  const { store, actions } = setup()
+  const tabs = [{ id: 1, windowId: 7 }]
+  store.windowStore.windows = [{ id: 7, tabs }]
+  store.tabStore.selectAll = jest.fn()
+  store.searchStore.getSearchInputEl = jest.fn()
+  const recovery = {
+    id: 'saved-draft',
+    failure: {
+      ok: false as const,
+      draft: { tabs, windowId: 7, title: 'Research' },
+      error: 'Could not group the tabs.',
+    },
+  }
+  actions.restoreToolbarGroupCreation(recovery, false)
+
+  actions.clearRestoredToolbarGroupCreation('another-draft')
+  expect(actions.groupCreation?.recovery).toEqual(recovery)
+  actions.setGroupCreationBusy(true)
+  actions.clearRestoredToolbarGroupCreation(recovery.id)
+  expect(actions.groupCreation?.recovery).toEqual(recovery)
+  actions.setGroupCreationBusy(false)
+  actions.clearRestoredToolbarGroupCreation(recovery.id)
+  expect(actions.groupCreation).toBeNull()
+})
+
+test('updates the destination options while the group dialog is open', () => {
+  const { store, actions } = setup()
+  store.tabGroupStore = { canMutateGroups: () => true }
+  store.tabStore.sources = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 8 },
+  ]
+  const [first, second, third, replacement] = [7, 8, 9, 10].map((id) => ({
+    id,
+    type: 'normal',
+    label: `Window ${id}`,
+  }))
+  store.windowStore.windows = [first, second, third]
+  actions.openGroupCreation()
+  const openDraft = actions.groupCreation
+  expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([
+    7, 8, 9,
+  ])
+
+  store.windowStore.windows = [first, second, replacement]
+
+  expect(actions.groupCreation).toBe(openDraft)
+  expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([
+    7, 8, 10,
+  ])
+})
+
+test('distinguishes destination labels that already look numbered', () => {
+  const { store, actions } = setup()
+  store.tabGroupStore = { canMutateGroups: () => true }
+  store.tabStore.sources = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 8 },
+  ]
+  store.windowStore.windows = [
+    { id: 7, type: 'normal', label: 'Research' },
+    { id: 8, type: 'normal', label: 'Research' },
+    { id: 9, type: 'normal', label: 'Window 1 · Research' },
+  ]
+  actions.openGroupCreation()
+
+  expect(actions.groupCreationDestinations?.map(({ label }) => label)).toEqual([
+    'Window 1 · Research',
+    'Window 2 · Research',
+    'Window 3 · Window 1 · Research',
+  ])
+})
+
+test('offers a new destination when a same-window draft has moved away', () => {
+  const { store, actions } = setup()
+  store.tabGroupStore = { canMutateGroups: () => true }
+  store.tabStore.sources = [
+    { id: 1, windowId: 7 },
+    { id: 2, windowId: 7 },
+  ]
+  store.windowStore.windows = [{ id: 7, type: 'normal' }]
+  actions.openGroupCreation()
+  expect(actions.groupCreationDestinations).toBeUndefined()
+
+  store.windowStore.windows = [
+    { id: 8, type: 'normal' },
+    { id: 9, type: 'normal' },
+  ]
+  expect(
+    actions.updateGroupCreationTabs([
+      { id: 1, windowId: 9 },
+      { id: 2, windowId: 9 },
+    ]),
+  ).toBe(9)
+  expect(actions.groupCreationDestinations?.map(({ id }) => id)).toEqual([9, 8])
 })
