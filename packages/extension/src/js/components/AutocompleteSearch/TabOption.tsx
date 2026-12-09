@@ -58,18 +58,19 @@ export default observer(function TabOption(props: Props) {
   const groupColor = getChromeTabGroupColor(tabGroup?.color)
   const showGroupTitle = matchesSearchText(groupLabel, query, matchMode)
 
+  const removeTab = () => {
+    if (tab.removing) return
+    actionStore.finishSearchResultInteraction(true)
+    tab.remove()
+  }
+
   const onRemove = (event: React.SyntheticEvent) => {
     event.stopPropagation()
-    const { removing, remove } = tab
-    if (!removing) {
-      remove()
-    }
+    removeTab()
   }
 
   const onAuxClick = (event: SyntheticEvent) => {
-    if (event.button === 1 && !tab.removing) {
-      tab.remove()
-    }
+    if (event.button === 1) removeTab()
   }
 
   const getHighlightNode = useCallback(

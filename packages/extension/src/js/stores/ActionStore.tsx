@@ -26,6 +26,7 @@ export type ActionMenuAnchor = {
   element: HTMLElement
   position?: { top: number; left: number }
   searchTab?: Tab
+  keepAfterSearchRename?: boolean
 }
 
 export type PaletteIconName =
@@ -366,6 +367,14 @@ export default class ActionStore {
     this.closeGroupEditor()
   }
 
+  finishSearchResultInteraction = (restoreSearchFocus = false) => {
+    if (this.menu?.searchTab) this.closeMenu()
+    const searchAnchor = this.groupEditorSearchAnchor
+    if (!searchAnchor) return
+    this.commitAndCloseGroupEditor()
+    if (restoreSearchFocus) searchAnchor.focus({ preventScroll: true })
+  }
+
   private getGroupDestinations = (incognito: boolean) =>
     this.store.windowStore.windows.filter(
       (win) =>
@@ -573,9 +582,14 @@ export default class ActionStore {
       anchor.key.startsWith('search-tab-') && target instanceof Tab
         ? target
         : undefined
-    const menu = searchTab ? { ...anchor, searchTab } : anchor
+    const keepAfterSearchRename = Boolean(
+      searchTab && this.groupEditorSearchAnchor,
+    )
+    const menu = searchTab
+      ? { ...anchor, searchTab, keepAfterSearchRename }
+      : anchor
     this.closePalette(false)
-    if (searchTab && this.groupEditorSearchAnchor) {
+    if (keepAfterSearchRename) {
       this.commitAndCloseGroupEditor()
     } else {
       this.closeGroupEditor()

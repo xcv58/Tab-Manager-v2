@@ -1282,6 +1282,108 @@ test('right-click saves a group rename and opens the clicked tab menu after refi
   await expect(search).toHaveValue('Search group Alpha')
 })
 
+test('dismisses a search tab menu when another result is activated', async () => {
+  const { gamma, search } = await openSearchGroupFixtures()
+  const menu = page.getByTestId(`search-tab-${ids[0]}-actions-menu`)
+  await page.getByTestId('search-tab-row-' + ids[0]).click({
+    button: 'right',
+    position: { x: 20, y: 14 },
+  })
+  await expect(menu).toBeVisible()
+
+  await page.getByTestId('search-tab-row-' + gamma).click()
+
+  await expect(menu).toBeHidden()
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await expect(search).toHaveValue('')
+  await expect
+    .poll(() =>
+      page.evaluate(async (id) => (await chrome.tabs.get(id)).active, gamma),
+    )
+    .toBe(true)
+})
+
+test('dismisses a search tab menu when the results scroll away', async () => {
+  const firstId = await page.evaluate(async () => {
+    const first = await chrome.tabs.create({
+      active: false,
+      url: 'data:text/html,<title>Menu scroll fixture 00</title>Sample',
+    })
+    await Promise.all(
+      Array.from({ length: 31 }, (_, index) =>
+        chrome.tabs.create({
+          active: false,
+          url: `data:text/html,<title>Menu scroll fixture ${String(index + 1).padStart(2, '0')}</title>Sample`,
+        }),
+      ),
+    )
+    return first.id!
+  })
+  await page.reload()
+  const search = page.getByRole('combobox', { name: 'Search tabs or URLs' })
+  await search.fill('Menu scroll fixture')
+  const result = page.getByTestId('search-tab-row-' + firstId)
+  await result.click({ button: 'right', position: { x: 20, y: 14 } })
+  const menu = page.getByTestId(`search-tab-${firstId}-actions-menu`)
+  await expect(menu).toBeVisible()
+
+  const bounds = (await result.boundingBox())!
+  await page.mouse.move(bounds.x + bounds.width - 50, bounds.y + 14)
+  await page.mouse.wheel(0, 1600)
+
+  await expect(menu).toBeHidden()
+  await expect(result).toBeHidden()
+  await expect(search).toHaveValue('Menu scroll fixture')
+})
+
+test('saves a search group rename on a plain heading click or a tab close', async () => {
+  const { firstGroup, secondGroup, gamma, search } =
+    await openSearchGroupFixtures()
+  const firstHeading = page.getByTestId(
+    'search-group-header-chip-' + firstGroup,
+  )
+  const secondHeading = page.getByTestId(
+    'search-group-header-chip-' + secondGroup,
+  )
+  const firstEditor = page.getByTestId('tab-group-editor-' + firstGroup)
+  const secondEditor = page.getByTestId('tab-group-editor-' + secondGroup)
+  const groupTitle = (id: number) =>
+    page.evaluate(
+      async (groupId) => (await chrome.tabGroups.get(groupId)).title,
+      id,
+    )
+
+  await firstHeading.click({ modifiers: ['Alt'], force: true })
+  await firstEditor
+    .getByRole('textbox', { name: 'Group name' })
+    .fill('Renamed Alpha')
+  await secondHeading.click({ force: true })
+  await expect(firstEditor).toBeHidden()
+  await expect(search).toBeFocused()
+  await expect.poll(() => groupTitle(firstGroup)).toBe('Renamed Alpha')
+
+  await secondHeading.click({ modifiers: ['Alt'], force: true })
+  await secondEditor
+    .getByRole('textbox', { name: 'Group name' })
+    .fill('Renamed Bravo')
+  await page
+    .getByTestId('search-tab-row-' + gamma)
+    .getByRole('button', { name: 'Close', exact: true })
+    .click()
+  await expect(secondEditor).toBeHidden()
+  await expect(search).toHaveValue('Search group')
+  await expect.poll(() => groupTitle(secondGroup)).toBe('Renamed Bravo')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async (id) =>
+          (await chrome.tabs.query({})).some((tab) => tab.id === id),
+        gamma,
+      ),
+    )
+    .toBe(false)
+})
+
 test('keeps search results open when clicking inside the group editor padding', async () => {
   const { firstGroup, search } = await openSearchGroupFixtures()
   const groupChip = page.getByTestId('search-group-header-chip-' + firstGroup)

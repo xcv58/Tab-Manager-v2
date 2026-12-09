@@ -456,6 +456,20 @@ const SearchResultRow = ({
 }) => {
   const { actionStore } = useStore()
   const option = data.options[index]
+  // A search menu outlives the row only when a rename is about to re-filter it.
+  useEffect(
+    () => () => {
+      const menu = actionStore.menu
+      if (
+        menu?.searchTab &&
+        menu.searchTab === option &&
+        !menu.keepAfterSearchRename &&
+        !menu.element.isConnected
+      )
+        actionStore.closeMenu()
+    },
+    [actionStore, option],
+  )
   const itemProps = data.getItemProps({ index, item: option })
   const isHighlighted = data.highlightedIndex === index
   // Arrow navigation focuses the option itself. Its descendants keep their
@@ -630,10 +644,8 @@ const AutocompleteSearch = observer((props: Props) => {
     if (!option || typeof option === 'string') return
     if ('isDivider' in option && option.isDivider) return
 
-    // Result clicks may skip mousedown to keep search focused. Finish the edit
-    // here, with the clicked option already known, even if a rename re-filters.
-    if (actionStore.groupEditorSearchAnchor)
-      actionStore.commitAndCloseGroupEditor()
+    // Retain the option before saving a draft that can change the results.
+    actionStore.finishSearchResultInteraction()
 
     if (isCommand && 'command' in option) {
       option.command()
@@ -916,6 +928,27 @@ const AutocompleteSearch = observer((props: Props) => {
       {isOpen && (itemCount > 0 || query.trim()) && (
         <div
           {...listboxProps}
+          onMouseDown={(event) => {
+            // Keep the clicked result available until its click handler runs.
+            if (
+              event.button < 2 &&
+              actionStore.groupEditorSearchAnchor &&
+              event.currentTarget.contains(event.target as Node)
+            )
+              event.stopPropagation()
+          }}
+          onClick={(event) => {
+            // Inert headings and empty areas do not go through onSelect.
+            if (event.currentTarget.contains(event.target as Node))
+              actionStore.finishSearchResultInteraction(true)
+          }}
+          onWheel={(event) => {
+            if (
+              actionStore.menu?.searchTab &&
+              event.currentTarget.contains(event.target as Node)
+            )
+              actionStore.closeMenu()
+          }}
           style={{
             position: 'absolute',
             top: '100%',
