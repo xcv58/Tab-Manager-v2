@@ -22,6 +22,7 @@ export default observer(function PaletteGroupEditor() {
     <GroupEditorPopover
       key={group.id}
       groupId={group.id}
+      commitDraftRef={actionStore.groupEditorCommitRef}
       anchorEl={
         groupEditorSearchAnchor ||
         focusStore.focusedItem?.nodeRef?.current ||

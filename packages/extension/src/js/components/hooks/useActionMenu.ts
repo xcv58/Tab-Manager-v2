@@ -62,6 +62,7 @@ export const useActionMenu = (key: string, target?: Focusable) => {
     () =>
       !actionStore.paletteOpen &&
       !actionStore.groupCreation &&
+      actionStore.groupEditorId == null &&
       (!actionStore.menu || actionStore.menu.key === key),
     [actionStore, key],
   )

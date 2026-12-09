@@ -547,7 +547,7 @@ const AutocompleteSearch = observer((props: Props) => {
       if (
         rootRef.current?.contains(target) ||
         target.closest?.(
-          '[data-tab-details-panel], [data-group-editor], [role="menu"]',
+          '[data-tab-details-panel], .tab-group-editor, [role="menu"]',
         )
       )
         return
@@ -593,6 +593,11 @@ const AutocompleteSearch = observer((props: Props) => {
   const handleSelect = (option: SearchOption) => {
     if (!option || typeof option === 'string') return
     if ('isDivider' in option && option.isDivider) return
+
+    // Result clicks may skip mousedown to keep search focused. Finish the edit
+    // here, with the clicked option already known, even if a rename re-filters.
+    if (actionStore.groupEditorSearchAnchor)
+      actionStore.commitAndCloseGroupEditor()
 
     if (isCommand && 'command' in option) {
       option.command()

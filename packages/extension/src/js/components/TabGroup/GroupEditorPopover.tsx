@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import Popover from 'components/ui/Popover'
 import { useAppTheme } from 'libs/appTheme'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
@@ -10,6 +10,7 @@ import GroupColorPicker from './GroupColorPicker'
 type Props = {
   anchorEl: HTMLElement | null
   groupId: number
+  commitDraftRef?: React.Ref<() => void>
   initialColor: chrome.tabGroups.ColorEnum
   initialTitle: string
   open: boolean
@@ -22,6 +23,7 @@ export default observer((props: Props) => {
   const {
     anchorEl,
     groupId,
+    commitDraftRef,
     initialColor,
     initialTitle,
     open,
@@ -55,6 +57,8 @@ export default observer((props: Props) => {
     committedTitleRef.current = title
     onRename(title)
   }
+  useImperativeHandle(commitDraftRef, () => commitTitle)
+
   const closeFromKeyboard = () => {
     onClose()
     restoreDialogFocusTarget(anchorEl, () =>
@@ -68,10 +72,12 @@ export default observer((props: Props) => {
     <Popover
       anchorEl={anchorEl}
       open={open}
-      onClose={() => {
+      onClose={(reason) => {
         commitTitle()
-        onClose()
+        if (reason === 'escape') closeFromKeyboard()
+        else onClose()
       }}
+      className="tab-group-editor"
       style={{
         width: 320,
         maxWidth: 'calc(100vw - 32px)',
@@ -80,17 +86,7 @@ export default observer((props: Props) => {
         overflow: 'visible',
       }}
     >
-      <div
-        data-group-editor=""
-        data-testid={`tab-group-editor-${groupId}`}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || isImeKey(event.nativeEvent)) return
-          event.preventDefault()
-          event.stopPropagation()
-          commitTitle()
-          closeFromKeyboard()
-        }}
-      >
+      <div data-testid={`tab-group-editor-${groupId}`}>
         <input
           ref={titleInputRef}
           className="w-full rounded-2xl border-2 px-4 py-2 text-2xl font-medium outline-none"

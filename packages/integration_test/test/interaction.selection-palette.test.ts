@@ -1174,3 +1174,95 @@ for (const key of ['Enter', 'Escape', 'color Escape']) {
     await expect(header).toBeFocused()
   })
 }
+
+const openSearchGroupFixtures = async () => {
+  const fixtures = await page.evaluate(async ([alpha, beta]) => {
+    const gamma = await chrome.tabs.create({
+      active: false,
+      url: 'data:text/html,<title>Selection Gamma</title>Sample',
+    })
+    const delta = await chrome.tabs.create({
+      active: false,
+      url: 'data:text/html,<title>Selection Delta</title>Sample',
+    })
+    const firstGroup = await chrome.tabs.group({ tabIds: [alpha, beta] })
+    const secondGroup = await chrome.tabs.group({
+      tabIds: [gamma.id, delta.id],
+    })
+    await Promise.all([
+      chrome.tabGroups.update(firstGroup, { title: 'Search group Alpha' }),
+      chrome.tabGroups.update(secondGroup, { title: 'Search group Bravo' }),
+    ])
+    return { firstGroup, secondGroup, gamma: gamma.id }
+  }, ids)
+  await page.reload()
+  const search = page.getByRole('combobox', { name: 'Search tabs or URLs' })
+  await search.fill('Search group')
+  return { ...fixtures, search }
+}
+
+test('commits a group edit before switching to another search group or tab', async () => {
+  const { firstGroup, secondGroup, gamma, search } =
+    await openSearchGroupFixtures()
+  const firstHeading = page.getByTestId(
+    'search-group-header-chip-' + firstGroup,
+  )
+  const secondHeading = page.getByTestId(
+    'search-group-header-chip-' + secondGroup,
+  )
+
+  await page.getByTestId('search-tab-row-' + ids[0]).click({ button: 'right' })
+  await expect(page.getByRole('menu')).toBeVisible()
+  // Group headings are disabled as selectable search options.
+  await firstHeading.click({ modifiers: ['Alt'], force: true })
+  await expect(page.getByRole('menu')).toBeHidden()
+  const firstName = page
+    .getByTestId('tab-group-editor-' + firstGroup)
+    .getByRole('textbox', { name: 'Group name' })
+  await expect(firstName).toBeFocused()
+  await firstName.fill('Renamed Alpha')
+  await secondHeading.click({ modifiers: ['Alt'], force: true })
+
+  const secondEditor = page.getByTestId('tab-group-editor-' + secondGroup)
+  const secondName = secondEditor.getByRole('textbox', { name: 'Group name' })
+  await expect(secondName).toBeFocused()
+  await expect(secondName).toHaveValue('Search group Bravo')
+  await expect(firstHeading).toBeHidden()
+  await expect(search).toHaveValue('Search group')
+  const readGroupName = (groupId: number) =>
+    page.evaluate(async (id) => (await chrome.tabGroups.get(id)).title, groupId)
+  await expect.poll(() => readGroupName(firstGroup)).toBe('Renamed Alpha')
+
+  await secondName.fill('Renamed Bravo')
+  await page.getByTestId('search-tab-row-' + gamma).click()
+  await expect(secondEditor).toBeHidden()
+  await expect(page.getByRole('listbox')).toBeHidden()
+  await expect(search).toHaveValue('')
+  await expect.poll(() => readGroupName(secondGroup)).toBe('Renamed Bravo')
+  await expect
+    .poll(() =>
+      page.evaluate(async (id) => (await chrome.tabs.get(id)).active, gamma),
+    )
+    .toBe(true)
+})
+
+test('keeps search results open when clicking inside the group editor padding', async () => {
+  const { firstGroup, search } = await openSearchGroupFixtures()
+  const groupChip = page.getByTestId('search-group-header-chip-' + firstGroup)
+  await groupChip.click({ modifiers: ['Alt'], force: true })
+
+  const editor = page.getByTestId('tab-group-editor-' + firstGroup)
+  await expect(
+    editor.getByRole('textbox', { name: 'Group name' }),
+  ).toBeFocused()
+  await editor.locator('..').click({ position: { x: 5, y: 24 } })
+  await expect(editor).toBeVisible()
+  await expect(groupChip).toBeVisible()
+  await expect(search).toHaveValue('Search group')
+
+  await page.keyboard.press('Escape')
+  await expect(editor).toBeHidden()
+  await expect(groupChip).toBeVisible()
+  await expect(search).toBeFocused()
+  await expect(search).toHaveValue('Search group')
+})
