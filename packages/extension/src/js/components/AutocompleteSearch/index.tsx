@@ -46,10 +46,30 @@ import { formatShortcutLabel, isAltOnlyClick } from 'libs/shortcutLabel'
 
 // Keep the menu mounted if a group rename filters out its originating row.
 const SearchTabMenu = observer(function SearchTabMenu() {
-  const { actionStore } = useStore()
+  const { actionStore, searchStore, userStore, shortcutStore } = useStore()
   const menu = actionStore.menu
   const tab = menu?.searchTab
   const liveTab = tab?.win?.getTabById(tab.id)
+  const lastOpener = useRef<HTMLElement | null>(null)
+
+  useLayoutEffect(() => {
+    const opener = lastOpener.current
+    lastOpener.current = tab ? menu.element : null
+    if (
+      !opener ||
+      menu ||
+      actionStore.paletteOpen ||
+      actionStore.groupCreation ||
+      actionStore.groupEditorId != null ||
+      userStore.dialogOpen ||
+      shortcutStore.dialogOpen ||
+      document.activeElement !== document.body
+    )
+      return
+    const target = opener.isConnected ? opener : searchStore.getSearchInputEl()
+    target?.focus({ preventScroll: true })
+  }, [actionStore, menu, tab, searchStore, shortcutStore, userStore])
+
   useEffect(() => {
     if (tab && !liveTab && actionStore.menu === menu) actionStore.closeMenu()
   }, [actionStore, menu, tab, liveTab])

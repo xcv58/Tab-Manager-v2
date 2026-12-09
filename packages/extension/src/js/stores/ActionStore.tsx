@@ -595,26 +595,8 @@ export default class ActionStore {
   }
 
   closeMenu = () => {
-    const menu = this.menu
-    if (!menu) return
-    this.menuAnchors.delete(menu.key)
+    if (this.menu) this.menuAnchors.delete(this.menu.key)
     this.menu = null
-    if (!menu.searchTab) return
-    restoreDialogFocusTarget(() => {
-      if (
-        this.menu ||
-        this.paletteOpen ||
-        this.groupCreation ||
-        this.groupEditorId != null ||
-        this.store.userStore.dialogOpen ||
-        this.store.shortcutStore.dialogOpen ||
-        document.activeElement !== document.body
-      )
-        return null
-      return menu.element.isConnected
-        ? menu.element
-        : this.store.searchStore.getSearchInputEl()
-    })
   }
 
   focusToolbar = () => {
