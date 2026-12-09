@@ -41,6 +41,7 @@ import { DEFAULT_CONTROL_SIZE } from 'libs/layoutMetrics'
 import { plural, t } from 'libs/translation'
 import { isImeKey } from 'libs/ime'
 import { canMoveStartupFocus } from 'libs/startupFocus'
+import { formatShortcutLabel, isAltOnlyClick } from 'libs/shortcutLabel'
 
 const SEARCH_PLACEHOLDER = 'Search tabs or URLs'
 const SEARCH_HINT = '/ search · > commands'
@@ -251,10 +252,26 @@ const renderTabOption = (
   groupedSectionTabIds,
   matchMode: SearchMatchMode,
   query: string,
+  onEditGroup?: (groupId: number) => void,
 ) => {
   if (tab.isDivider) {
     if (tab.dividerType === 'group') {
       const groupColor = getChromeTabGroupColor(tab.color)
+      const groupId = tab.groupId
+      const editGroup =
+        groupId != null && onEditGroup
+          ? (event: React.MouseEvent<HTMLDivElement>) => {
+              if (!isAltOnlyClick(event)) return
+              event.preventDefault()
+              event.stopPropagation()
+              onEditGroup(groupId)
+            }
+          : undefined
+      const editHint = editGroup
+        ? t('{modifier}-click to edit the group', {
+            modifier: formatShortcutLabel('alt'),
+          })
+        : null
       return (
         <div
           className="flex items-center justify-between w-full h-full px-2 text-sm font-medium border-t"
@@ -264,7 +281,8 @@ const renderTabOption = (
           <div className="flex items-center min-w-0 gap-2 flex-1">
             <div
               className="inline-flex min-w-0 items-center rounded-md px-2 py-0.5 text-xs font-semibold"
-              title={tab.title}
+              title={editHint ? `${tab.title} · ${editHint}` : tab.title}
+              onClick={editGroup}
               style={{
                 backgroundColor: groupColor.line,
                 color: groupColor.chipText,
@@ -441,6 +459,7 @@ const SearchResultRow = ({
             data.groupedSectionTabIds,
             data.searchMatchMode,
             data.query,
+            data.onEditGroup,
           )}
     </li>
   )
@@ -488,9 +507,14 @@ const AutocompleteSearch = observer((props: Props) => {
   const requestedOpen = isOpenControlled ? propOpen : uncontrolledIsOpen
   const isOpen = resultMenuEnabled && !dismissed && (requestedOpen || isCommand)
   const handleOpenChange = useCallback(
-    (nextOpen: boolean) => {
+    (nextOpen: boolean, outsideClick = false) => {
       // Keep the mounted results and scroll offset while a dialog overlays search.
-      if (!nextOpen && (actionStore.paletteOpen || actionStore.groupCreation))
+      if (
+        !nextOpen &&
+        (actionStore.paletteOpen ||
+          actionStore.groupCreation ||
+          (actionStore.groupEditorSearchAnchor && !outsideClick))
+      )
         return
       if (nextOpen) setDismissed(false)
       // The portal menu receives focus while its search result remains mounted.
@@ -522,11 +546,13 @@ const AutocompleteSearch = observer((props: Props) => {
       const target = event.target as HTMLElement
       if (
         rootRef.current?.contains(target) ||
-        target.closest?.('[data-tab-details-panel], [role="menu"]')
+        target.closest?.(
+          '[data-tab-details-panel], [data-group-editor], [role="menu"]',
+        )
       )
         return
       hoverStore.hideTooltip(undefined, 'search')
-      handleOpenChange(false)
+      handleOpenChange(false, true)
     }
     document.addEventListener('mousedown', dismissOutside)
     return () => document.removeEventListener('mousedown', dismissOutside)
@@ -888,6 +914,15 @@ const AutocompleteSearch = observer((props: Props) => {
                 query,
                 theme,
                 groupedSectionTabIds: groupedSectionTabIdsRef.current,
+                onEditGroup: tabGroupStore?.canMutateGroups?.()
+                  ? (groupId: number) => {
+                      const anchor = searchInputRef.current
+                      if (!anchor) return
+                      hoverStore.hideTooltip(undefined, 'search')
+                      // The search input stays mounted if a rename changes the results.
+                      actionStore.editGroup(groupId, anchor)
+                    }
+                  : undefined,
                 searchMatchMode: searchMatchModeRef.current,
               }}
               height={listHeight}

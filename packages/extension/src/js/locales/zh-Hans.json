@@ -744,6 +744,7 @@
   "Rename window label": "重命名窗口标签",
   "Save window label": "保存窗口标签",
   "Could not save the window label. Try again.": "无法保存窗口标签。请重试。",
+  "{modifier}-click to edit the group": "按住 {modifier} 键点击以编辑标签页组",
   "{modifier}-click to edit the window label": "按住 {modifier} 键点击以编辑窗口标签",
   "Move to beginning of {window}": "移到 {window} 的开头",
   "Move to end of {window}": "移到 {window} 的末尾"

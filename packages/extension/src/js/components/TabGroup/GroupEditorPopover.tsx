@@ -81,6 +81,7 @@ export default observer((props: Props) => {
       }}
     >
       <div
+        data-group-editor=""
         data-testid={`tab-group-editor-${groupId}`}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || isImeKey(event.nativeEvent)) return

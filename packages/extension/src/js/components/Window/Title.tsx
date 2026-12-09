@@ -17,7 +17,7 @@ import { useStore } from 'components/hooks/useStore'
 import Tooltip from 'components/ui/Tooltip'
 import { MIN_INTERACTIVE_ROW_HEIGHT } from 'libs/layoutMetrics'
 import { getUiColorTokens } from 'libs/uiColorTokens'
-import { formatShortcutLabel } from 'libs/shortcutLabel'
+import { formatShortcutLabel, isAltOnlyClick } from 'libs/shortcutLabel'
 
 type Props = WinProps & { className: string; dropOverlay?: boolean }
 type RenameOrigin = 'title' | 'menu'
@@ -175,14 +175,7 @@ export default observer((props: Props) => {
     [renameOrigin],
   )
   const onTitleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (
-      canRename &&
-      event.detail > 0 &&
-      event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey
-    ) {
+    if (canRename && isAltOnlyClick(event)) {
       event.preventDefault()
       setRenameOrigin('title')
       return

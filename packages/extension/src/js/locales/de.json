@@ -776,6 +776,7 @@
   "Rename window label": "Fensterbezeichnung ändern",
   "Save window label": "Fensterbezeichnung speichern",
   "Could not save the window label. Try again.": "Die Fensterbezeichnung konnte nicht gespeichert werden. Versuche es erneut.",
+  "{modifier}-click to edit the group": "Mit {modifier} klicken, um die Gruppe zu bearbeiten",
   "{modifier}-click to edit the window label": "Mit {modifier} klicken, um die Fensterbezeichnung zu bearbeiten",
   "Move to beginning of {window}": "An den Anfang von {window} verschieben",
   "Move to end of {window}": "Ans Ende von {window} verschieben"

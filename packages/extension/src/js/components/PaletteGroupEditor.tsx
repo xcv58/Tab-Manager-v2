@@ -1,19 +1,29 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { observer } from 'mobx-react-lite'
+import { restoreDialogFocusTarget } from 'libs/dialogFocus'
 import { useStore } from './hooks/useStore'
 import GroupEditorPopover from './TabGroup/GroupEditorPopover'
 
 // Palette editing also works when a group's virtualized header is unmounted.
 export default observer(function PaletteGroupEditor() {
   const { actionStore, tabGroupStore, focusStore } = useStore()
-  if (actionStore.groupEditorId == null) return null
-  const group = tabGroupStore?.getTabGroup(actionStore.groupEditorId)
+  const { groupEditorId, groupEditorSearchAnchor } = actionStore
+  const group =
+    groupEditorId == null ? null : tabGroupStore?.getTabGroup(groupEditorId)
+
+  useEffect(() => {
+    if (groupEditorId == null || group) return
+    actionStore.closeGroupEditor()
+    restoreDialogFocusTarget(groupEditorSearchAnchor)
+  }, [actionStore, groupEditorId, groupEditorSearchAnchor, group])
+
   if (!group) return null
   return (
     <GroupEditorPopover
       key={group.id}
       groupId={group.id}
       anchorEl={
+        groupEditorSearchAnchor ||
         focusStore.focusedItem?.nodeRef?.current ||
         actionStore.paletteFocusTarget
       }

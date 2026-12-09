@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import classNames from 'classnames'
 import {
@@ -31,6 +31,7 @@ import {
 } from 'libs/layoutMetrics'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { plural, t } from 'libs/translation'
+import { formatShortcutLabel, isAltOnlyClick } from 'libs/shortcutLabel'
 
 type Props = {
   row: Extract<WindowRow, { kind: 'group' }>
@@ -70,6 +71,7 @@ export default observer((props: Props) => {
   const closeMenu = menu.onClose
   const canMutateGroups = !!tabGroupStore?.canMutateGroups?.()
   const nodeRef = useRef<HTMLDivElement | null>(null)
+  const titleRef = useRef<HTMLSpanElement>(null)
   const groupColorId = (tabGroup?.color ||
     row.color ||
     'grey') as chrome.tabGroups.ColorEnum
@@ -90,10 +92,19 @@ export default observer((props: Props) => {
     tabGroupStore.toggleCollapsed(row.groupId)
   }
 
-  const onToggleClick = useCallback(() => {
+  const onToggleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     focusStore.focus(groupRow, { origin: 'mouse', reveal: false })
+    if (
+      canMutateGroups &&
+      isAltOnlyClick(event) &&
+      titleRef.current?.contains(event.target as Node)
+    ) {
+      event.preventDefault()
+      setEditorAnchorEl(event.currentTarget)
+      return
+    }
     onToggle()
-  }, [focusStore, groupRow, onToggle])
+  }
 
   const onUngroup = () => {
     if (!canMutateGroups) {
@@ -261,6 +272,14 @@ export default observer((props: Props) => {
                 color: groupColor.chipText,
                 borderRadius: 9,
               }}
+              ref={titleRef}
+              title={
+                canMutateGroups
+                  ? t('{modifier}-click to edit the group', {
+                      modifier: formatShortcutLabel('alt'),
+                    })
+                  : undefined
+              }
               data-testid={`tab-group-title-${row.groupId}`}
             >
               <HighlightNode

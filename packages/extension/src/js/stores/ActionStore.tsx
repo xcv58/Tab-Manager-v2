@@ -167,6 +167,7 @@ export default class ActionStore {
   failedMove: { target: PaletteMoveTarget; tabIds: number[] } | null = null
   failedSync: PaletteCommand | null = null
   groupEditorId: number | null = null
+  groupEditorSearchAnchor: HTMLElement | null = null
   groupCreation: {
     tabs: TabLocation[]
     windowId: number
@@ -199,6 +200,7 @@ export default class ActionStore {
       failedSync: observable.ref,
       // Preserve one plain snapshot while the dialog submits or retries.
       groupCreation: observable.ref,
+      groupEditorSearchAnchor: observable.ref,
     })
     reaction(
       () => !!this.failedMove && !this.busy && !this.failedMoveMatchesSelection,
@@ -343,11 +345,13 @@ export default class ActionStore {
   setDestinationEdge = (edge: 'beginning' | 'end') => {
     this.destinationEdge = edge
   }
-  editGroup = (id: number) => {
+  editGroup = (id: number, searchAnchor: HTMLElement | null = null) => {
+    this.groupEditorSearchAnchor = searchAnchor
     this.groupEditorId = id
   }
   closeGroupEditor = () => {
     this.groupEditorId = null
+    this.groupEditorSearchAnchor = null
   }
 
   private getGroupDestinations = (incognito: boolean) =>
