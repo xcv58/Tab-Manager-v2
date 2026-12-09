@@ -2,7 +2,7 @@ import { isSafari, isSupportedCommand } from 'libs/browserCapabilities'
 import { makeAutoObservable, observable, reaction, runInAction } from 'mobx'
 import type Store from 'stores'
 import type Focusable from './Focusable'
-import type Tab from './Tab'
+import Tab from './Tab'
 import {
   browser,
   openFullTabManager,
@@ -25,6 +25,7 @@ export type ActionMenuAnchor = {
   key: string
   element: HTMLElement
   position?: { top: number; left: number }
+  searchTab?: Tab
 }
 
 export type PaletteIconName =
@@ -568,27 +569,52 @@ export default class ActionStore {
 
   openMenu = (anchor: ActionMenuAnchor, target?: Focusable) => {
     if (this.store.dragStore.dragging || this.busy || this.groupCreation) return
+    const searchTab =
+      anchor.key.startsWith('search-tab-') && target instanceof Tab
+        ? target
+        : undefined
+    const menu = searchTab ? { ...anchor, searchTab } : anchor
     this.closePalette(false)
-    this.closeGroupEditor()
+    if (searchTab && this.groupEditorSearchAnchor) {
+      this.commitAndCloseGroupEditor()
+    } else {
+      this.closeGroupEditor()
+    }
     this.closeMenu()
     this.store.hoverStore.hideTooltip()
     if (target) {
       this.store.focusStore.focus(target, {
         origin: 'mouse',
-        surface: anchor.element.closest('[data-testid^="search-tab-row-"]')
-          ? 'search'
-          : 'list',
+        surface: searchTab ? 'search' : 'list',
         reveal: false,
         moveDomFocus: false,
       })
     }
-    this.menu = anchor
-    this.menuAnchors.set(anchor.key, anchor)
+    this.menu = menu
+    this.menuAnchors.set(menu.key, menu)
   }
 
   closeMenu = () => {
-    if (this.menu) this.menuAnchors.delete(this.menu.key)
+    const menu = this.menu
+    if (!menu) return
+    this.menuAnchors.delete(menu.key)
     this.menu = null
+    if (!menu.searchTab) return
+    restoreDialogFocusTarget(() => {
+      if (
+        this.menu ||
+        this.paletteOpen ||
+        this.groupCreation ||
+        this.groupEditorId != null ||
+        this.store.userStore.dialogOpen ||
+        this.store.shortcutStore.dialogOpen ||
+        document.activeElement !== document.body
+      )
+        return null
+      return menu.element.isConnected
+        ? menu.element
+        : this.store.searchStore.getSearchInputEl()
+    })
   }
 
   focusToolbar = () => {

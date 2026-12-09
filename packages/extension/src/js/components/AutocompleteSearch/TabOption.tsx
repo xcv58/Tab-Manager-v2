@@ -11,7 +11,6 @@ import ContainerOrGroupIndicator from 'components/Tab/ContainerOrGroupIndicator'
 import DuplicateMarker from 'components/Tab/DuplicateMarker'
 import Icon from 'components/Tab/Icon'
 import Pin from 'components/Tab/Pin'
-import TabMenu from 'components/Tab/TabMenu'
 import { contextMenuHandlers } from 'components/hooks/useActionMenu'
 import TabTools from 'components/Tab/TabTools'
 import { useStore } from 'components/hooks/useStore'
@@ -151,9 +150,13 @@ export default observer(function TabOption(props: Props) {
       tabIndex={-1}
       className="relative flex items-center w-full"
       data-testid={`search-tab-row-${tab.id}`}
+      onMouseDown={(event) => {
+        // Let the context menu capture the clicked tab before the draft saves.
+        if (event.button === 2 && actionStore.groupEditorSearchAnchor)
+          event.stopPropagation()
+      }}
       {...contextMenuHandlers(actionStore, `search-tab-${tab.id}`, tab)}
     >
-      <TabMenu tab={tab} menuKey={`search-tab-${tab.id}`} hideTrigger />
       {tab.pinned && <Pin />}
       <Icon tab={tab} faked liveIcon />
       <TabDetailsAnchor tab={tab} surface="search">

@@ -1246,6 +1246,42 @@ test('commits a group edit before switching to another search group or tab', asy
     .toBe(true)
 })
 
+test('right-click saves a group rename and opens the clicked tab menu after refiltering', async () => {
+  const { firstGroup, search } = await openSearchGroupFixtures()
+  await search.fill('Search group Alpha')
+  const groupChip = page.getByTestId('search-group-header-chip-' + firstGroup)
+  await groupChip.click({ modifiers: ['Alt'], force: true })
+  const editor = page.getByTestId('tab-group-editor-' + firstGroup)
+  await editor
+    .getByRole('textbox', { name: 'Group name' })
+    .fill('Renamed Alpha')
+
+  const clickedTabId = ids[1]
+  const result = page.getByTestId('search-tab-row-' + clickedTabId)
+  await result.click({ button: 'right' })
+
+  const menu = page.getByTestId(`search-tab-${clickedTabId}-actions-menu`)
+  await expect(menu).toBeVisible()
+  await expect(editor).toBeHidden()
+  await expect(result).toBeHidden()
+  await expect(
+    menu.getByRole('menuitem', { name: 'Remove from Renamed Alpha' }),
+  ).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async (id) => (await chrome.tabGroups.get(id)).title,
+        firstGroup,
+      ),
+    )
+    .toBe('Renamed Alpha')
+  await page.keyboard.press('Escape')
+
+  await expect(menu).toBeHidden()
+  await expect(search).toBeFocused()
+  await expect(search).toHaveValue('Search group Alpha')
+})
+
 test('keeps search results open when clicking inside the group editor padding', async () => {
   const { firstGroup, search } = await openSearchGroupFixtures()
   const groupChip = page.getByTestId('search-group-header-chip-' + firstGroup)

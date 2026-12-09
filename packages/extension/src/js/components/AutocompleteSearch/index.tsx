@@ -14,6 +14,7 @@ import { useSearchInputRef } from 'components/hooks/useSearchInputRef'
 import { contextMenuHandlers } from 'components/hooks/useActionMenu'
 import { useOptions } from 'components/hooks/useOptions'
 import TabOption from './TabOption'
+import TabMenu from 'components/Tab/TabMenu'
 import parse from 'autosuggest-highlight/parse'
 import match from 'autosuggest-highlight/match'
 import Shortcuts from 'components/Shortcut/Shortcuts'
@@ -42,6 +43,21 @@ import { plural, t } from 'libs/translation'
 import { isImeKey } from 'libs/ime'
 import { canMoveStartupFocus } from 'libs/startupFocus'
 import { formatShortcutLabel, isAltOnlyClick } from 'libs/shortcutLabel'
+
+// Keep the menu mounted if a group rename filters out its originating row.
+const SearchTabMenu = observer(function SearchTabMenu() {
+  const { actionStore } = useStore()
+  const menu = actionStore.menu
+  const tab = menu?.searchTab
+  const liveTab = tab?.win?.getTabById(tab.id)
+  useEffect(() => {
+    if (tab && !liveTab && actionStore.menu === menu) actionStore.closeMenu()
+  }, [actionStore, menu, tab, liveTab])
+
+  return liveTab ? (
+    <TabMenu key={menu.key} tab={liveTab} menuKey={menu.key} hideTrigger />
+  ) : null
+})
 
 const SEARCH_PLACEHOLDER = 'Search tabs or URLs'
 const SEARCH_HINT = '/ search · > commands'
@@ -873,6 +889,8 @@ const AutocompleteSearch = observer((props: Props) => {
           <span className="toolbar-search-hint">{t(SEARCH_HINT)}</span>
         )}
       </div>
+
+      <SearchTabMenu />
 
       {/* Dropdown Paper */}
       {isOpen && (itemCount > 0 || query.trim()) && (
