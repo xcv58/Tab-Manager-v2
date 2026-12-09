@@ -181,6 +181,13 @@ export default observer(function GroupCreateDialog({
     }
   }
 
+  const recoverSelection = (event: React.MouseEvent<HTMLButtonElement>) => {
+    // Updating the draft can turn this button into a submit button during the click.
+    event.preventDefault()
+    if (canUpdateSelection) updateSelection(availableTabs)
+    else void addSplitPanes()
+  }
+
   const close = async () => {
     if (actionStore.groupCreation?.busy) return
     actionStore.setGroupCreationBusy(true)
@@ -418,11 +425,9 @@ export default observer(function GroupCreateDialog({
               aria-disabled={busy || !canAct}
               disabled={!canAct}
               onClick={
-                canUpdateSelection
-                  ? () => updateSelection(availableTabs)
-                  : canAddSplitPanes
-                    ? () => void addSplitPanes()
-                    : undefined
+                canUpdateSelection || canAddSplitPanes
+                  ? recoverSelection
+                  : undefined
               }
               style={{
                 backgroundColor: theme.palette.primary.main,
