@@ -1,6 +1,7 @@
 import { makeAutoObservable } from 'mobx'
 import { browser } from 'libs'
 import Store from 'stores'
+import type Window from './Window'
 
 export default class HiddenWindowsStore {
   store: Store
@@ -16,12 +17,31 @@ export default class HiddenWindowsStore {
     const { hiddenWindows = {} } = await browser.storage.local.get({
       hiddenWindows: {},
     })
-    if (typeof hiddenWindows === 'object') {
+    if (
+      hiddenWindows &&
+      typeof hiddenWindows === 'object' &&
+      !Array.isArray(hiddenWindows)
+    ) {
       this.hiddenWindows = hiddenWindows
+      this.savedHiddenWindowIds = new Set(
+        Object.keys(hiddenWindows).map(Number),
+      )
+      this.reconcilePrivateWindows(this.store.windowStore.windows)
     }
   }
 
   hiddenWindows: { [key: number]: boolean } = {}
+  private savedHiddenWindowIds = new Set<number>()
+
+  reconcilePrivateWindows = (windows: Window[]) => {
+    if (
+      windows.some(
+        (win) => win.incognito && this.savedHiddenWindowIds.has(win.id),
+      )
+    ) {
+      this.saveHiddenWindows()
+    }
+  }
 
   updateHideForAllWindows = (hide: boolean) => {
     if (hide) {
@@ -56,7 +76,12 @@ export default class HiddenWindowsStore {
   }
 
   saveHiddenWindows = () => {
-    const value = { hiddenWindows: { ...this.hiddenWindows } }
-    browser.storage.local.set(value)
+    const hiddenWindows = Object.fromEntries(
+      this.store.windowStore.windows
+        .filter((win) => !win.incognito && win.id in this.hiddenWindows)
+        .map((win) => [win.id, this.hiddenWindows[win.id]]),
+    )
+    this.savedHiddenWindowIds = new Set(Object.keys(hiddenWindows).map(Number))
+    browser.storage.local.set({ hiddenWindows })
   }
 }

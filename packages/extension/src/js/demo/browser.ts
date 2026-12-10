@@ -16,7 +16,10 @@ import { previewWindows } from 'components/Toolbar/SettingsPreviewData'
 import { registerWindowLabelActions } from 'background/windowLabels'
 import actions from 'libs/actions'
 import { normalizeLanguagePreference } from 'libs/language'
+import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import {
+  PRIVATE_WINDOW_FOCUS_KEY,
+  SESSION_TAB_HISTORY_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
   nextWindowTimestamp,
   normalizeWindowTimestamps,
@@ -113,12 +116,20 @@ const getTabsFromWindows = (sourceWindows = windows) =>
   sourceWindows.reduce<DemoTab[]>((result, win) => result.concat(win.tabs), [])
 const tabHistory = getTabsFromWindows(windows.slice().reverse())
   .filter((tab) => tab.active)
-  .map((tab) => ({ tabId: tab.id, windowId: tab.windowId }))
+  .map(({ id, windowId, incognito }) => ({ tabId: id, windowId, incognito }))
 const localData: Record<string, unknown> = {
   lastFocusedWindowId: currentWindowId,
-  tabHistory: clone(tabHistory),
 }
 const sessionData: Record<string, unknown> = {}
+const saveSampleTabHistory = () => {
+  localData.tabHistory = clone(tabHistory.filter((entry) => !entry.incognito))
+  if (tabHistory.some((entry) => entry.incognito)) {
+    sessionData[SESSION_TAB_HISTORY_KEY] = clone(tabHistory)
+  } else {
+    delete sessionData[SESSION_TAB_HISTORY_KEY]
+  }
+}
+saveSampleTabHistory()
 const sessionStorageChanged = new DemoEvent()
 const syncData: Record<string, unknown> = {
   autoFocusSearch: false,
@@ -218,11 +229,16 @@ const removeEmptyGroups = () => {
 }
 
 const rememberActivation = (tab: DemoTab) => {
+  if (recentTabHistory) return
   const previous = tabHistory.findIndex((entry) => entry.tabId === tab.id)
   if (previous >= 0) tabHistory.splice(previous, 1)
-  tabHistory.push({ tabId: tab.id, windowId: tab.windowId })
+  tabHistory.push({
+    tabId: tab.id,
+    windowId: tab.windowId,
+    incognito: tab.incognito,
+  })
   tabHistory.splice(0, Math.max(0, tabHistory.length - 100))
-  localData.tabHistory = clone(tabHistory)
+  saveSampleTabHistory()
 }
 
 const activate = (tab: DemoTab) => {
@@ -243,11 +259,14 @@ const focusWindow = (win: DemoWindow) => {
     candidate.focused = candidate.id === win.id
   })
   currentWindowId = win.id
-  localData.lastFocusedWindowId = win.id
   const active = win.tabs.find((tab) => tab.active)
   if (active) rememberActivation(active)
   if (changed) {
-    if (!recentTabHistory) {
+    if (!recentTabHistory && win.incognito) {
+      sessionData[PRIVATE_WINDOW_FOCUS_KEY] = win.id
+    } else if (!recentTabHistory) {
+      delete sessionData[PRIVATE_WINDOW_FOCUS_KEY]
+      localData.lastFocusedWindowId = win.id
       const timestamps = normalizeWindowTimestamps(
         localData[WINDOW_LAST_FOCUSED_STORAGE_KEY],
       )
@@ -270,6 +289,8 @@ const removeEmptyWindow = (win: DemoWindow) => {
   if (index < 0) return
   windows.splice(index, 1)
   if (!recentTabHistory) {
+    if (sessionData[PRIVATE_WINDOW_FOCUS_KEY] === win.id)
+      delete sessionData[PRIVATE_WINDOW_FOCUS_KEY]
     const timestamps = normalizeWindowTimestamps(
       localData[WINDOW_LAST_FOCUSED_STORAGE_KEY],
     )
@@ -654,6 +675,7 @@ const browser = {
             ? requireWindow(currentWindowId)
             : createEmptyWindow()
       const tab = createSampleTab(nextTabId++, win.id, win.tabs.length)
+      tab.incognito = win.incognito
       tab.active = false
       tab.highlighted = false
       tab.pinned = properties.pinned ?? false
@@ -739,6 +761,8 @@ const browser = {
         properties.windowId != null
           ? requireWindow(properties.windowId)
           : requireWindow(selected[0].windowId)
+      const hint = getTabMoveDestinationHint(destination, selected)
+      if (hint) throw new Error(hint)
       let index = properties.index
       const moved = selected.map((tab) => {
         const result = moveOne(tab, destination, index)
@@ -768,7 +792,7 @@ const browser = {
         ensureActiveTab(win, index)
         removeEmptyWindow(win)
       })
-      localData.tabHistory = clone(tabHistory)
+      if (!recentTabHistory) saveSampleTabHistory()
       removeEmptyGroups()
       record(
         `Closed ${selected.length === 1 ? 'a sample tab' : `${selected.length} sample tabs`}.`,
@@ -901,6 +925,7 @@ const browser = {
         tabId?: number
         url?: string | string[]
         focused?: boolean
+        incognito?: boolean
         type?: 'normal' | 'popup'
         width?: number
         height?: number
@@ -921,6 +946,8 @@ const browser = {
       urls.forEach(validateURL)
       const selected =
         properties.tabId != null ? requireTab(properties.tabId) : null
+      const hint = selected && getTabMoveDestinationHint(properties, [selected])
+      if (hint) throw new Error(hint)
       const win = createEmptyWindow({ ...properties })
       if (selected) moveOne(selected, win, -1)
       for (const url of urls)
@@ -965,7 +992,7 @@ const browser = {
           isWindowClosing: true,
         })
       })
-      localData.tabHistory = clone(tabHistory)
+      if (!recentTabHistory) saveSampleTabHistory()
       removeEmptyWindow(win)
       removeEmptyGroups()
       record(`Closed sample window ${id}.`)

@@ -138,6 +138,30 @@ body {
   user-select: none;
 }
 
+.window-title-slot-private {
+  container: window-title / inline-size;
+}
+
+.window-private-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  min-height: 18px;
+  margin-inline: 4px;
+  padding-inline: 5px;
+  border-radius: 4px;
+  font-size: 0.6875rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+@container window-title (max-width: 12rem) {
+  .window-private-badge-text {
+    display: none;
+  }
+}
+
 @container (max-width: 24rem) {
   .toolbar-search-hint {
     display: none;

@@ -13,6 +13,7 @@ import {
 import actions from 'libs/actions'
 import log from 'libs/log'
 import { getWindowRowHeight } from 'libs/layoutMetrics'
+import { getNewWindowMoveHint } from 'libs/tabMovePlan'
 import {
   getTabLabel,
   normalizeWindowLabel,
@@ -684,12 +685,18 @@ export default class WindowsStore {
     }
   }
 
-  persistWindowLastUsedAt = () => {
+  persistWindowLastUsedAt = (windows = this.windows) => {
     if (!this.isLastUsedWindowOrderEnabled() || !browser.storage?.local) {
       return
     }
+    const regularWindowIds = new Set(
+      windows.filter((win) => !win.incognito).map((win) => win.id),
+    )
     browser.storage.local.set({
-      [WINDOW_LAST_USED_STORAGE_KEY]: this.windowLastUsedAt,
+      [WINDOW_LAST_USED_STORAGE_KEY]: normalizeWindowTimestamps(
+        this.windowLastUsedAt,
+        regularWindowIds,
+      ),
     })
   }
 
@@ -715,7 +722,9 @@ export default class WindowsStore {
       ...this.windowLastUsedAt,
       [String(windowId)]: nextWindowTimestamp(this.windowUsageTimestamps),
     }
-    this.persistWindowLastUsedAt()
+    if (this.windows.some((win) => win.id === windowId && !win.incognito)) {
+      this.persistWindowLastUsedAt()
+    }
     if (
       options.markLayoutDirty &&
       !this.initialLoading &&
@@ -724,29 +733,6 @@ export default class WindowsStore {
       this.windowLastUsedLayoutDirty = true
     }
     return true
-  }
-
-  pruneWindowLastUsedAt = (windowIds: Set<number>) => {
-    if (!this.isLastUsedWindowOrderEnabled()) {
-      return
-    }
-    const nextWindowLastUsedAt = Object.keys(this.windowLastUsedAt).reduce(
-      (result, windowId) => {
-        if (windowIds.has(Number(windowId))) {
-          result[windowId] = this.windowLastUsedAt[windowId]
-        }
-        return result
-      },
-      {} as WindowTimestamps,
-    )
-    if (
-      Object.keys(nextWindowLastUsedAt).length ===
-      Object.keys(this.windowLastUsedAt).length
-    ) {
-      return
-    }
-    this.windowLastUsedAt = nextWindowLastUsedAt
-    this.persistWindowLastUsedAt()
   }
 
   sortWindowsForDisplay = (
@@ -1300,7 +1286,6 @@ export default class WindowsStore {
 
   onWindowsCreated = async (win: Window) => {
     log.debug('windows.onCreated:', { win })
-    this.markWindowLastUsed(win.id)
     await this.getOrCreateWinById(win.id)
   }
 
@@ -1371,8 +1356,8 @@ export default class WindowsStore {
     }
     if (!win) {
       win = new Window(winData, this.store)
-      this.markWindowLastUsed(windowId)
       this.windows.push(win)
+      this.markWindowLastUsed(windowId)
       this.repackLayout('window-change')
     }
     return win
@@ -1529,7 +1514,6 @@ export default class WindowsStore {
     const { index, windowId } = tab
     const win = this.windows.find((x) => x.id === windowId)
     if (!win) {
-      this.markWindowLastUsed(windowId)
       this.windows.push(
         new Window(
           {
@@ -1540,6 +1524,7 @@ export default class WindowsStore {
           this.store,
         ),
       )
+      this.markWindowLastUsed(windowId)
       this.repackLayout('window-change')
     } else {
       // A snapshot can already contain the tab before onCreated is delivered.
@@ -1625,15 +1610,26 @@ export default class WindowsStore {
     }
   }
 
-  createNewWindow = (tabs: Tab[]) => {
-    log.debug('createNewWindow:', { tabs })
-    browser.runtime.sendMessage({
-      tabs: tabs.map(({ id, pinned }) => ({
-        id,
-        pinned,
-      })),
-      action: actions.createWindow,
-    })
+  createNewWindow = async (tabs: Tab[]): Promise<boolean> => {
+    if (!tabs.length) return false
+    const hint = getNewWindowMoveHint(tabs)
+    if (hint) {
+      this.store.shortcutStore.showMoveHint(hint)
+      return false
+    }
+    try {
+      await browser.runtime.sendMessage({
+        tabs: tabs.map(({ id, pinned }) => ({ id, pinned })),
+        action: actions.createWindow,
+      })
+      return true
+    } catch (error) {
+      log.warn('Could not move tabs to a new window', error)
+      this.store.shortcutStore.showMoveHint(
+        'Could not move tabs. Please try again.',
+      )
+      return false
+    }
   }
 
   windowMounted = () => {
@@ -1923,7 +1919,7 @@ export default class WindowsStore {
     const proposed = Array.from(families).filter(([, tabs]) => tabs.length > 1)
     if (!proposed.length) return
 
-    let liveTabs: { id?: number; url?: string; pendingUrl?: string }[]
+    let liveTabs: chrome.tabs.Tab[]
     try {
       liveTabs = await browser.tabs.query(groupId == null ? {} : { groupId })
     } catch (error) {
@@ -1936,12 +1932,13 @@ export default class WindowsStore {
 
     const { ignoreHash } = this.store.userStore
     const liveKeys = new Map<number, string>()
-    for (const { id, url, pendingUrl } of liveTabs) {
-      const key = getTabFingerprint(url, ignoreHash)
+    for (const { id, url, pendingUrl, incognito } of liveTabs) {
+      const key = getTabFingerprint(url, ignoreHash, incognito)
       if (
         id == null ||
         !key ||
-        (pendingUrl && getTabFingerprint(pendingUrl, ignoreHash) !== key)
+        (pendingUrl &&
+          getTabFingerprint(pendingUrl, ignoreHash, incognito) !== key)
       )
         continue
       liveKeys.set(id, key)
@@ -2405,13 +2402,27 @@ export default class WindowsStore {
 
     if (this.isLastUsedWindowOrderEnabled()) {
       const liveWindowIds = new Set(nextWindows.map((win) => win.id))
-      this.windowLastUsedAt = mergeWindowLastUsedAt(
-        this.windowLastUsedAt,
-        normalizeWindowTimestamps(
-          windowLastUsedState?.[WINDOW_LAST_USED_STORAGE_KEY],
-        ),
+      const storedLastUsed = normalizeWindowTimestamps(
+        windowLastUsedState?.[WINDOW_LAST_USED_STORAGE_KEY],
       )
-      this.pruneWindowLastUsedAt(liveWindowIds)
+      const mergedLastUsed = mergeWindowLastUsedAt(
+        this.windowLastUsedAt,
+        storedLastUsed,
+      )
+      this.windowLastUsedAt = normalizeWindowTimestamps(
+        mergedLastUsed,
+        liveWindowIds,
+      )
+      if (
+        Object.keys(this.windowLastUsedAt).length !==
+          Object.keys(mergedLastUsed).length ||
+        nextWindows.some((win) =>
+          win.incognito
+            ? win.id in storedLastUsed
+            : this.pendingAttachWindows.has(win.id),
+        )
+      )
+        this.persistWindowLastUsedAt(nextWindows)
       // Refresh the fallback for windows without a saved timestamp on each load.
       if (windowLastUsedState) {
         this.windowLastFocusedAt = normalizeWindowTimestamps(
@@ -2440,6 +2451,7 @@ export default class WindowsStore {
     ) {
       this.windows = sortedWindows
     }
+    this.store.hiddenWindowStore?.reconcilePrivateWindows?.(sortedWindows)
     for (const tabId of selection?.keys() || []) {
       const current = currentTabs.get(tabId)
       if (!current) selection.delete(tabId)

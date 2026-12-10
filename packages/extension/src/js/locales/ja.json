@@ -705,6 +705,8 @@
   "This window is unavailable in this Safari profile.": "この Safari プロファイルでは、このウィンドウを使えません。",
   "This tab action is unavailable in Safari.": "Safari ではこのタブ操作を使えません。",
   "Moving tabs is unavailable in Safari.": "Safari では Tab Manager からタブを移動できません。",
+  "Private": "プライベート",
+  "Private window": "プライベートウィンドウ",
   "Private windows are excluded.": "プライベートウィンドウは対象外です。",
   "Changing window layout is unavailable in Safari.": "Safari ではウィンドウの配置を変更できません。",
   "Moving tabs to new windows is unavailable in Safari.": "Safari では Tab Manager からタブを新しいウィンドウに移動できません。",

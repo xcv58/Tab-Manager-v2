@@ -24,6 +24,7 @@ export default class Window extends Focusable {
       tabs: observable,
       showTabs: observable,
       type: observable,
+      incognito: observable,
       activate: action,
       hide: computed,
       replaceTabs: action,

@@ -2155,6 +2155,38 @@ describe('WindowStore layout policy', () => {
     )
   })
 
+  it('marks and closes copies only within the same browsing mode', async () => {
+    const windowStore = createWindowStore()
+    const url = 'https://example.com/private-example'
+    const regular = { id: 11, windowId: 1, index: 0, url }
+    const privateTabs = [21, 22].map((id, index) => ({
+      id,
+      windowId: 2,
+      index,
+      url,
+      incognito: true,
+    }))
+    const normalWindow = new Window(
+      { id: 1, tabs: [regular] },
+      windowStore.store,
+    )
+    const privateWindow = new Window(
+      { id: 2, incognito: true, tabs: privateTabs },
+      windowStore.store,
+    )
+    windowStore.windows = [normalWindow, privateWindow]
+    const closeTabs = jest.fn()
+    windowStore.store.tabStore.closeTabs = closeTabs
+    jest
+      .mocked(browser.tabs.query)
+      .mockResolvedValueOnce([regular, ...privateTabs])
+
+    expect(normalWindow.tabs[0].isDuplicated).toBe(false)
+    expect(privateWindow.tabs[0].duplicatedTabCount).toBe(2)
+    await windowStore.cleanDuplicatedTabs()
+    expect(closeTabs).toHaveBeenCalledWith([privateWindow.tabs[1]])
+  })
+
   it('repackages columns when a tab group assignment changes visible rows', () => {
     const windowStore = createWindowStore()
     ;(windowStore.store as any).tabGroupStore = {

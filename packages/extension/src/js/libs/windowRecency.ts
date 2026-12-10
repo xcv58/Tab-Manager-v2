@@ -1,4 +1,6 @@
 export const WINDOW_LAST_FOCUSED_STORAGE_KEY = 'windowLastFocusedAt'
+export const PRIVATE_WINDOW_FOCUS_KEY = 'lastFocusedPrivateWindowId'
+export const SESSION_TAB_HISTORY_KEY = 'recentTabsWithPrivateActivity'
 
 export type WindowTimestamps = Record<string, number>
 

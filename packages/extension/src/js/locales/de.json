@@ -736,6 +736,8 @@
   "This window is unavailable in this Safari profile.": "Dieses Fenster ist in diesem Safari-Profil nicht verfügbar.",
   "This tab action is unavailable in Safari.": "Diese Tab-Aktion ist in Safari nicht verfügbar.",
   "Moving tabs is unavailable in Safari.": "In Safari kann Tab Manager keine Tabs verschieben.",
+  "Private": "Privat",
+  "Private window": "Privates Fenster",
   "Private windows are excluded.": "Private Fenster sind ausgeschlossen.",
   "Changing window layout is unavailable in Safari.": "Die Fensteranordnung lässt sich in Safari nicht ändern.",
   "Moving tabs to new windows is unavailable in Safari.": "In Safari kann Tab Manager keine Tabs in neue Fenster verschieben.",

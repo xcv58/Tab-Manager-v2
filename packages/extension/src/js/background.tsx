@@ -45,15 +45,9 @@ if (process.env.TARGET_BROWSER === 'chrome') {
 if (process.env.TARGET_BROWSER === 'firefox') {
   new TreeStyleTabConnection()
 }
-const _createWindow = (request, sender, sendResponse) => {
-  createWindow(request.tabs)
-  sendResponse()
-}
-
 const actionMap = {
   [actions.togglePopup]: openOrTogglePopup,
   [actions.openInNewTab]: openInNewTab,
-  [actions.createWindow]: _createWindow,
 }
 
 Object.assign(actionMap, tabHistory.actionMap)
@@ -61,6 +55,7 @@ Object.assign(actionMap, tabHistory.actionMap)
 const onMessage = (request, sender, sendResponse) => {
   const { action } = request
   if (
+    action === actions.createWindow ||
     action === actions.saveWindowLabel ||
     action === actions.createTabGroup ||
     action === actions.dismissGroupCreationFailure
@@ -70,6 +65,7 @@ const onMessage = (request, sender, sendResponse) => {
       (sender.url && !sender.url.startsWith(browser.runtime.getURL('')))
     )
       return
+    if (action === actions.createWindow) return createWindow(request.tabs)
     if (action === actions.createTabGroup) return createToolbarTabGroup(request)
     if (action === actions.dismissGroupCreationFailure)
       return dismissToolbarGroupFailure(request)

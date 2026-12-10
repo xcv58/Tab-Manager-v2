@@ -57,6 +57,22 @@ export const BrowserWindowIcon = (props: BaseSvgIconProps) => (
   </BaseSvgIcon>
 )
 
+export const PrivateWindowIcon = (props: BaseSvgIconProps) => (
+  <BaseSvgIcon {...props}>
+    <g
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 11h18M6 11l2-6 4 1 4-1 2 6M10 17h4" />
+      <circle cx="7" cy="17" r="3" />
+      <circle cx="17" cy="17" r="3" />
+    </g>
+  </BaseSvgIcon>
+)
+
 export const MoveTabsIcon = (props: BaseSvgIconProps) => (
   <BaseSvgIcon {...props}>
     <g

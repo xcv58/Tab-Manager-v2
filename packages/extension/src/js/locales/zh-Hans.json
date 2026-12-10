@@ -705,6 +705,8 @@
   "This window is unavailable in this Safari profile.": "当前 Safari 浏览器用户场景中无法访问此窗口。",
   "This tab action is unavailable in Safari.": "Safari 不支持此标签页操作。",
   "Moving tabs is unavailable in Safari.": "在 Safari 中无法通过 Tab Manager 移动标签页。",
+  "Private": "无痕",
+  "Private window": "无痕窗口",
   "Private windows are excluded.": "无痕浏览窗口不在管理范围内。",
   "Changing window layout is unavailable in Safari.": "Safari 不支持更改窗口布局。",
   "Moving tabs to new windows is unavailable in Safari.": "在 Safari 中无法通过 Tab Manager 将标签页移到新窗口。",

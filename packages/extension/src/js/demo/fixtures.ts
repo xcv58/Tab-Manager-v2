@@ -394,12 +394,14 @@ export const createDemoFixture = (scenario: DemoScenarioId) => {
   ) {
     const tabCount = windowTabCounts[windowIndex]
     const windowId = windowIndex + 1
+    const incognito = scenario === 'duplicates' && windowIndex === 2
     const pinnedCount = getPinnedCount(scenario, tabCount, windowIndex)
     const activeIndex = scenario === 'mixed-states' ? 2 : 0
     const tabs = Array.from({ length: tabCount }, (_, index) => {
       const pageIndex =
         scenario === 'duplicates' ? index % 5 : pageOffset + index
       const tab = createSampleTab(nextTabId++, windowId, index, pageIndex)
+      tab.incognito = incognito
       tab.pinned = index < pinnedCount
       tab.active = index === activeIndex
       tab.highlighted = tab.active
@@ -426,6 +428,7 @@ export const createDemoFixture = (scenario: DemoScenarioId) => {
       return tab
     })
     const win = createDemoWindow(windowId, tabs)
+    win.incognito = incognito
     win.focused = windowIndex === 0
     win.width = [1280, 960, 1440, 1920][windowIndex % 4]
     win.height = [800, 720, 900][windowIndex % 3]

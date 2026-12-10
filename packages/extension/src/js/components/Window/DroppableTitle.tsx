@@ -8,6 +8,7 @@ import { useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { getTranslation } from 'libs/translation'
+import { PrivateWindowIcon } from 'icons/actionIcons'
 
 export default observer((props: WinProps) => {
   const { win } = props
@@ -61,7 +62,7 @@ export default observer((props: WinProps) => {
           <HeaderDropTarget win={win} position="end" />
           <span
             data-testid={`window-header-drop-count-${win.id}`}
-            className="window-header-drop-count pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-1 font-semibold whitespace-nowrap"
+            className={`window-header-drop-count pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-1 font-semibold whitespace-nowrap${win.incognito ? ' flex items-center justify-center gap-1' : ''}`}
             style={{
               backgroundColor: headerSurface,
               borderColor: toolbarShellBorderColor,
@@ -81,6 +82,14 @@ export default observer((props: WinProps) => {
                   className="window-header-compact-count"
                 >
                   {compactCount}
+                </span>
+              </>
+            )}
+            {win.incognito && (
+              <>
+                <PrivateWindowIcon fontSize={13} className="shrink-0" />
+                <span className="sr-only">
+                  {translation?.t('Private window')}
                 </span>
               </>
             )}

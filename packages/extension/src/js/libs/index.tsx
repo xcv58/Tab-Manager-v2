@@ -2,8 +2,13 @@ import { getPopupWindowBounds } from './popupWindow'
 import { isSafari, canMoveTabs } from './browserCapabilities'
 import browser from 'webextension-polyfill'
 import log from 'libs/log'
-import { getTabInsertIndex, planTabMove } from 'libs/tabMovePlan'
 import {
+  getNewWindowMoveHint,
+  getTabInsertIndex,
+  planTabMove,
+} from 'libs/tabMovePlan'
+import {
+  PRIVATE_WINDOW_FOCUS_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
   type WindowTimestamps,
 } from './windowRecency'
@@ -11,10 +16,27 @@ import {
 export { browser }
 
 export const NOT_POPUP = 'not_popup'
+export const PRIVATE_SEARCH = 'private_search'
 
 // The not_popup=1 query indicate current page is not opened by browser_action.
 // Because the browser_action can only open without any query params.
 export const popupURL = browser.runtime.getURL('popup.html') + `?${NOT_POPUP}=1`
+const privatePopupURL = `${popupURL}&${PRIVATE_SEARCH}=1`
+
+export const isPrivateSearchContext = async () => {
+  if (isSafari) return false
+  if (
+    browser.extension?.inIncognitoContext ||
+    (typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).has(PRIVATE_SEARCH))
+  )
+    return true
+  try {
+    return (await browser.windows.getCurrent()).incognito !== false
+  } catch {
+    return true
+  }
+}
 
 const closeIfCurrentTabIsPopup = () => {
   if (
@@ -23,7 +45,8 @@ const closeIfCurrentTabIsPopup = () => {
     (!isSafari ||
       (window.location.pathname.endsWith('/popup.html') &&
         !new URLSearchParams(window.location.search).has(NOT_POPUP))) &&
-    window.location.href !== popupURL
+    window.location.href !== popupURL &&
+    window.location.href !== privatePopupURL
   ) {
     window.close()
   }
@@ -283,26 +306,6 @@ const ungroupTabsInBrowser = async (tabIds) => {
   }
 }
 
-const hydrateTabsForGrouping = async (tabs) => {
-  return Promise.all(
-    tabs.map(async (tab) => {
-      const needsHydration =
-        typeof tab.windowId !== 'number' ||
-        typeof tab.index !== 'number' ||
-        typeof tab.groupId !== 'number'
-      if (!needsHydration) {
-        return tab
-      }
-      try {
-        const hydrated = await browser.tabs.get(tab.id)
-        return hydrated ? { ...tab, ...hydrated } : tab
-      } catch {
-        return tab
-      }
-    }),
-  )
-}
-
 const getSelectedGroupPlans = async (tabs) => {
   const tabsByWindowId = new Map()
   const windowIdsInOrder = []
@@ -361,12 +364,22 @@ export const createWindow = async (tabs) => {
   if (!tabs || tabs.length === 0) {
     return
   }
-  const hydratedTabs = await hydrateTabsForGrouping(tabs)
+  // Check every tab before creating or moving anything. The popup's selection
+  // may have changed since it last read the browser's tab state.
+  const hydratedTabs: chrome.tabs.Tab[] = await Promise.all(
+    tabs.map(({ id }) => browser.tabs.get(id)),
+  )
+  if (hydratedTabs.some((tab) => !tab))
+    throw new Error('A selected tab is unavailable')
+  const hint = getNewWindowMoveHint(hydratedTabs)
+  if (hint) throw new Error(hint)
   const { wholeGroupPlans, partialGroupTabIds } =
     await getSelectedGroupPlans(hydratedTabs)
   const [firstTab, ...restTabs] = tabs
   const tabId = firstTab.id
-  const win = await browser.windows.create({ tabId })
+  const win = await browser.windows.create(
+    hydratedTabs[0].incognito ? { tabId, incognito: true } : { tabId },
+  )
   await moveTabs(restTabs, win.id, -1)
   await ungroupTabsInBrowser(partialGroupTabIds)
   for (const plan of wholeGroupPlans) {
@@ -447,21 +460,32 @@ export const openOrTogglePopup = async () => {
   if (_selfPopupActive) {
     return focusOnLastFocusedWin()
   }
-  const windows = await browser.windows.getAll({ populate: true })
+  const windows: chrome.windows.Window[] = await browser.windows.getAll({
+    populate: true,
+  })
+  const origin =
+    windows.find((win) => win.focused) ??
+    (await browser.windows.getLastFocused().catch(() => undefined))
+  const privateSearch = origin ? Boolean(origin.incognito) : true
+  const url = privateSearch ? privatePopupURL : popupURL
   const win = windows.find(isSelfPopup)
   log.debug('openOrTogglePopup win:', { win })
   if (!win) {
-    return openPopup()
+    return openPopup(url)
   }
   log.debug('openOrTogglePopup focus popup window:', { win })
-  browser.windows.update(win.id, { focused: true })
+  const [tab] = win.tabs
+  if ((tab.pendingUrl || tab.url) !== url) {
+    await browser.tabs.update(tab.id, { url })
+  }
+  return browser.windows.update(win.id, { focused: true })
 }
 
 export const MAX_WIDTH = 1024
 export const MAX_HEIGHT = 768
 export const getInt = (number) => Math.floor(number)
 
-export const openPopup = async () => {
+export const openPopup = async (url = popupURL) => {
   log.debug('openPopup')
   const display = await browser.storage.local.get([
     'availHeight',
@@ -471,19 +495,17 @@ export const openPopup = async () => {
   ])
   browser.windows.create({
     ...getPopupWindowBounds(display),
-    url: popupURL,
+    url,
     type: 'popup',
   })
 }
 
-export const openInNewTab = () => {
-  if (isSafari) return openFullTabManager()
-  browser.tabs.create({ url: popupURL })
-  closeIfCurrentTabIsPopup()
-}
+export const openInNewTab = () => openFullTabManager()
 
 export const openFullTabManager = async (panel?: 'settings' | 'shortcuts') => {
-  const url = new URL(popupURL)
+  const url = new URL(
+    (await isPrivateSearchContext()) ? privatePopupURL : popupURL,
+  )
   if (panel) url.searchParams.set('panel', panel)
   await browser.tabs.create({ url: url.href })
   closeIfCurrentTabIsPopup()
@@ -510,15 +532,23 @@ export const isSelfPopup = ({ type, tabs = [] }) => {
 
 export const notSelfPopup = (...args) => !isSelfPopup(...args)
 
-export const setLastFocusedWindowId = (
+export const setLastFocusedWindowId = async (
   lastFocusedWindowId: number,
   windowLastFocusedAt: WindowTimestamps,
-) =>
-  browser.storage.local.set({
+  incognito = false,
+) => {
+  const session = browser.storage.session
+  if (incognito) {
+    await session?.set({ [PRIVATE_WINDOW_FOCUS_KEY]: lastFocusedWindowId })
+    return setSelfPopupActive(false)
+  }
+  await session?.remove(PRIVATE_WINDOW_FOCUS_KEY)
+  return browser.storage.local.set({
     lastFocusedWindowId,
     _selfPopupActive: false,
     [WINDOW_LAST_FOCUSED_STORAGE_KEY]: windowLastFocusedAt,
   })
+}
 
 export const setSelfPopupActive = (_selfPopupActive) => {
   log.debug('setSelfPopupActive:', { _selfPopupActive })
@@ -526,6 +556,11 @@ export const setSelfPopupActive = (_selfPopupActive) => {
 }
 
 export const getLastFocusedWindowId = async () => {
+  const privateFocus = await browser.storage.session
+    ?.get(PRIVATE_WINDOW_FOCUS_KEY)
+    .catch(() => undefined)
+  const privateWindowId = privateFocus?.[PRIVATE_WINDOW_FOCUS_KEY]
+  if (typeof privateWindowId === 'number') return privateWindowId
   try {
     const { lastFocusedWindowId } = await browser.storage.local.get({
       lastFocusedWindowId: null,

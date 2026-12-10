@@ -1097,8 +1097,15 @@ export default class DragStore {
 
   dropToNewWindow = async () => {
     const { sources } = this.store.tabStore
-    this.store.windowStore.createNewWindow(sources)
-    this.dropped = true
-    this.clearSelection()
+    if (this.pendingWindowEdgeDrop || !sources.length) return
+    this.pendingWindowEdgeDrop = true
+    try {
+      if (await this.store.windowStore.createNewWindow(sources)) {
+        this.dropped = true
+        this.clearSelection()
+      }
+    } finally {
+      this.pendingWindowEdgeDrop = false
+    }
   }
 }

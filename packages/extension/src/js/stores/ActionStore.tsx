@@ -12,7 +12,10 @@ import {
 import { isLitePopupMode } from 'libs/litePopup'
 import type { TabFileFormat } from 'libs/tabExport'
 import { getTabSelectionLabel } from 'libs/tabSelectionLabel'
-import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
+import {
+  getNewWindowMoveHint,
+  getTabMoveDestinationHint,
+} from 'libs/tabMovePlan'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
 import TabGroupRow from './TabGroupRow'
 import { getWindowLabel } from 'libs/windowLabel'
@@ -1268,7 +1271,7 @@ export default class ActionStore {
           selectionLabel: t('Move to new window'),
           section: 'Selected tabs',
           shortcut: 'Shift N',
-          disabledReason: moveReason,
+          disabledReason: moveReason || getNewWindowMoveHint(tabStore.sources),
           run: dragStore.dropToNewWindow,
         },
         {

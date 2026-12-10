@@ -33,6 +33,11 @@ jest.mock('libs', () => ({
         get: jest.fn(() => Promise.resolve({ tabHistory: [] })),
         set: jest.fn(() => Promise.resolve()),
       },
+      session: {
+        get: jest.fn().mockResolvedValue({}),
+        set: jest.fn().mockResolvedValue(undefined),
+        remove: jest.fn().mockResolvedValue(undefined),
+      },
     },
   },
   activateTab: jest.fn(),
@@ -53,6 +58,7 @@ jest.mock('libs', () => ({
 describe('TabHistory.onFocusChanged', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.mocked(browser.windows.getAll).mockReset().mockResolvedValue([])
     ;(browser.storage.local.get as jest.Mock).mockResolvedValue({
       tabHistory: [],
     })
@@ -134,6 +140,9 @@ describe('TabHistory.onFocusChanged', () => {
   })
 
   it('keeps only navigation IDs when loading legacy history metadata', async () => {
+    jest
+      .mocked(browser.windows.getAll)
+      .mockResolvedValue([{ id: 42, tabs: [{ id: 7, windowId: 42 }] }] as any)
     ;(browser.storage.local.get as jest.Mock).mockResolvedValue({
       tabHistory: [
         {
@@ -148,6 +157,35 @@ describe('TabHistory.onFocusChanged', () => {
     const history = new TabHistory()
     await history.init()
     expect(history.tabHistory).toEqual([{ tabId: 7, windowId: 42 }])
+  })
+
+  it('moves legacy private navigation IDs out of local storage', async () => {
+    const regular = { tabId: 7, windowId: 42 }
+    const privateTab = { tabId: 8, windowId: 43 }
+    jest.mocked(browser.storage.local.get).mockResolvedValue({
+      tabHistory: [regular, privateTab],
+    })
+    jest.mocked(browser.windows.getAll).mockResolvedValue([
+      { id: 42, tabs: [{ id: 7, windowId: 42 }] },
+      {
+        id: 43,
+        incognito: true,
+        tabs: [{ id: 8, windowId: 43, incognito: true }],
+      },
+    ] as any)
+
+    const history = new TabHistory()
+    await history.onFocusChanged(-1)
+
+    expect(browser.storage.local.set).toHaveBeenCalledWith({
+      tabHistory: [regular],
+    })
+    expect(browser.storage.session.set).toHaveBeenCalledWith({
+      recentTabsWithPrivateActivity: [
+        regular,
+        { ...privateTab, incognito: true },
+      ],
+    })
   })
 
   it('does not create an invalid entry when cycling an empty history', async () => {

@@ -1,7 +1,7 @@
 import { getTabLabel } from 'libs/windowLabel'
 import { MutableRefObject } from 'react'
 import { makeAutoObservable, observable } from 'mobx'
-import { browser } from 'libs'
+import { browser, isPrivateSearchContext } from 'libs'
 import { isPopupMode } from 'libs/popupMode'
 import Store from 'stores'
 import log from 'libs/log'
@@ -70,11 +70,18 @@ export default class SearchStore {
   }
 
   init = async () => {
-    if (this.store.userStore.preserveSearch) {
+    this.canPersistSearch = !(await isPrivateSearchContext())
+    if (
+      this.canPersistSearch &&
+      this.store.userStore.preserveSearch &&
+      !this.query
+    ) {
       const { query } = await browser.storage.local.get({ query: this.query })
-      this.search(query)
+      if (!this.query) this.search(query)
     }
   }
+
+  private canPersistSearch = false
 
   searchEl: MutableRefObject<HTMLElement | null> | null = null
 
@@ -306,13 +313,14 @@ export default class SearchStore {
       this.refreshHistoryAfterCommand = false
       this.updateQuery()
       this.updateTabQuery()
-      if (this.store.userStore.preserveSearch) {
+      if (this.canPersistSearch && this.store.userStore.preserveSearch) {
         browser.storage.local.set({ query })
       }
     } else {
       this.updateQuery.cancel()
       this.updateTabQuery.cancel()
-      browser.storage.local.set({ lastCommand: query.slice(1) })
+      if (this.canPersistSearch)
+        browser.storage.local.set({ lastCommand: query.slice(1) })
     }
   }
 
