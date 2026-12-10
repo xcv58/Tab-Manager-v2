@@ -1175,6 +1175,43 @@ for (const key of ['Enter', 'Escape', 'color Escape']) {
   })
 }
 
+test('keeps the group color picker open while renaming a filtered workspace group', async () => {
+  const groupId = await page.evaluate(async (id) => {
+    await chrome.storage.sync.set({
+      showSearchResultMenu: false,
+      showUnmatchedTab: false,
+    })
+    const group = await chrome.tabs.group({ tabIds: [id] })
+    await chrome.tabGroups.update(group, {
+      title: 'Workspace color fixture',
+      color: 'blue',
+    })
+    return group
+  }, ids[0])
+  await page.reload()
+
+  const search = page.getByRole('combobox', { name: 'Search tabs or URLs' })
+  await search.fill('Workspace color fixture')
+  const title = page.getByTestId('tab-group-title-' + groupId)
+  await title.click({ modifiers: ['Alt'] })
+  const editor = page.getByTestId('tab-group-editor-' + groupId)
+  const name = editor.getByRole('textbox', { name: 'Group name' })
+  await name.fill('Renamed group')
+
+  const red = editor.getByRole('button', { name: 'red', exact: true })
+  await red.click()
+  await expect(red).toHaveAttribute('aria-pressed', 'true')
+  await expect(name).toHaveValue('Renamed group')
+  await expect(title).toHaveText('Workspace color fixture')
+
+  await search.click()
+  await expect(editor).toBeHidden()
+  await expect(title).toBeHidden()
+  await expect
+    .poll(() => page.evaluate((id) => chrome.tabGroups.get(id), groupId))
+    .toMatchObject({ title: 'Renamed group', color: 'red' })
+})
+
 const openSearchGroupFixtures = async () => {
   const fixtures = await page.evaluate(async ([alpha, beta]) => {
     const gamma = await chrome.tabs.create({

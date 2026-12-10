@@ -86,7 +86,18 @@ export default observer((props: Props) => {
         overflow: 'visible',
       }}
     >
-      <div data-testid={`tab-group-editor-${groupId}`}>
+      <div
+        data-testid={`tab-group-editor-${groupId}`}
+        onBlur={(event) => {
+          if (skipBlurCommitRef.current) {
+            skipBlurCommitRef.current = false
+            return
+          }
+          // Keep the name as a draft while moving to the color buttons. A
+          // rename can filter out the workspace row that owns this editor.
+          if (!event.currentTarget.contains(event.relatedTarget)) commitTitle()
+        }}
+      >
         <input
           ref={titleInputRef}
           className="w-full rounded-2xl border-2 px-4 py-2 text-2xl font-medium outline-none"
@@ -99,13 +110,6 @@ export default observer((props: Props) => {
           }}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          onBlur={() => {
-            if (skipBlurCommitRef.current) {
-              skipBlurCommitRef.current = false
-              return
-            }
-            commitTitle()
-          }}
           onKeyDown={(event) => {
             if (isImeKey(event.nativeEvent)) return
             if (event.key === 'Enter') {
