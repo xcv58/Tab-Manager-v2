@@ -498,12 +498,9 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
     const editedName = 'Created in Firefox (edited)'
     await name.sendKeys(Key.END, ' (edited)')
     expect(await name.getAttribute('value')).toBe(editedName)
-    // Moving to a color control commits the name through the editor's blur
-    // handler without depending on whether Firefox focuses clicked buttons.
     await name.sendKeys(Key.TAB)
-    await driver.wait(
-      async () => (await getTabGroup(driver, groupId)).title === editedName,
-      10000,
+    expect((await getTabGroup(driver, groupId)).title).toBe(
+      'Created in Firefox',
     )
     await clickByTestId(driver, `tab-group-editor-color-${groupId}-red`)
     await driver.wait(

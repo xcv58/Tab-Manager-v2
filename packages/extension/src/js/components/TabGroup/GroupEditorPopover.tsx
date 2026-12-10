@@ -93,9 +93,12 @@ export default observer((props: Props) => {
             skipBlurCommitRef.current = false
             return
           }
-          // Keep the name as a draft while moving to the color buttons. A
-          // rename can filter out the workspace row that owns this editor.
-          if (!event.currentTarget.contains(event.relatedTarget)) commitTitle()
+          // Some browsers leave focus unset on a color click. Outside clicks
+          // save on close, so only commit when focus moves to another control.
+          const { currentTarget, relatedTarget } = event
+          if (relatedTarget && !currentTarget.contains(relatedTarget)) {
+            commitTitle()
+          }
         }}
       >
         <input
