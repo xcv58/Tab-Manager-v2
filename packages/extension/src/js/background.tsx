@@ -2,6 +2,7 @@ import TabHistory from 'background/TabHistory'
 import TabCountIcon from 'background/TabCountIcon'
 import TreeStyleTabConnection from 'background/TreeStyleTabConnection'
 import { registerWindowLabelActions } from 'background/windowLabels'
+import { savePopupGroupRenameOnDisconnect } from 'background/popupGroupRename'
 import {
   createToolbarTabGroup,
   discardOrphanedGroupFailures,
@@ -38,6 +39,9 @@ const tabHistory = new TabHistory()
 new TabCountIcon()
 const saveWindowLabel = registerWindowLabelActions(browser)
 browser.windows.onRemoved.addListener(discardOrphanedGroupFailures)
+if (process.env.TARGET_BROWSER === 'chrome') {
+  browser.runtime.onConnect.addListener(savePopupGroupRenameOnDisconnect)
+}
 if (process.env.TARGET_BROWSER === 'firefox') {
   new TreeStyleTabConnection()
 }

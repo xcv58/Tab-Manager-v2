@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { observer } from 'mobx-react-lite'
 import classNames from 'classnames'
 import {
@@ -59,6 +65,10 @@ export default observer((props: Props) => {
   const isClassicUi = userStore.uiPreset === 'classic'
   const [editorAnchorEl, setEditorAnchorEl] = useState<HTMLElement | null>(null)
   const editorInterrupted = Boolean(editorAnchorEl && actionStore.groupCreation)
+  const paletteReplacesEditor = Boolean(
+    editorAnchorEl && actionStore.paletteOpen,
+  )
+  const editorCommitRef = useRef<(() => void) | null>(null)
   const [isHeaderHovered, setIsHeaderHovered] = useState(false)
   const [isHeaderFocusWithin, setIsHeaderFocusWithin] = useState(false)
   const [isToggleHovered, setIsToggleHovered] = useState(false)
@@ -160,9 +170,10 @@ export default observer((props: Props) => {
   useEffect(() => {
     groupRow.setNodeRef(nodeRef)
   }, [groupRow])
-  useEffect(() => {
-    if (editorInterrupted) setEditorAnchorEl(null)
-  }, [editorInterrupted])
+  useLayoutEffect(() => {
+    if (paletteReplacesEditor) editorCommitRef.current?.()
+    if (editorInterrupted || paletteReplacesEditor) setEditorAnchorEl(null)
+  }, [editorInterrupted, paletteReplacesEditor])
   useEffect(() => {
     if (isFocused && nodeRef.current) {
       if (groupRow.shouldMoveDomFocus) {
@@ -457,6 +468,7 @@ export default observer((props: Props) => {
       {canMutateGroups && (
         <GroupEditorPopover
           anchorEl={editorAnchorEl}
+          commitDraftRef={editorCommitRef}
           groupId={row.groupId}
           initialColor={groupColorId}
           initialTitle={tabGroup?.title ?? ''}

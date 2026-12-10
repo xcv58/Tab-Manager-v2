@@ -1238,6 +1238,77 @@ const openSearchGroupFixtures = async () => {
   return { ...fixtures, search }
 }
 
+for (const entryPoint of ['search', 'workspace']) {
+  test(`saves a pending ${entryPoint} group rename before opening the command palette`, async () => {
+    const { firstGroup, search } = await openSearchGroupFixtures()
+    if (entryPoint === 'workspace') await search.press('Escape')
+    const title = page.getByTestId(
+      (entryPoint === 'search'
+        ? 'search-group-header-chip-'
+        : 'tab-group-title-') + firstGroup,
+    )
+    await title.click({ modifiers: ['Alt'] })
+
+    const editor = page.getByTestId('tab-group-editor-' + firstGroup)
+    await editor
+      .getByRole('textbox', { name: 'Group name' })
+      .fill('Renamed Alpha')
+    await editor.locator('..').click({ position: { x: 5, y: 24 } })
+    await expect(editor).toBeVisible()
+
+    await page.keyboard.press('Alt+k')
+    await expect(
+      page.getByRole('combobox', { name: 'Search commands' }),
+    ).toBeFocused()
+    await expect(editor).toBeHidden()
+    await expect
+      .poll(() =>
+        page.evaluate(
+          async (id) => (await chrome.tabGroups.get(id)).title,
+          firstGroup,
+        ),
+      )
+      .toBe('Renamed Alpha')
+
+    if (entryPoint === 'search') {
+      await page.keyboard.press('Escape')
+      await expect(search).toBeFocused()
+      await expect(search).toHaveValue('Search group')
+    }
+  })
+}
+
+test('saves a pending group rename when the popup document closes', async () => {
+  const groupId = await page.evaluate(async (id) => {
+    const group = await chrome.tabs.group({ tabIds: [id] })
+    await chrome.tabGroups.update(group, {
+      title: 'Popup color fixture',
+      color: 'blue',
+    })
+    return group
+  }, ids[0])
+
+  const popupUrl = new URL(page.url())
+  popupUrl.searchParams.delete('not_popup')
+  const popup = await browserContext.newPage()
+  await popup.goto(popupUrl.href)
+  await popup.bringToFront()
+  await popup
+    .getByTestId('tab-group-title-' + groupId)
+    .click({ modifiers: ['Alt'] })
+  const editor = popup.getByTestId('tab-group-editor-' + groupId)
+  await editor
+    .getByRole('textbox', { name: 'Group name' })
+    .fill('Renamed in popup')
+  await editor.getByRole('button', { name: 'red', exact: true }).click()
+  await expect(editor).toBeVisible()
+
+  await popup.close()
+  await expect
+    .poll(() => page.evaluate((id) => chrome.tabGroups.get(id), groupId))
+    .toMatchObject({ title: 'Renamed in popup', color: 'red' })
+})
+
 test('commits a group edit before switching to another search group or tab', async () => {
   const { firstGroup, secondGroup, gamma, search } =
     await openSearchGroupFixtures()

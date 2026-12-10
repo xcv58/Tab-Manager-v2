@@ -679,6 +679,7 @@ export default class ActionStore {
       this.paletteDetailsTarget = surface ? { tabId, surface } : null
       this.paletteFocusTarget =
         this.menu?.element ||
+        this.groupEditorSearchAnchor ||
         (document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null)
@@ -698,7 +699,7 @@ export default class ActionStore {
         : null
     }
     this.closeMenu()
-    this.closeGroupEditor()
+    this.commitAndCloseGroupEditor()
     this.store.hoverStore.hideTooltip()
     this.query = query
     this.choosingDestination = false
