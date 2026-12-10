@@ -744,6 +744,7 @@
   "Rename window label": "창 라벨 이름 바꾸기",
   "Save window label": "창 라벨 저장",
   "Could not save the window label. Try again.": "창 라벨을 저장하지 못했습니다. 다시 시도하세요.",
+  "{modifier}-click to edit the group": "{modifier} 키를 누른 채 클릭하여 그룹 편집",
   "{modifier}-click to edit the window label": "{modifier} 키를 누른 채 클릭하여 창 라벨 편집",
   "Move to beginning of {window}": "{window} 맨 앞으로 이동",
   "Move to end of {window}": "{window} 맨 뒤로 이동"

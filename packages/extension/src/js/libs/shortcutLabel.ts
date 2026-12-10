@@ -1,4 +1,12 @@
+import type { MouseEvent } from 'react'
 import { formatTabMoveShortcut, isTabMoveShortcut } from './tabMoveShortcuts'
+
+export const isAltOnlyClick = (event: MouseEvent) =>
+  event.detail > 0 &&
+  event.altKey &&
+  !event.ctrlKey &&
+  !event.metaKey &&
+  !event.shiftKey
 
 export const formatShortcutLabel = (shortcut: string) => {
   if (isTabMoveShortcut(shortcut)) return formatTabMoveShortcut(shortcut)

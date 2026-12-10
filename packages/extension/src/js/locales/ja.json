@@ -744,6 +744,7 @@
   "Rename window label": "ウィンドウのラベルを変更",
   "Save window label": "ウィンドウのラベルを保存",
   "Could not save the window label. Try again.": "ウィンドウのラベルを保存できませんでした。もう一度お試しください。",
+  "{modifier}-click to edit the group": "{modifier}キーを押しながらクリックしてグループを編集",
   "{modifier}-click to edit the window label": "{modifier}キーを押しながらクリックしてウィンドウのラベルを編集",
   "Move to beginning of {window}": "{window}の先頭に移動",
   "Move to end of {window}": "{window}の末尾に移動"

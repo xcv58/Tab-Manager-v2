@@ -1,4 +1,5 @@
 import React from 'react'
+import { runInAction } from 'mobx'
 import { withActionStore } from '__testutils__/actionStore'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import * as StoreHook from 'components/hooks/useStore'
@@ -37,6 +38,31 @@ describe('TabMenu', () => {
     closeDuplicatedTab: jest.fn(),
     isSelected: false,
     ...overrides,
+  })
+
+  it('keeps a search-owned tab menu open through Strict Mode effect replay', () => {
+    const { actionStore } = StoreHook.useStore()
+    const tab = createTab()
+    const key = `search-tab-${tab.id}`
+    const menu = {
+      key,
+      element: document.createElement('button'),
+      searchTab: tab,
+    }
+    runInAction(() => {
+      actionStore.menu = menu
+      actionStore.menuAnchors.set(key, menu)
+    })
+
+    render(
+      <React.StrictMode>
+        <TabMenu tab={tab} menuKey={key} hideTrigger />
+      </React.StrictMode>,
+    )
+
+    expect(screen.getByRole('menu')).toBeVisible()
+    fireEvent.keyUp(screen.getByRole('menu'), { key: 'Escape' })
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
   it.each([false, true])(

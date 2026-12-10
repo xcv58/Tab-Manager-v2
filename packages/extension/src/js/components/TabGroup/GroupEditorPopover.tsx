@@ -1,15 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import Popover from 'components/ui/Popover'
 import { useAppTheme } from 'libs/appTheme'
 import { restoreDialogFocusTarget } from 'libs/dialogFocus'
 import { observer } from 'mobx-react-lite'
+import { browser } from 'libs'
 import { isImeKey } from 'libs/ime'
+import { createPopupGroupRenameDraft } from 'libs/popupGroupRename'
+import { isPopupMode } from 'libs/popupMode'
 import { t } from 'libs/translation'
 import GroupColorPicker from './GroupColorPicker'
 
 type Props = {
   anchorEl: HTMLElement | null
   groupId: number
+  commitDraftRef?: React.Ref<() => void>
   initialColor: chrome.tabGroups.ColorEnum
   initialTitle: string
   open: boolean
@@ -22,6 +32,7 @@ export default observer((props: Props) => {
   const {
     anchorEl,
     groupId,
+    commitDraftRef,
     initialColor,
     initialTitle,
     open,
@@ -33,6 +44,9 @@ export default observer((props: Props) => {
   const titleInputRef = useRef<HTMLInputElement>(null)
   const committedTitleRef = useRef(initialTitle)
   const skipBlurCommitRef = useRef(false)
+  const popupRenameRef = useRef<ReturnType<
+    typeof createPopupGroupRenameDraft
+  > | null>(null)
   const theme = useAppTheme()
 
   useEffect(() => {
@@ -40,6 +54,7 @@ export default observer((props: Props) => {
       return
     }
     setTitle(initialTitle)
+    popupRenameRef.current?.clear()
     committedTitleRef.current = initialTitle
     skipBlurCommitRef.current = false
     window.requestAnimationFrame(() => {
@@ -48,13 +63,36 @@ export default observer((props: Props) => {
     })
   }, [open, initialTitle])
 
-  const commitTitle = () => {
-    if (title === committedTitleRef.current) {
+  const commitTitle = useCallback(() => {
+    const draft = titleInputRef.current?.value
+    if (
+      draft == null ||
+      draft === committedTitleRef.current ||
+      skipBlurCommitRef.current
+    ) {
       return
     }
-    committedTitleRef.current = title
-    onRename(title)
-  }
+    committedTitleRef.current = draft
+    popupRenameRef.current?.clear()
+    onRename(draft)
+  }, [onRename])
+  useImperativeHandle(commitDraftRef, () => commitTitle, [commitTitle])
+
+  const nativeChromePopup =
+    process.env.TARGET_BROWSER === 'chrome' &&
+    !('isDemoBrowser' in browser) &&
+    isPopupMode()
+  useEffect(() => {
+    if (!open || !nativeChromePopup) return
+
+    const rename = createPopupGroupRenameDraft(groupId)
+    popupRenameRef.current = rename
+    return () => {
+      popupRenameRef.current = null
+      rename.clear()
+    }
+  }, [groupId, nativeChromePopup, open])
+
   const closeFromKeyboard = () => {
     onClose()
     restoreDialogFocusTarget(anchorEl, () =>
@@ -68,10 +106,12 @@ export default observer((props: Props) => {
     <Popover
       anchorEl={anchorEl}
       open={open}
-      onClose={() => {
+      onClose={(reason) => {
         commitTitle()
-        onClose()
+        if (reason === 'escape') closeFromKeyboard()
+        else onClose()
       }}
+      className="tab-group-editor"
       style={{
         width: 320,
         maxWidth: 'calc(100vw - 32px)',
@@ -82,12 +122,17 @@ export default observer((props: Props) => {
     >
       <div
         data-testid={`tab-group-editor-${groupId}`}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || isImeKey(event.nativeEvent)) return
-          event.preventDefault()
-          event.stopPropagation()
-          commitTitle()
-          closeFromKeyboard()
+        onBlur={(event) => {
+          if (skipBlurCommitRef.current) {
+            skipBlurCommitRef.current = false
+            return
+          }
+          // Some browsers leave focus unset on a color click. Outside clicks
+          // save on close, so only commit when focus moves to another control.
+          const { currentTarget, relatedTarget } = event
+          if (relatedTarget && !currentTarget.contains(relatedTarget)) {
+            commitTitle()
+          }
         }}
       >
         <input
@@ -101,13 +146,14 @@ export default observer((props: Props) => {
             colorScheme: theme.mode,
           }}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          onBlur={() => {
-            if (skipBlurCommitRef.current) {
-              skipBlurCommitRef.current = false
-              return
+          onChange={(event) => {
+            const nextTitle = event.target.value
+            setTitle(nextTitle)
+            if (nextTitle === committedTitleRef.current) {
+              popupRenameRef.current?.clear()
+            } else {
+              popupRenameRef.current?.set(nextTitle)
             }
-            commitTitle()
           }}
           onKeyDown={(event) => {
             if (isImeKey(event.nativeEvent)) return
@@ -121,6 +167,7 @@ export default observer((props: Props) => {
               event.preventDefault()
               event.stopPropagation()
               skipBlurCommitRef.current = true
+              popupRenameRef.current?.clear()
               setTitle(initialTitle)
               closeFromKeyboard()
             }

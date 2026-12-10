@@ -2,7 +2,7 @@ import { isSafari, isSupportedCommand } from 'libs/browserCapabilities'
 import { makeAutoObservable, observable, reaction, runInAction } from 'mobx'
 import type Store from 'stores'
 import type Focusable from './Focusable'
-import type Tab from './Tab'
+import Tab from './Tab'
 import {
   browser,
   openFullTabManager,
@@ -25,6 +25,9 @@ export type ActionMenuAnchor = {
   key: string
   element: HTMLElement
   position?: { top: number; left: number }
+  searchTab?: Tab
+  keepAfterSearchRename?: boolean
+  searchFocusTarget?: HTMLElement
 }
 
 export type PaletteIconName =
@@ -167,6 +170,8 @@ export default class ActionStore {
   failedMove: { target: PaletteMoveTarget; tabIds: number[] } | null = null
   failedSync: PaletteCommand | null = null
   groupEditorId: number | null = null
+  groupEditorCommitRef = { current: null as (() => void) | null }
+  groupEditorSearchAnchor: HTMLElement | null = null
   groupCreation: {
     tabs: TabLocation[]
     windowId: number
@@ -199,6 +204,8 @@ export default class ActionStore {
       failedSync: observable.ref,
       // Preserve one plain snapshot while the dialog submits or retries.
       groupCreation: observable.ref,
+      groupEditorSearchAnchor: observable.ref,
+      groupEditorCommitRef: false,
     })
     reaction(
       () => !!this.failedMove && !this.busy && !this.failedMoveMatchesSelection,
@@ -343,11 +350,30 @@ export default class ActionStore {
   setDestinationEdge = (edge: 'beginning' | 'end') => {
     this.destinationEdge = edge
   }
-  editGroup = (id: number) => {
+  editGroup = (id: number, searchAnchor: HTMLElement | null = null) => {
+    if (searchAnchor) {
+      this.commitAndCloseGroupEditor()
+      this.closeMenu()
+    }
+    this.groupEditorSearchAnchor = searchAnchor
     this.groupEditorId = id
   }
   closeGroupEditor = () => {
     this.groupEditorId = null
+    this.groupEditorSearchAnchor = null
+  }
+  commitAndCloseGroupEditor = () => {
+    if (this.groupEditorId == null) return
+    this.groupEditorCommitRef.current?.()
+    this.closeGroupEditor()
+  }
+
+  finishSearchResultInteraction = (restoreSearchFocus = false) => {
+    if (this.menu?.searchTab) this.closeMenu()
+    const searchAnchor = this.groupEditorSearchAnchor
+    if (!searchAnchor) return
+    this.commitAndCloseGroupEditor()
+    if (restoreSearchFocus) searchAnchor.focus({ preventScroll: true })
   }
 
   private getGroupDestinations = (incognito: boolean) =>
@@ -553,22 +579,39 @@ export default class ActionStore {
 
   openMenu = (anchor: ActionMenuAnchor, target?: Focusable) => {
     if (this.store.dragStore.dragging || this.busy || this.groupCreation) return
+    const searchTab =
+      anchor.key.startsWith('search-tab-') && target instanceof Tab
+        ? target
+        : undefined
+    const searchEditorAnchor = this.groupEditorSearchAnchor
+    let menu = anchor
+    if (searchTab) {
+      menu = {
+        ...anchor,
+        searchTab,
+        keepAfterSearchRename: Boolean(searchEditorAnchor),
+      }
+    } else if (anchor.key === 'workspace' && searchEditorAnchor) {
+      menu = { ...anchor, searchFocusTarget: searchEditorAnchor }
+    }
     this.closePalette(false)
-    this.closeGroupEditor()
+    if (searchEditorAnchor) {
+      this.commitAndCloseGroupEditor()
+    } else {
+      this.closeGroupEditor()
+    }
     this.closeMenu()
     this.store.hoverStore.hideTooltip()
     if (target) {
       this.store.focusStore.focus(target, {
         origin: 'mouse',
-        surface: anchor.element.closest('[data-testid^="search-tab-row-"]')
-          ? 'search'
-          : 'list',
+        surface: searchTab ? 'search' : 'list',
         reveal: false,
         moveDomFocus: false,
       })
     }
-    this.menu = anchor
-    this.menuAnchors.set(anchor.key, anchor)
+    this.menu = menu
+    this.menuAnchors.set(menu.key, menu)
   }
 
   closeMenu = () => {
@@ -636,6 +679,7 @@ export default class ActionStore {
       this.paletteDetailsTarget = surface ? { tabId, surface } : null
       this.paletteFocusTarget =
         this.menu?.element ||
+        this.groupEditorSearchAnchor ||
         (document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null)
@@ -655,7 +699,7 @@ export default class ActionStore {
         : null
     }
     this.closeMenu()
-    this.closeGroupEditor()
+    this.commitAndCloseGroupEditor()
     this.store.hoverStore.hideTooltip()
     this.query = query
     this.choosingDestination = false

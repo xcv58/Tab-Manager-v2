@@ -14,6 +14,7 @@ import { useSearchInputRef } from 'components/hooks/useSearchInputRef'
 import { contextMenuHandlers } from 'components/hooks/useActionMenu'
 import { useOptions } from 'components/hooks/useOptions'
 import TabOption from './TabOption'
+import TabMenu from 'components/Tab/TabMenu'
 import parse from 'autosuggest-highlight/parse'
 import match from 'autosuggest-highlight/match'
 import Shortcuts from 'components/Shortcut/Shortcuts'
@@ -41,6 +42,49 @@ import { DEFAULT_CONTROL_SIZE } from 'libs/layoutMetrics'
 import { plural, t } from 'libs/translation'
 import { isImeKey } from 'libs/ime'
 import { canMoveStartupFocus } from 'libs/startupFocus'
+import { formatShortcutLabel, isAltOnlyClick } from 'libs/shortcutLabel'
+
+// Keep the menu mounted if a group rename filters out its originating row.
+const SearchTabMenu = observer(function SearchTabMenu() {
+  const { actionStore, searchStore, userStore, shortcutStore } = useStore()
+  const menu = actionStore.menu
+  const tab = menu?.searchTab
+  const liveTab = tab?.win?.getTabById(tab.id)
+  const lastOpener = useRef<HTMLElement | null>(null)
+
+  useLayoutEffect(() => {
+    const opener = lastOpener.current
+    lastOpener.current = tab ? menu.element : null
+    if (
+      !opener ||
+      menu ||
+      actionStore.paletteOpen ||
+      actionStore.groupCreation ||
+      actionStore.groupEditorId != null ||
+      userStore.dialogOpen ||
+      shortcutStore.dialogOpen ||
+      document.activeElement !== document.body
+    )
+      return
+    const target = opener.isConnected ? opener : searchStore.getSearchInputEl()
+    target?.focus({ preventScroll: true })
+  }, [actionStore, menu, tab, searchStore, shortcutStore, userStore])
+
+  useEffect(() => {
+    if (tab && !liveTab && actionStore.menu === menu) actionStore.closeMenu()
+  }, [actionStore, menu, tab, liveTab])
+
+  useEffect(
+    () => () => {
+      if (actionStore.menu?.searchTab) actionStore.closeMenu()
+    },
+    [actionStore],
+  )
+
+  return liveTab ? (
+    <TabMenu key={menu.key} tab={liveTab} menuKey={menu.key} hideTrigger />
+  ) : null
+})
 
 const SEARCH_PLACEHOLDER = 'Search tabs or URLs'
 const SEARCH_HINT = '/ search · > commands'
@@ -251,10 +295,26 @@ const renderTabOption = (
   groupedSectionTabIds,
   matchMode: SearchMatchMode,
   query: string,
+  onEditGroup?: (groupId: number) => void,
 ) => {
   if (tab.isDivider) {
     if (tab.dividerType === 'group') {
       const groupColor = getChromeTabGroupColor(tab.color)
+      const groupId = tab.groupId
+      const editGroup =
+        groupId != null && onEditGroup
+          ? (event: React.MouseEvent<HTMLDivElement>) => {
+              if (!isAltOnlyClick(event)) return
+              event.preventDefault()
+              event.stopPropagation()
+              onEditGroup(groupId)
+            }
+          : undefined
+      const editHint = editGroup
+        ? t('{modifier}-click to edit the group', {
+            modifier: formatShortcutLabel('alt'),
+          })
+        : null
       return (
         <div
           className="flex items-center justify-between w-full h-full px-2 text-sm font-medium border-t"
@@ -264,7 +324,8 @@ const renderTabOption = (
           <div className="flex items-center min-w-0 gap-2 flex-1">
             <div
               className="inline-flex min-w-0 items-center rounded-md px-2 py-0.5 text-xs font-semibold"
-              title={tab.title}
+              title={editHint ? `${tab.title} · ${editHint}` : tab.title}
+              onClick={editGroup}
               style={{
                 backgroundColor: groupColor.line,
                 color: groupColor.chipText,
@@ -402,6 +463,20 @@ const SearchResultRow = ({
 }) => {
   const { actionStore } = useStore()
   const option = data.options[index]
+  // A search menu outlives the row only when a rename is about to re-filter it.
+  useEffect(
+    () => () => {
+      const menu = actionStore.menu
+      if (
+        menu?.searchTab &&
+        menu.searchTab === option &&
+        !menu.keepAfterSearchRename &&
+        !menu.element.isConnected
+      )
+        actionStore.closeMenu()
+    },
+    [actionStore, option],
+  )
   const itemProps = data.getItemProps({ index, item: option })
   const isHighlighted = data.highlightedIndex === index
   // Arrow navigation focuses the option itself. Its descendants keep their
@@ -441,6 +516,7 @@ const SearchResultRow = ({
             data.groupedSectionTabIds,
             data.searchMatchMode,
             data.query,
+            data.onEditGroup,
           )}
     </li>
   )
@@ -488,9 +564,14 @@ const AutocompleteSearch = observer((props: Props) => {
   const requestedOpen = isOpenControlled ? propOpen : uncontrolledIsOpen
   const isOpen = resultMenuEnabled && !dismissed && (requestedOpen || isCommand)
   const handleOpenChange = useCallback(
-    (nextOpen: boolean) => {
+    (nextOpen: boolean, outsideClick = false) => {
       // Keep the mounted results and scroll offset while a dialog overlays search.
-      if (!nextOpen && (actionStore.paletteOpen || actionStore.groupCreation))
+      if (
+        !nextOpen &&
+        (actionStore.paletteOpen ||
+          actionStore.groupCreation ||
+          (actionStore.groupEditorSearchAnchor && !outsideClick))
+      )
         return
       if (nextOpen) setDismissed(false)
       // The portal menu receives focus while its search result remains mounted.
@@ -522,11 +603,13 @@ const AutocompleteSearch = observer((props: Props) => {
       const target = event.target as HTMLElement
       if (
         rootRef.current?.contains(target) ||
-        target.closest?.('[data-tab-details-panel], [role="menu"]')
+        target.closest?.(
+          '[data-tab-details-panel], .tab-group-editor, [role="menu"]',
+        )
       )
         return
       hoverStore.hideTooltip(undefined, 'search')
-      handleOpenChange(false)
+      handleOpenChange(false, true)
     }
     document.addEventListener('mousedown', dismissOutside)
     return () => document.removeEventListener('mousedown', dismissOutside)
@@ -567,6 +650,9 @@ const AutocompleteSearch = observer((props: Props) => {
   const handleSelect = (option: SearchOption) => {
     if (!option || typeof option === 'string') return
     if ('isDivider' in option && option.isDivider) return
+
+    // Retain the option before saving a draft that can change the results.
+    actionStore.finishSearchResultInteraction()
 
     if (isCommand && 'command' in option) {
       option.command()
@@ -843,10 +929,33 @@ const AutocompleteSearch = observer((props: Props) => {
         )}
       </div>
 
+      <SearchTabMenu />
+
       {/* Dropdown Paper */}
       {isOpen && (itemCount > 0 || query.trim()) && (
         <div
           {...listboxProps}
+          onMouseDown={(event) => {
+            // Keep the clicked result available until its click handler runs.
+            if (
+              event.button < 2 &&
+              actionStore.groupEditorSearchAnchor &&
+              event.currentTarget.contains(event.target as Node)
+            )
+              event.stopPropagation()
+          }}
+          onClick={(event) => {
+            // Inert headings and empty areas do not go through onSelect.
+            if (event.currentTarget.contains(event.target as Node))
+              actionStore.finishSearchResultInteraction(true)
+          }}
+          onWheel={(event) => {
+            if (
+              actionStore.menu?.searchTab &&
+              event.currentTarget.contains(event.target as Node)
+            )
+              actionStore.closeMenu()
+          }}
           style={{
             position: 'absolute',
             top: '100%',
@@ -888,6 +997,15 @@ const AutocompleteSearch = observer((props: Props) => {
                 query,
                 theme,
                 groupedSectionTabIds: groupedSectionTabIdsRef.current,
+                onEditGroup: tabGroupStore?.canMutateGroups?.()
+                  ? (groupId: number) => {
+                      const anchor = searchInputRef.current
+                      if (!anchor) return
+                      hoverStore.hideTooltip(undefined, 'search')
+                      // The search input stays mounted if a rename changes the results.
+                      actionStore.editGroup(groupId, anchor)
+                    }
+                  : undefined,
                 searchMatchMode: searchMatchModeRef.current,
               }}
               height={listHeight}

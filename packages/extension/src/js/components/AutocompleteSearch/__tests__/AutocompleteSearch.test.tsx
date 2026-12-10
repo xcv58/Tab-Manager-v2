@@ -125,6 +125,7 @@ const renderAutocompleteSearch = ({
     paletteOpen: false,
     menu: null,
     openPalette,
+    finishSearchResultInteraction: jest.fn(),
   })
 
   const Wrapper = () => {

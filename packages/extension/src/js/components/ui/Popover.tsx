@@ -13,7 +13,7 @@ import { clampOverlayPosition } from './overlayPosition'
 export interface PopoverProps {
   open: boolean
   anchorEl: HTMLElement | null
-  onClose: () => void
+  onClose: (reason: 'outside' | 'escape') => void
   children: React.ReactNode
   anchorOrigin?: {
     vertical: 'top' | 'bottom'
@@ -80,7 +80,7 @@ export default function Popover({
         popoverRef.current &&
         !popoverRef.current.contains(e.target as Node)
       ) {
-        onClose()
+        onClose('outside')
       }
     },
     [onClose],
@@ -97,7 +97,7 @@ export default function Popover({
         // Consume Escape before the application's search-clear shortcut.
         e.preventDefault()
         e.stopImmediatePropagation()
-        onClose()
+        onClose('escape')
       }
     },
     [onClose],
@@ -127,7 +127,7 @@ export default function Popover({
         event.stopPropagation()
         if (event.key === 'Escape' && !isImeKey(event.nativeEvent)) {
           event.preventDefault()
-          onClose()
+          onClose('escape')
         }
       }}
       onKeyUp={(event) => event.stopPropagation()}

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useLayoutEffect, useRef } from 'react'
 import { observer } from 'mobx-react-lite'
 import Menu, { MenuDivider, MenuItem, MenuSection } from './ui/Menu'
 import { useActionMenu } from './hooks/useActionMenu'
@@ -7,9 +7,30 @@ import CommandPaletteIcon from './CommandPaletteIcon'
 import { plural, t } from 'libs/translation'
 
 export default observer(function WorkspaceMenu() {
-  const { actionStore, tabStore } = useStore()
+  const { actionStore, tabStore, userStore, shortcutStore } = useStore()
   const menu = useActionMenu('workspace')
-  if (!menu.open) return null
+  const { open, restoreFocus } = menu
+  const searchFocusTarget =
+    actionStore.menuAnchors.get('workspace')?.searchFocusTarget
+  const lastSearchFocus = useRef<HTMLElement | undefined>(undefined)
+
+  useLayoutEffect(() => {
+    const target = lastSearchFocus.current
+    lastSearchFocus.current = searchFocusTarget
+    // Restore focus as the menu closes so another Escape reaches search.
+    if (
+      !open &&
+      target?.isConnected &&
+      document.activeElement === document.body &&
+      restoreFocus() &&
+      !userStore.dialogOpen &&
+      !shortcutStore.dialogOpen
+    ) {
+      target.focus({ preventScroll: true })
+    }
+  }, [open, restoreFocus, searchFocusTarget, shortcutStore, userStore])
+
+  if (!open) return null
   const ids = new Set([
     'select-matching',
     'invert-selection',
