@@ -522,6 +522,54 @@ describeFirefox('Firefox container, editor, and keyboard workflows', () => {
     )
   })
 
+  it('saves a pending group rename when applying a color in the popup', async () => {
+    const tabs = await fixtureTabs(urls('popup-group-editor'))
+    const groupId = await executeInExtension(
+      driver,
+      async (tabIds) => {
+        const id = await browser.tabs.group({ tabIds })
+        await browser.tabGroups.update(id, {
+          title: 'Popup group',
+          color: 'blue',
+        })
+        return id
+      },
+      tabs.map((tab) => tab.id!),
+    )
+    const workspace = await driver.getWindowHandle()
+    await driver.switchTo().newWindow('tab')
+    // The bare action popup URL uses popup mode.
+    await driver.get(new URL('/popup.html', session.extensionOrigin).href)
+    await waitForCss(driver, SEARCH_INPUT_SELECTOR)
+    await dismissSearchResults()
+    const header = await waitForCss(
+      driver,
+      `[data-testid="tab-group-header-${groupId}"]`,
+    )
+    await driver.actions().move({ origin: header }).perform()
+    await clickByTestId(driver, `tab-group-menu-${groupId}`)
+    await clickByTestId(driver, `tab-group-menu-rename-${groupId}`)
+    const nameSelector = `[data-testid="tab-group-editor-title-${groupId}"]`
+    const name = await waitForCss(driver, nameSelector)
+    await expectFocus(nameSelector)
+    await driver.executeScript('arguments[0].select()', name)
+    await name.sendKeys('Popup group edited')
+    expect(await name.getAttribute('value')).toBe('Popup group edited')
+    await keys(Key.TAB)
+    expect((await getTabGroup(driver, groupId)).title).toBe('Popup group')
+    await clickByTestId(driver, `tab-group-editor-color-${groupId}-red`)
+    await driver.close()
+    await driver.switchTo().window(workspace)
+    await driver.wait(
+      async () => {
+        const group = await getTabGroup(driver, groupId)
+        return group.title === 'Popup group edited' && group.color === 'red'
+      },
+      10000,
+      'The name and color should both survive closing the popup',
+    )
+  })
+
   it('focuses toolbar actions and returns to the caller with Escape, including backing out of formats', async () => {
     const [tab] = await fixtureTabs(urls('toolbar-focus', 1))
     await focus(SEARCH_INPUT_SELECTOR)
