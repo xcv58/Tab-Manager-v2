@@ -74,6 +74,13 @@ const SearchTabMenu = observer(function SearchTabMenu() {
     if (tab && !liveTab && actionStore.menu === menu) actionStore.closeMenu()
   }, [actionStore, menu, tab, liveTab])
 
+  useEffect(
+    () => () => {
+      if (actionStore.menu?.searchTab) actionStore.closeMenu()
+    },
+    [actionStore],
+  )
+
   return liveTab ? (
     <TabMenu key={menu.key} tab={liveTab} menuKey={menu.key} hideTrigger />
   ) : null

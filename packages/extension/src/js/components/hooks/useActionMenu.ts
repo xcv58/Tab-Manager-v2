@@ -51,7 +51,9 @@ export const useActionMenu = (key: string, target?: Focusable) => {
   const { actionStore } = useStore()
   useEffect(
     () => () => {
-      if (actionStore.menu?.key === key) actionStore.closeMenu()
+      const menu = actionStore.menu
+      // Search owns its menu independently of the conditionally mounted view.
+      if (menu?.key === key && !menu.searchTab) actionStore.closeMenu()
     },
     [actionStore, key],
   )

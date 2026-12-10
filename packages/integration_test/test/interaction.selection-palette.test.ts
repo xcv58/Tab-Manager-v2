@@ -1282,6 +1282,35 @@ test('right-click saves a group rename and opens the clicked tab menu after refi
   await expect(search).toHaveValue('Search group Alpha')
 })
 
+test('right-clicking another search group heading saves the pending rename', async () => {
+  const { firstGroup, secondGroup, search } = await openSearchGroupFixtures()
+  const firstHeading = page.getByTestId(
+    'search-group-header-chip-' + firstGroup,
+  )
+  const secondHeading = page.getByTestId(
+    'search-group-header-chip-' + secondGroup,
+  )
+  const editor = page.getByTestId('tab-group-editor-' + firstGroup)
+  await firstHeading.click({ modifiers: ['Alt'], force: true })
+  await editor
+    .getByRole('textbox', { name: 'Group name' })
+    .fill('Renamed Alpha')
+
+  await secondHeading.click({ button: 'right', force: true })
+
+  await expect(page.getByTestId('workspace-menu')).toBeVisible()
+  await expect(editor).toBeHidden()
+  await expect(search).toHaveValue('Search group')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async (id) => (await chrome.tabGroups.get(id)).title,
+        firstGroup,
+      ),
+    )
+    .toBe('Renamed Alpha')
+})
+
 test('dismisses a search tab menu when another result is activated', async () => {
   const { gamma, search } = await openSearchGroupFixtures()
   const menu = page.getByTestId(`search-tab-${ids[0]}-actions-menu`)

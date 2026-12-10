@@ -582,14 +582,13 @@ export default class ActionStore {
       anchor.key.startsWith('search-tab-') && target instanceof Tab
         ? target
         : undefined
-    const keepAfterSearchRename = Boolean(
-      searchTab && this.groupEditorSearchAnchor,
-    )
+    const hasSearchGroupEditor = Boolean(this.groupEditorSearchAnchor)
+    const keepAfterSearchRename = Boolean(searchTab && hasSearchGroupEditor)
     const menu = searchTab
       ? { ...anchor, searchTab, keepAfterSearchRename }
       : anchor
     this.closePalette(false)
-    if (keepAfterSearchRename) {
+    if (hasSearchGroupEditor) {
       this.commitAndCloseGroupEditor()
     } else {
       this.closeGroupEditor()
