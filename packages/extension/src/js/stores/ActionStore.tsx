@@ -27,6 +27,7 @@ export type ActionMenuAnchor = {
   position?: { top: number; left: number }
   searchTab?: Tab
   keepAfterSearchRename?: boolean
+  searchFocusTarget?: HTMLElement
 }
 
 export type PaletteIconName =
@@ -582,13 +583,19 @@ export default class ActionStore {
       anchor.key.startsWith('search-tab-') && target instanceof Tab
         ? target
         : undefined
-    const hasSearchGroupEditor = Boolean(this.groupEditorSearchAnchor)
-    const keepAfterSearchRename = Boolean(searchTab && hasSearchGroupEditor)
-    const menu = searchTab
-      ? { ...anchor, searchTab, keepAfterSearchRename }
-      : anchor
+    const searchEditorAnchor = this.groupEditorSearchAnchor
+    let menu = anchor
+    if (searchTab) {
+      menu = {
+        ...anchor,
+        searchTab,
+        keepAfterSearchRename: Boolean(searchEditorAnchor),
+      }
+    } else if (anchor.key === 'workspace' && searchEditorAnchor) {
+      menu = { ...anchor, searchFocusTarget: searchEditorAnchor }
+    }
     this.closePalette(false)
-    if (hasSearchGroupEditor) {
+    if (searchEditorAnchor) {
       this.commitAndCloseGroupEditor()
     } else {
       this.closeGroupEditor()

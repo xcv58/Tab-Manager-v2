@@ -1298,7 +1298,8 @@ test('right-clicking another search group heading saves the pending rename', asy
 
   await secondHeading.click({ button: 'right', force: true })
 
-  await expect(page.getByTestId('workspace-menu')).toBeVisible()
+  const workspaceMenu = page.getByTestId('workspace-menu')
+  await expect(workspaceMenu).toBeVisible()
   await expect(editor).toBeHidden()
   await expect(search).toHaveValue('Search group')
   await expect
@@ -1309,6 +1310,15 @@ test('right-clicking another search group heading saves the pending rename', asy
       ),
     )
     .toBe('Renamed Alpha')
+
+  await page.keyboard.press('Escape')
+  await expect(workspaceMenu).toBeHidden()
+  await expect(search).toBeFocused()
+  await expect(search).toHaveValue('Search group')
+
+  await page.keyboard.press('Escape')
+  await expect(search).toHaveValue('')
+  await expect(page.getByRole('listbox')).toBeHidden()
 })
 
 test('dismisses a search tab menu when another result is activated', async () => {
