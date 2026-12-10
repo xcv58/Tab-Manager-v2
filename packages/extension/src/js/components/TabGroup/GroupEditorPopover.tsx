@@ -57,11 +57,16 @@ export default observer((props: Props) => {
     popupRenameRef.current?.clear()
     committedTitleRef.current = initialTitle
     skipBlurCommitRef.current = false
-    window.requestAnimationFrame(() => {
+  }, [open, initialTitle])
+
+  useEffect(() => {
+    if (!open) return
+    const focusFrame = window.requestAnimationFrame(() => {
       titleInputRef.current?.focus()
       titleInputRef.current?.select()
     })
-  }, [open, initialTitle])
+    return () => window.cancelAnimationFrame(focusFrame)
+  }, [open])
 
   const commitTitle = useCallback(() => {
     const draft = titleInputRef.current?.value
@@ -78,10 +83,9 @@ export default observer((props: Props) => {
   }, [onRename])
   useImperativeHandle(commitDraftRef, () => commitTitle, [commitTitle])
 
+  const nativePopup = !('isDemoBrowser' in browser) && isPopupMode()
   const nativeChromePopup =
-    process.env.TARGET_BROWSER === 'chrome' &&
-    !('isDemoBrowser' in browser) &&
-    isPopupMode()
+    process.env.TARGET_BROWSER === 'chrome' && nativePopup
   useEffect(() => {
     if (!open || !nativeChromePopup) return
 
@@ -177,7 +181,14 @@ export default observer((props: Props) => {
         />
         <GroupColorPicker
           selectedColor={initialColor}
-          onSelect={onRecolor}
+          onSelect={(color) => {
+            onRecolor(color)
+            // Firefox can close the native popup before the editor receives
+            // another event. Apply the pending name with the color choice.
+            if (process.env.TARGET_BROWSER === 'firefox' && nativePopup) {
+              commitTitle()
+            }
+          }}
           colorsTestId={`tab-group-editor-colors-${groupId}`}
           optionTestId={(color) => `tab-group-editor-color-${groupId}-${color}`}
         />

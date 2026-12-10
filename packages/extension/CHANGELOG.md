@@ -5,6 +5,7 @@
 ### Chrome, Firefox, and Edge
 
 - Select tabs and choose **Create Group** from **Find an action**, or press **Alt+Shift+G** (**Option+Shift+G** on Mac). Name the group, choose a color, and pick a destination when tabs span several windows. If grouping fails, Tab Manager shows an inline error and keeps your selection for retry.
+- Option-click (**Alt-click** on Windows and Linux) a tab group name in the workspace or search results to edit its name and color.
 - Label browser windows from **Window actions**. Labels appear in the workspace and destination picker and last until the window closes or the browser restarts.
 - Active tabs and duplicate tab titles and URLs are easier to read, including in Classic mode.
 
