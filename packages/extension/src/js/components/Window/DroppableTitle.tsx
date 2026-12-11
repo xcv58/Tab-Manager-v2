@@ -8,7 +8,8 @@ import { useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { getTranslation } from 'libs/translation'
-import { PrivateWindowIcon } from 'icons/actionIcons'
+import { BlockedDropIcon, PrivateWindowIcon } from 'icons/actionIcons'
+import { ChevronRightIcon } from 'icons/materialIcons'
 
 export default observer((props: WinProps) => {
   const { win } = props
@@ -24,6 +25,7 @@ export default observer((props: WinProps) => {
   // title already observes it independently.
   const count = dragStore.dragging ? win.tabs.length : 0
   const label = dragStore.dragging ? win.label : ''
+  const blocked = dragStore.dragging && !!win.dropBlockedHint
   const messages = { one: '{count} tab', other: '{count} tabs' }
   const translation = dragStore.dragging ? getTranslation() : null
   const fullCount = translation?.plural(count, messages) ?? ''
@@ -62,13 +64,16 @@ export default observer((props: WinProps) => {
           <HeaderDropTarget win={win} position="end" />
           <span
             data-testid={`window-header-drop-count-${win.id}`}
-            className={`window-header-drop-count pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-1 font-semibold whitespace-nowrap${win.incognito ? ' flex items-center justify-center gap-1' : ''}`}
+            className={`window-header-drop-count pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-md border px-2 py-1 font-semibold whitespace-nowrap${win.incognito || win.hide ? ' flex items-center justify-center gap-1' : ''}`}
             style={{
               backgroundColor: headerSurface,
               borderColor: toolbarShellBorderColor,
               color: primaryText,
             }}
           >
+            {win.hide && (
+              <ChevronRightIcon fontSize={14} className="shrink-0" />
+            )}
             {label ? (
               <bdi className="block truncate">{label}</bdi>
             ) : (
@@ -94,16 +99,26 @@ export default observer((props: WinProps) => {
               </>
             )}
           </span>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 z-10"
-            style={{
-              top: 4,
-              bottom: 4,
-              width: 1,
-              backgroundColor: toolbarShellBorderColor,
-            }}
-          />
+          {blocked && !dragStore.mixedSelection && (
+            <span
+              className="pointer-events-none absolute inset-y-0 right-2 flex items-center"
+              style={{ color: theme.palette.text.secondary }}
+            >
+              <BlockedDropIcon fontSize={17} />
+            </span>
+          )}
+          {!blocked && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 z-10"
+              style={{
+                top: 4,
+                bottom: 4,
+                width: 1,
+                backgroundColor: toolbarShellBorderColor,
+              }}
+            />
+          )}
         </div>
       )}
     </div>

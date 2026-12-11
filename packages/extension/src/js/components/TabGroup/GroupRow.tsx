@@ -27,6 +27,8 @@ import Window from 'stores/Window'
 import GroupEditorPopover from './GroupEditorPopover'
 import { getChromeTabGroupColor } from 'libs/chromeTabGroupColors'
 import HeaderEdgeDropTarget from 'components/HeaderEdgeDropTarget'
+import DropIndicator from 'components/DropIndicator'
+import { BlockedDropIcon } from 'icons/actionIcons'
 import GroupDragHandle from './GroupDragHandle'
 import ControlIconButton from 'components/ControlIconButton'
 import HighlightNode from 'components/HighlightNode'
@@ -166,6 +168,16 @@ export default observer((props: Props) => {
   // Changing the source row during native dragstart cancels WebKit's drag.
   // It cannot be its own group destination, so keep its original header.
   const isDragOrigin = dragStore.dragOriginGroupId === row.groupId
+  const blockedGroup =
+    dragStore.dragging && !win.dropBlockedHint && dragStore.draggingPins
+  const edge = dragStore.groupDropEdge
+  const showEdge = edge?.groupId === row.groupId
+  const beforeGroup =
+    showEdge && edge.destination === 'beginning' && dragStore.movingWholeGroups
+  const joining =
+    dragStore.dragging &&
+    dragStore.dropPreviewTarget?.destination === 'tab' &&
+    dragStore.dropPreviewTarget.groupId === row.groupId
 
   useEffect(() => {
     groupRow.setNodeRef(nodeRef)
@@ -236,6 +248,7 @@ export default observer((props: Props) => {
         }}
         data-testid={`tab-group-header-${row.groupId}`}
       >
+        {beforeGroup && <DropIndicator position="before" />}
         <div
           className="flex min-h-10 items-center gap-1"
           style={{
@@ -361,6 +374,9 @@ export default observer((props: Props) => {
               } as React.CSSProperties
             }
             data-testid={`group-header-drop-targets-${row.groupId}`}
+            data-drop-muted={
+              !!(win.dropBlockedHint || blockedGroup) || undefined
+            }
           >
             <HeaderEdgeDropTarget
               win={win}
@@ -377,6 +393,10 @@ export default observer((props: Props) => {
               style={{
                 backgroundColor: groupColor.line,
                 color: groupColor.chipText,
+                outline: joining
+                  ? `2px solid ${theme.palette.primary.main}`
+                  : undefined,
+                outlineOffset: 2,
               }}
               aria-label={t('{title}, {tabs}', {
                 title: groupTitle,
@@ -386,9 +406,20 @@ export default observer((props: Props) => {
                 }),
               })}
             >
+              {collapsed && (
+                <ChevronRightIcon fontSize={14} className="shrink-0" />
+              )}
               <span className="min-w-0 truncate">{groupTitle}</span>
               <span className="shrink-0 text-xs">{countLabel}</span>
             </span>
+            {blockedGroup && (
+              <span
+                className="pointer-events-none absolute inset-y-0 right-2 flex items-center"
+                style={{ color: theme.palette.text.secondary }}
+              >
+                <BlockedDropIcon fontSize={17} />
+              </span>
+            )}
           </div>
         )}
         <div
@@ -396,6 +427,11 @@ export default observer((props: Props) => {
           style={{ backgroundColor: groupColor.line }}
           data-testid={`tab-group-bar-${row.groupId}`}
         />
+        {showEdge &&
+          !beforeGroup &&
+          (collapsed || edge.destination === 'beginning') && (
+            <DropIndicator position="after" />
+          )}
         {isFocused && (
           <div
             aria-hidden="true"

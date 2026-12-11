@@ -6,37 +6,49 @@ import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { OpenInNewIcon } from 'icons/materialIcons'
 import { ItemTypes } from 'libs/react-dnd'
-import { getNewWindowMoveHint } from 'libs/tabMovePlan'
+import { BlockedDropIcon } from 'icons/actionIcons'
+import CloseButton from './CloseButton'
 import { useStore } from './hooks/useStore'
 import Tools from './Tools'
-import { t } from 'libs/translation'
+import { plural, t } from 'libs/translation'
 
 type Props = {
   showSearchResultMenu: boolean
 }
 
 export default observer(({ showSearchResultMenu }: Props) => {
-  const { dragStore, tabStore, userStore } = useStore()
+  const { dragStore, tabStore, userStore, actionStore } = useStore()
   const theme = useAppTheme()
   const dark = theme.mode === 'dark'
   const highContrast = userStore.increaseContrast
   const colors = getUiColorTokens(dark, userStore.uiPreset, highContrast)
   const accent = dark ? '129, 140, 248' : '79, 70, 229'
-  const getBlockedHint = () => getNewWindowMoveHint(tabStore.sources)
-  const blockedHint = getBlockedHint()
+  const mixedHint = 'Move regular and private tabs separately.'
+  const blockedHint = dragStore.mixedSelection ? mixedHint : undefined
+  const privateLabel =
+    dragStore.dragging && tabStore.sources[0]?.incognito
+      ? t('Create a new private window')
+      : undefined
+  const failure = dragStore.dropFailure
+  React.useEffect(() => {
+    // Once a different selection is made, reselecting the same IDs should
+    // never bring back an old error.
+    if (!failure) dragStore.dismissDropFailure()
+  }, [dragStore, failure])
   const [dropProps, drop] = useDrop({
     accept: ItemTypes.TAB,
     drop: () => {
-      dragStore.dropToNewWindow()
+      void dragStore.handleDrop(dragStore.dropToNewWindow(true))
     },
-    canDrop: () => canMoveTabs && !getBlockedHint(),
+    canDrop: () => canMoveTabs && !dragStore.mixedSelection,
     hover: (_, monitor) => {
       const targetId = monitor.getHandlerId()
       if (targetId) {
         dragStore.setDropPreviewTarget({
           targetId,
           destination: 'new-window',
-          blockedHint: getBlockedHint(),
+          blockedHint,
+          label: privateLabel,
         })
       }
     },
@@ -58,7 +70,9 @@ export default observer(({ showSearchResultMenu }: Props) => {
         ? 0.08
         : 0.03
   if (canMoveTabs && draggingTab) {
-    const label = t(blockedHint || 'Drop to create a new window')
+    const label = blockedHint
+      ? t(blockedHint)
+      : privateLabel || t('Drop to create a new window')
     return (
       <div
         ref={drop}
@@ -88,15 +102,64 @@ export default observer(({ showSearchResultMenu }: Props) => {
             ? undefined
             : `inset 0 0 0 ${isOver ? 2 : 1}px rgba(${accent}, ${isOver ? 1 : highContrast ? 0.6 : 0.35})`,
           color: blockedHint
-            ? theme.palette.text.secondary
+            ? theme.palette.danger.activeColor
             : colors.primaryText,
           transition: 'box-shadow 140ms ease',
         }}
       >
-        {!blockedHint && (
+        {blockedHint ? (
+          <BlockedDropIcon fontSize={18} className="shrink-0" />
+        ) : (
           <OpenInNewIcon style={{ fontSize: 18, color: `rgb(${accent})` }} />
         )}
         <span>{label}</span>
+      </div>
+    )
+  }
+  if (failure) {
+    return (
+      <div
+        className="flex min-h-12 shrink-0 items-center gap-2 px-3 text-sm"
+        style={{ backgroundColor: colors.toolbarShellBackground }}
+      >
+        <BlockedDropIcon
+          fontSize={18}
+          className="shrink-0"
+          style={{ color: theme.palette.danger.activeColor }}
+        />
+        <div role="alert" className="min-w-0 flex-1">
+          <span style={{ color: theme.palette.danger.activeColor }}>
+            {t(failure)}
+          </span>
+          <span
+            className="whitespace-nowrap"
+            style={{ color: colors.mutedText }}
+          >
+            <span aria-hidden="true"> · </span>
+            {plural(tabStore.selection.size, {
+              one: '{count} tab selected',
+              other: '{count} tabs selected',
+            })}
+          </span>
+        </div>
+        {failure !== mixedHint && (
+          <button
+            className="shrink-0 font-medium underline"
+            style={{ color: colors.primaryText }}
+            onClick={() => {
+              dragStore.dismissDropFailure()
+              actionStore.openPalette()
+              actionStore.chooseAnotherMoveDestination()
+            }}
+          >
+            {t('Try again')}
+          </button>
+        )}
+        <CloseButton
+          size="compact"
+          aria-label={t('Dismiss')}
+          onClick={dragStore.dismissDropFailure}
+        />
       </div>
     )
   }

@@ -25,6 +25,38 @@ describe('DroppableTab', () => {
     mockUseDrop.mockReturnValue([{ canDrop: false, isOver: false }, mockDrop])
   })
 
+  it.each([
+    ['Use a regular window', false, 'Use a regular window'],
+    [undefined, true, 'Unpin selected tabs before adding them to a group'],
+  ])(
+    'blocks invalid member drops and previews the reason (%s, pinned=%s)',
+    (dropBlockedHint, draggingPins, hint) => {
+      const dragStore = {
+        dragging: true,
+        draggingPins,
+        isNoGroupId: () => false,
+        setDropPreviewTarget: jest.fn(),
+      }
+      const tab = { groupId: 7, win: { canDrop: true, dropBlockedHint } }
+      render(
+        <StoreContext.Provider value={{ dragStore } as any}>
+          <DroppableTab tab={tab as any} />
+        </StoreContext.Provider>,
+      )
+      const spec = mockUseDrop.mock.calls[0][0]
+      expect(spec.canDrop()).toBe(false)
+      spec.hover(
+        {},
+        { getClientOffset: () => ({ y: 1 }), getHandlerId: () => 'row' },
+      )
+      expect(dragStore.setDropPreviewTarget).toHaveBeenCalledWith({
+        targetId: 'row',
+        destination: 'tab',
+        blockedHint: hint,
+      })
+    },
+  )
+
   it('attaches the drop connector through the ref lifecycle', () => {
     const store = {
       dragStore: {

@@ -444,6 +444,18 @@ body {
   --window-header-count-width: var(--window-header-full-count-width);
 }
 
+.drop-window-blocked .window-header-drop-count,
+[data-drop-muted] > .window-header-drop-count,
+[data-drop-muted] > .group\/tab-row {
+  opacity: 0.58;
+  filter: grayscale(0.75);
+}
+
+.window-header-drop-targets:has([data-blocked-hover]) {
+  background: rgba(239, 68, 68, 0.12);
+  box-shadow: inset 0 0 0 2px #ef4444;
+}
+
 .window-header-drop-target {
   flex: 0 0 50%;
   transition:

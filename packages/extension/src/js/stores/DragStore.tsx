@@ -4,6 +4,7 @@ import Tab from './Tab'
 import log from 'libs/log'
 import { browser } from 'libs'
 import {
+  getNewWindowMoveHint,
   getTabInsertIndex,
   getTabMoveDestinationHint,
   planTabMove,
@@ -21,7 +22,9 @@ export type WindowEdge = 'beginning' | 'end'
 
 export type DropPreviewTarget = {
   targetId: string | symbol
-  destination: WindowEdge | 'new-window' | 'tree'
+  destination: WindowEdge | 'new-window' | 'tree' | 'tab'
+  windowId?: number
+  groupId?: number
   blockedHint?: string
   label?: string
 }
@@ -96,11 +99,82 @@ export default class DragStore {
 
   dropPreviewTarget: DropPreviewTarget | null = null
 
+  private previousSelection: Tab[] | null = null
+  private dropError: { hint: string; ids: number[] } | null = null
+
+  get mixedSelection() {
+    return this.dragging && !!getNewWindowMoveHint(this.store.tabStore.sources)
+  }
+
+  get draggingPins() {
+    return (
+      this.dragging && this.store.tabStore.sources.some((tab) => tab.pinned)
+    )
+  }
+
+  get dropFailure() {
+    if (!this.dropError) return
+    const { ids, hint } = this.dropError
+    const { selection } = this.store.tabStore
+    if (selection.size === ids.length && ids.every((id) => selection.has(id)))
+      return hint
+  }
+
+  private restoreSelection = (previous: Tab[] | null) => {
+    if (!previous) return
+    const { selection } = this.store.tabStore
+    selection.clear()
+    for (const tab of previous) {
+      const live = tab.win?.getTabById(tab.id)
+      if (live) selection.set(live.id, live)
+    }
+  }
+
+  dismissDropFailure = () => {
+    this.dropError = null
+  }
+
+  reportDropFailure = (
+    hint: string,
+    ids = Array.from(this.store.tabStore.selection.keys()),
+  ) => {
+    if (ids.length) this.dropError = { hint, ids }
+  }
+
+  get groupDropEdge() {
+    const target = this.dropPreviewTarget
+    if (
+      target?.groupId == null ||
+      target.blockedHint ||
+      (target.destination !== 'beginning' && target.destination !== 'end')
+    )
+      return
+    return target
+  }
+
+  // Only pointer moves use the inline recovery UI. Keyboard and palette
+  // callers consume the same move methods' return values themselves.
+  handleDrop = async (move: Promise<string | void>) => {
+    // The drop callback ran, so dragend must not restore an earlier selection,
+    // even if validation rejected the move before the first await.
+    this.previousSelection = null
+    const ids = Array.from(this.store.tabStore.selection.keys())
+    try {
+      const hint = await move
+      if (hint) this.reportDropFailure(hint, ids)
+    } catch (error) {
+      log.warn('Could not complete the drop', error)
+      this.reportDropFailure('Could not move tabs. Please try again.', ids)
+    }
+  }
+
   setDropPreviewTarget = (target: DropPreviewTarget) => {
     const previous = this.dropPreviewTarget
     if (
       previous?.targetId !== target.targetId ||
       previous?.destination !== target.destination ||
+      previous?.windowId !== target.windowId ||
+      previous?.groupId !== target.groupId ||
       previous?.blockedHint !== target.blockedHint ||
       previous?.label !== target.label
     ) {
@@ -119,6 +193,8 @@ export default class DragStore {
       return null
     }
     tab.unhover()
+    this.dismissDropFailure()
+    this.previousSelection = null
     this.dropPreviewTarget = null
     this.dropped = false
     this.dragging = true
@@ -128,6 +204,7 @@ export default class DragStore {
     this.dragSource = 'tab-row'
     const { selection, unselectAll } = this.store.tabStore
     if (!selection.has(tab.id)) {
+      this.previousSelection = Array.from(selection.values())
       unselectAll()
     }
     selection.set(tab.id, tab)
@@ -157,6 +234,8 @@ export default class DragStore {
     this.dragOriginWindowId = groupTabs[0].windowId
     this.dragOriginGroupId = groupId
     this.dragSource = 'group-header'
+    this.dismissDropFailure()
+    this.previousSelection = Array.from(selection.values())
     unselectAll()
     groupTabs.forEach((tab) => {
       selection.set(tab.id, tab)
@@ -167,17 +246,40 @@ export default class DragStore {
   dragStart = (tab: Tab) => this.dragStartTab(tab)
 
   dragEnd = () => {
-    const blockedNewWindowDrop =
-      this.dropPreviewTarget?.destination === 'new-window' &&
-      this.dropPreviewTarget.blockedHint
+    const blockedHint = this.dropPreviewTarget?.blockedHint
+    const previous = this.previousSelection
+    this.previousSelection = null
     this.dropPreviewTarget = null
     this.dragging = false
     this.dragOriginWindowId = null
     this.dragOriginTabId = null
     this.dragOriginGroupId = null
     this.dragSource = 'tab-row'
-    if (!this.dropped && !this.pendingWindowEdgeDrop && !blockedNewWindowDrop) {
-      this.clear()
+    if (this.dropped || this.pendingWindowEdgeDrop) return
+    if (blockedHint) {
+      this.reportDropFailure(blockedHint)
+      // Chrome sends the same dragend for Escape and an invalid release.
+      // A native Escape cancellation is followed by keyup without keydown.
+      // Stop listening as soon as the next interaction starts.
+      const controller = new AbortController()
+      const options = { capture: true, signal: controller.signal }
+      const stop = () => controller.abort()
+      window.addEventListener('pointerdown', stop, options)
+      window.addEventListener('keydown', stop, options)
+      window.addEventListener('blur', stop, options)
+      window.addEventListener(
+        'keyup',
+        (event) => {
+          stop()
+          if (event.key === 'Escape' && this.dropFailure === blockedHint) {
+            this.dismissDropFailure()
+            this.restoreSelection(previous)
+          }
+        },
+        options,
+      )
+    } else {
+      this.restoreSelection(previous)
     }
   }
 
@@ -651,7 +753,7 @@ export default class DragStore {
         return 'Tree Style Tab could not attach the branch'
       }
       this.dropped = true
-      this.clearSelection()
+      for (const id of branchIds) this.store.tabStore.selection.delete(id)
     } catch (error) {
       log.warn('Could not prepare the Tree Style Tab drop', error)
       return 'Could not check the drag destination. Try the drop again'
@@ -833,6 +935,9 @@ export default class DragStore {
     const { moveTabs, getTargetWindow, suspend, resume } =
       this.store.windowStore
     let suspended = false
+    // Raw row and bottom-edge moves also outlive the native dragend event.
+    const ownsPendingDrop = this.dragging && !this.pendingWindowEdgeDrop
+    if (ownsPendingDrop) this.pendingWindowEdgeDrop = true
     try {
       const sources = this.store.tabStore.sources
       if (!sources.length) {
@@ -844,6 +949,14 @@ export default class DragStore {
       const hint = getTabMoveDestinationHint(win, sources)
       if (hint) {
         return hint
+      }
+      if (
+        options.source === 'tab-row' &&
+        options.targetGroupId != null &&
+        !this.isNoGroupId(options.targetGroupId) &&
+        sources.some((tab) => tab.pinned)
+      ) {
+        return 'Unpin selected tabs before adding them to a group'
       }
       if (
         options.source === 'group-destination' ||
@@ -1081,7 +1194,8 @@ export default class DragStore {
         }
       }
       this.dropped = true
-      this.clearSelection()
+      for (const source of sources)
+        this.store.tabStore.selection.delete(source.id)
       this.store.windowStore.markLayoutDirtyIfNeeded('drag-drop')
     } catch (error) {
       log.error('DragStore.drop failed', {
@@ -1089,23 +1203,29 @@ export default class DragStore {
       })
       return 'Could not move tabs. Please try again.'
     } finally {
-      if (suspended) {
-        await resume({
-          repackPolicy: 'never',
-          reason: 'drag-drop',
-        })
+      try {
+        if (suspended) {
+          await resume({
+            repackPolicy: 'never',
+            reason: 'drag-drop',
+          })
+        }
+      } finally {
+        if (ownsPendingDrop) this.pendingWindowEdgeDrop = false
       }
     }
   }
 
-  dropToNewWindow = async () => {
+  dropToNewWindow = async (inlineError = false) => {
     const { sources } = this.store.tabStore
     if (this.pendingWindowEdgeDrop || !sources.length) return
     this.pendingWindowEdgeDrop = true
     try {
-      if (await this.store.windowStore.createNewWindow(sources)) {
+      if (await this.store.windowStore.createNewWindow(sources, inlineError)) {
         this.dropped = true
         this.store.tabStore.unselectAll(sources)
+      } else if (inlineError) {
+        return 'Could not move tabs. Please try again.'
       }
     } finally {
       this.pendingWindowEdgeDrop = false

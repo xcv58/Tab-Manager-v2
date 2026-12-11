@@ -31,7 +31,7 @@ export default observer((props: TabProps) => {
     connectDragPreview(getEmptyImage())
   }, [connectDragPreview])
   return (
-    <div ref={drag} className={classNames({ 'opacity-25': isDragging })}>
+    <div ref={drag} className={classNames({ 'opacity-75': isDragging })}>
       <DroppableTab {...props} />
     </div>
   )

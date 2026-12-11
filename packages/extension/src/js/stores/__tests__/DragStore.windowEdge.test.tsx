@@ -363,14 +363,74 @@ describe('DragStore window edge moves', () => {
     expect(dragStore.dropped).toBe(true)
   })
 
-  it('still clears selection when a drag is cancelled without a drop', () => {
+  it('preserves preselected tabs when a drag is cancelled', () => {
     const selected = { ...tab(1, 1, 0), unhover: jest.fn() }
     const { dragStore, tabStore } = setup([selected])
     dragStore.dragStartTab(selected as any)
     dragStore.dragEnd()
 
     expect(dragStore.dragging).toBe(false)
+    expect(tabStore.selection.has(1)).toBe(true)
+  })
+
+  it('restores the original selection when a temporary drag is cancelled', () => {
+    const selected = { ...tab(1, 1, 0), win: { getTabById: () => selected } }
+    const { dragStore, tabStore } = setup([selected])
+    dragStore.dragStartTab({ ...tab(2, 1, 1), unhover: jest.fn() } as any)
+    dragStore.dragEnd()
+    expect(Array.from(tabStore.selection.keys())).toEqual([1])
+  })
+
+  it('retains the dragged tab and explains a rejected row drop', () => {
+    const { dragStore, tabStore, windowStore } = setup([])
+    dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
+    dragStore.setDropPreviewTarget({
+      targetId: 'row',
+      destination: 'tab',
+      blockedHint: 'Use a regular window',
+    })
+    dragStore.dragEnd()
+    expect(dragStore.dropFailure).toBe('Use a regular window')
+    expect(tabStore.selection.has(1)).toBe(true)
+    expect(windowStore.moveTabs).not.toHaveBeenCalled()
+    dragStore.dismissDropFailure()
+    expect(dragStore.dropFailure).toBeUndefined()
+  })
+
+  it('treats native Escape over a blocked destination as a cancellation', () => {
+    const { dragStore, tabStore } = setup([])
+    dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
+    dragStore.setDropPreviewTarget({
+      targetId: 'row',
+      destination: 'tab',
+      blockedHint: 'Use a regular window',
+    })
+    dragStore.dragEnd()
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
+    expect(dragStore.dropFailure).toBeUndefined()
     expect(tabStore.selection.size).toBe(0)
+  })
+
+  it('keeps selection until a tab-row move finishes and reports a browser rejection', async () => {
+    const { dragStore, tabStore, windowStore } = setup([], [tab(2, 2, 0)])
+    dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
+    windowStore.moveTabs.mockRejectedValueOnce(new Error('locked'))
+    const move = dragStore.handleDrop(dragStore.drop(tab(2, 2, 0) as any))
+    dragStore.dragEnd()
+    expect(tabStore.selection.has(1)).toBe(true)
+    await move
+    expect(dragStore.dropFailure).toBe('Could not move tabs. Please try again.')
+    expect(tabStore.selection.has(1)).toBe(true)
+  })
+
+  it('rejects a pinned tab before mutating a group via a member row', async () => {
+    const { dragStore, windowStore } = setup([
+      { ...tab(1, 1, 0), pinned: true },
+    ])
+    expect(await dragStore.drop(tab(2, 2, 0, 3) as any)).toBe(
+      'Unpin selected tabs before adding them to a group',
+    )
+    expect(windowStore.suspend).not.toHaveBeenCalled()
   })
 
   it.each([

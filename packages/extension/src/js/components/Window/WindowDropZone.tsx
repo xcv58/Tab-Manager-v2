@@ -7,6 +7,7 @@ import DropIndicator from 'components/DropIndicator'
 import { ItemTypes } from 'libs/react-dnd'
 import { useStore } from 'components/hooks/useStore'
 import { WinProps } from 'components/types'
+import { t } from 'libs/translation'
 
 type Props = WinProps & {
   position: 'top' | 'bottom'
@@ -18,18 +19,37 @@ export default observer((props: Props) => {
   const { dragStore } = useStore()
   const [dropProps, drop] = useDrop({
     accept: ItemTypes.TAB,
-    canDrop: () => win.canDrop,
+    canDrop: () => win.canDrop && !win.dropBlockedHint,
+    hover: (_, monitor) => {
+      const targetId = monitor.getHandlerId()
+      if (!targetId) return
+      const last = win.tabs[win.tabs.length - 1]
+      dragStore.setDropPreviewTarget({
+        targetId,
+        windowId: win.id,
+        destination: position === 'bottom' ? 'end' : 'tab',
+        blockedHint: win.dropBlockedHint,
+        label:
+          position === 'bottom' && last && !dragStore.isNoGroupId(last.groupId)
+            ? t('End of window, outside {group}', {
+                group: last.groupTitle || t('Unnamed group'),
+              })
+            : undefined,
+      })
+    },
     drop: (_, monitor) => {
       if (monitor.didDrop()) {
         return
       }
       const forceUngroup = dragStore.dragSource !== 'group-header'
-      dragStore.dropAt({
-        windowId: win.id,
-        index: position === 'top' ? 0 : win.tabs.length,
-        forceUngroup,
-        source: 'window-zone',
-      })
+      void dragStore.handleDrop(
+        dragStore.dropAt({
+          windowId: win.id,
+          index: position === 'top' ? 0 : win.tabs.length,
+          forceUngroup,
+          source: 'window-zone',
+        }),
+      )
     },
     collect: (monitor) => {
       return {
@@ -39,25 +59,29 @@ export default observer((props: Props) => {
     },
   })
   const { canDrop, isOver } = dropProps
+  const target = dragStore.dragging && dragStore.dropPreviewTarget
+  const showEdge =
+    target &&
+    target.windowId === win.id &&
+    target.groupId == null &&
+    !target.blockedHint &&
+    target.destination === (position === 'top' ? 'beginning' : 'end')
   const preview =
-    canDrop && isOver ? (
+    (canDrop && isOver) || showEdge ? (
       <DropIndicator position={position === 'top' ? 'before' : 'after'} />
     ) : null
   return (
     <div
       ref={drop}
-      className={classNames(
-        {
-          'absolute inset-x-0 top-0 z-20 h-2': position === 'top',
-          'absolute inset-x-0 bottom-0 z-20 h-2': position === 'bottom',
-        },
-        {
-          'bg-blue-100': isOver && !canDrop,
-        },
-      )}
+      className={classNames({
+        'absolute inset-x-0 top-0 z-20 h-2': position === 'top',
+        'absolute inset-x-0 bottom-0 z-20 h-2': position === 'bottom',
+      })}
+      aria-disabled={!!win.dropBlockedHint || undefined}
+      data-blocked-hover={(isOver && !canDrop) || undefined}
       style={{
         backgroundColor:
-          isOver && !canDrop ? theme.palette.action.hover : undefined,
+          isOver && !canDrop ? theme.palette.danger.hoverColor : undefined,
       }}
       data-testid={`window-drop-zone-${position}-${win.id}`}
     >

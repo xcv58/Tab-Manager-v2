@@ -25,6 +25,7 @@ describe('WindowDropZone', () => {
   it('preserves group-header drags but keeps tab-row drags ungrouped', () => {
     const dragStore = {
       dragSource: 'group-header',
+      handleDrop: jest.fn(),
       dropAt: jest.fn(),
     }
     const win = {
@@ -68,5 +69,7 @@ describe('WindowDropZone', () => {
       forceUngroup: true,
       source: 'window-zone',
     })
+    win.dropBlockedHint = 'Use a regular window'
+    expect(lastDropSpec.canDrop()).toBe(false)
   })
 })

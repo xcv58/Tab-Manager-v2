@@ -12,7 +12,8 @@ export const getDragPreviewLabel = (
   }
   if (target.blockedHint) return t(target.blockedHint)
   if (target.label) return target.label
-  if (target.destination === 'tree') return countText
+  if (target.destination === 'tree' || target.destination === 'tab')
+    return countText
   return t(
     target.destination === 'new-window'
       ? 'Move {tabs} to new window'

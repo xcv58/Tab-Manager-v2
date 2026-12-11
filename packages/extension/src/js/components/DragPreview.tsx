@@ -5,6 +5,7 @@ import { useStore } from './hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { getDragPreviewLabel } from 'libs/dragPreview'
+import { BlockedDropIcon } from 'icons/actionIcons'
 
 export default observer(() => {
   const theme = useAppTheme()
@@ -22,11 +23,13 @@ export default observer(() => {
   const count = tabStore.selection.size
   // Check the live innermost target so leaving a zone restores the count,
   // even before another drop target receives a hover event.
-  const label = getDragPreviewLabel(
-    count,
-    targetId,
-    dragStore.dropPreviewTarget,
-  )
+  const target = dragStore.mixedSelection ? null : dragStore.dropPreviewTarget
+  React.useLayoutEffect(() => {
+    if (!targetId && target) dragStore.clearDropPreviewTarget(target.targetId)
+  }, [dragStore, targetId, target])
+  const blocked = target?.targetId === targetId && !!target?.blockedHint
+  const label = getDragPreviewLabel(count, targetId, target)
+  const { danger } = theme.palette
   return (
     <div
       data-testid="drag-action-preview"
@@ -34,11 +37,25 @@ export default observer(() => {
       style={{
         maxWidth: 'min(24rem, calc(100vw - 16px))',
         backgroundColor: colors.toolbarShellBackground,
-        borderColor: colors.toolbarShellBorderColor,
-        color: colors.primaryText,
+        borderColor: blocked
+          ? danger.hoverColor
+          : colors.toolbarShellBorderColor,
+        color: blocked ? danger.activeColor : colors.primaryText,
+        overflowWrap: 'anywhere',
       }}
     >
-      {label}
+      {blocked && (
+        <BlockedDropIcon
+          fontSize={16}
+          className="mr-1 inline-block align-text-bottom"
+        />
+      )}
+      <span
+        className={target?.label && !blocked ? 'line-clamp-2' : undefined}
+        dir="auto"
+      >
+        {label}
+      </span>
     </div>
   )
 })

@@ -1,4 +1,5 @@
 import { canMoveTabs, isSafari } from 'libs/browserCapabilities'
+import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { action, computed, observable, makeObservable } from 'mobx'
 import Tab from './Tab'
 import { browser, reloadTabs } from 'libs'
@@ -34,6 +35,7 @@ export default class Window extends Focusable {
       focusableRows: computed,
       lastFocused: computed,
       canDrop: computed,
+      dropBlockedHint: computed,
       invisibleTabs: computed,
       disableSelectAll: computed,
       matchedTabs: computed,
@@ -183,6 +185,16 @@ export default class Window extends Focusable {
 
   get canDrop() {
     return canMoveTabs && !['popup', 'devtools'].includes(this.type)
+  }
+
+  get dropBlockedHint() {
+    const { dragStore, tabStore } = this.store
+    if (!dragStore.dragging) return
+    if (dragStore.mixedSelection)
+      return 'Move regular and private tabs separately.'
+    const hint = getTabMoveDestinationHint(this, tabStore.selection.values())
+    if (!hint || !this.canDrop) return hint
+    return this.incognito ? 'Use a regular window' : 'Use a private window'
   }
 
   get invisibleTabs() {

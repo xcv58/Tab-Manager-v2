@@ -28,7 +28,7 @@ describe('window header drop targets', () => {
     (position) => {
       const moveSelectedTabsToWindowEdge = jest.fn()
       const store = {
-        dragStore: { moveSelectedTabsToWindowEdge },
+        dragStore: { moveSelectedTabsToWindowEdge, handleDrop: jest.fn() },
         tabStore: { selection: new Map() },
         userStore: { uiPreset: 'modern', increaseContrast: false },
       } as any
@@ -75,6 +75,7 @@ describe('window header drop targets', () => {
       lastDropSpec.hover({}, { getHandlerId: () => 'header-end' })
       expect(store.dragStore.setDropPreviewTarget).toHaveBeenLastCalledWith({
         targetId: 'header-end',
+        windowId: 7,
         destination: 'end',
         blockedHint: undefined,
       })
@@ -96,13 +97,20 @@ describe('window header drop targets', () => {
       lastDropSpec.hover({}, { getHandlerId: () => 'header-end' })
       expect(store.dragStore.setDropPreviewTarget).toHaveBeenLastCalledWith({
         targetId: 'header-end',
+        windowId: 7,
         destination: 'end',
         blockedHint: 'Cannot move tabs to this window',
       })
       expect(screen.getByTestId('window-header-drop-end-7')).toHaveStyle({
         cursor: 'not-allowed',
-        opacity: '0.5',
       })
+      expect(screen.getByTestId('window-header-drop-end-7')).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
+      expect(
+        screen.getByTestId('window-header-drop-end-7'),
+      ).toBeEmptyDOMElement()
     },
   )
 
@@ -171,13 +179,16 @@ describe('window header drop targets', () => {
       lastDropSpec.hover({}, { getHandlerId: () => 'private-header' })
       expect(store.dragStore.setDropPreviewTarget).toHaveBeenCalledWith({
         targetId: 'private-header',
+        windowId: 7,
         destination: 'beginning',
         blockedHint: 'Cannot move tabs between regular and private windows',
       })
       expect(screen.getByTestId('window-header-drop-beginning-7')).toHaveStyle({
         cursor: 'not-allowed',
-        opacity: '0.5',
       })
+      expect(
+        screen.getByTestId('window-header-drop-beginning-7'),
+      ).toHaveAttribute('aria-disabled', 'true')
       store.tabStore.selection.set(1, { id: 1, incognito: true })
       expect(lastDropSpec.canDrop()).toBe(true)
     },
