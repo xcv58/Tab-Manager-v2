@@ -16,6 +16,9 @@ export const TAB_QUERY = 'div[draggable="true"] div[tabindex="-1"]'
 export const WINDOW_CARD_QUERY = '[data-testid^="window-card-"]'
 export const INTEGRATION_VIEWPORT = { width: 1280, height: 720 }
 
+export const getToolbarPopupURL = (extensionURL: string) =>
+  new URL('/popup.html', extensionURL).href
+
 export const selectSettingsSection = async (
   page: Page,
   name:
@@ -409,7 +412,7 @@ export const initBrowserWithExtension = async ({ headless = false } = {}) => {
     browserContext.serviceWorkers()[0] ||
     (await browserContext.waitForEvent('serviceworker', { timeout: 60000 }))
   const extensionId = new URL(serviceWorker.url()).host
-  const extensionURL = `chrome-extension://${extensionId}/popup.html?not_popup=1`
+  const extensionURL = `chrome-extension://${extensionId}/popup.html?not_popup=1&restore_search=1`
   const page =
     browserContext
       .pages()
@@ -728,7 +731,7 @@ export const closeNonExtensionTabs = async (
   extensionURL?: string,
 ) => {
   const extensionOrigin = extensionURL
-    ? new URL(extensionURL).origin
+    ? new URL('/', extensionURL).href
     : 'chrome-extension://'
   await page.evaluate(async (expectedOrigin) => {
     const tabs = await chrome.tabs.query({})

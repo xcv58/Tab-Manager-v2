@@ -2,6 +2,7 @@ import TabHistory from 'background/TabHistory'
 import TabCountIcon from 'background/TabCountIcon'
 import TreeStyleTabConnection from 'background/TreeStyleTabConnection'
 import { registerWindowLabelActions } from 'background/windowLabels'
+import { updateWindowVisibility } from 'background/windowVisibility'
 import { savePopupGroupRenameOnDisconnect } from 'background/popupGroupRename'
 import {
   createToolbarTabGroup,
@@ -9,7 +10,13 @@ import {
   dismissToolbarGroupFailure,
 } from 'background/groupCreation'
 import actions from 'libs/actions'
-import { createWindow, openInNewTab, openOrTogglePopup, browser } from 'libs'
+import { createWindow, browser, getLastFocusedWindowId } from 'libs'
+import {
+  forgetManagerTab,
+  getManagerSearchContext,
+  openManagerTab,
+  toggleManagerWindow,
+} from 'background/managerViews'
 
 import { setBrowserIcon } from 'libs/verify'
 
@@ -25,7 +32,7 @@ const init = async () => {
     }
 
     browser.omnibox.onInputEntered.addListener(() => {
-      openOrTogglePopup()
+      togglePopup()
     })
   }
 
@@ -35,33 +42,32 @@ const init = async () => {
 init()
 
 const tabHistory = new TabHistory()
+const togglePopup = (tab?: chrome.tabs.Tab, windowId?: number) =>
+  toggleManagerWindow(tabHistory.onFocusChanged, tab, windowId)
 // Instantiation is enough here because the constructor registers listeners.
 new TabCountIcon()
 const saveWindowLabel = registerWindowLabelActions(browser)
 browser.windows.onRemoved.addListener(discardOrphanedGroupFailures)
+browser.tabs.onRemoved.addListener(forgetManagerTab)
 if (process.env.TARGET_BROWSER === 'chrome') {
   browser.runtime.onConnect.addListener(savePopupGroupRenameOnDisconnect)
 }
 if (process.env.TARGET_BROWSER === 'firefox') {
   new TreeStyleTabConnection()
 }
-const _createWindow = (request, sender, sendResponse) => {
-  createWindow(request.tabs)
-  sendResponse()
-}
-
-const actionMap = {
-  [actions.togglePopup]: openOrTogglePopup,
-  [actions.openInNewTab]: openInNewTab,
-  [actions.createWindow]: _createWindow,
-}
-
-Object.assign(actionMap, tabHistory.actionMap)
+const actionMap = tabHistory.actionMap
 
 const onMessage = (request, sender, sendResponse) => {
   const { action } = request
   if (
+    action === actions.getManagerSearchContext ||
+    action === actions.getLastFocusedWindow ||
+    action === actions.togglePopup ||
+    action === actions.openInNewTab ||
+    action === actions.createWindow ||
     action === actions.saveWindowLabel ||
+    action === actions.updateWindowVisibility ||
+    action === actions.saveWindowLastUsed ||
     action === actions.createTabGroup ||
     action === actions.dismissGroupCreationFailure
   ) {
@@ -70,6 +76,29 @@ const onMessage = (request, sender, sendResponse) => {
       (sender.url && !sender.url.startsWith(browser.runtime.getURL('')))
     )
       return
+    const windowId = Number.isInteger(request.windowId)
+      ? request.windowId
+      : undefined
+    if (action === actions.getManagerSearchContext)
+      return getManagerSearchContext(sender.tab, windowId)
+    if (action === actions.getLastFocusedWindow) return getLastFocusedWindowId()
+    if (action === actions.togglePopup) return togglePopup(sender.tab, windowId)
+    if (action === actions.openInNewTab) {
+      const panel =
+        request.panel === 'settings' || request.panel === 'shortcuts'
+          ? request.panel
+          : undefined
+      return openManagerTab(panel, sender.tab, windowId)
+    }
+    if (action === actions.createWindow) return createWindow(request.tabs)
+    if (action === actions.updateWindowVisibility)
+      return updateWindowVisibility(browser, request.visibility)
+    if (action === actions.saveWindowLastUsed)
+      return tabHistory.saveWindowLastUsed(
+        request.timestamps,
+        request.incognito === true,
+        request.prune === true,
+      )
     if (action === actions.createTabGroup) return createToolbarTabGroup(request)
     if (action === actions.dismissGroupCreationFailure)
       return dismissToolbarGroupFailure(request)
@@ -83,7 +112,9 @@ const onMessage = (request, sender, sendResponse) => {
   }
 }
 
-const onCommand = (action: string) => {
+const onCommand = (action: string, tab?: chrome.tabs.Tab) => {
+  if (action === actions.togglePopup) return togglePopup(tab)
+  if (action === actions.openInNewTab) return openManagerTab(undefined, tab)
   const func = actionMap[action]
   if (func && typeof func === 'function') {
     func()
@@ -95,7 +126,7 @@ browser.commands.onCommand.addListener(onCommand)
 
 const onInstalled = (details: chrome.runtime.InstalledDetails) => {
   if (details.reason === 'install') {
-    openInNewTab()
+    openManagerTab()
   }
 }
 

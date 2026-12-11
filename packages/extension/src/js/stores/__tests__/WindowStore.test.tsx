@@ -3,6 +3,7 @@ import Window from 'stores/Window'
 import WindowSnapshotChanges from 'stores/WindowSnapshotChanges'
 import * as browserCapabilities from 'libs/browserCapabilities'
 import { browser, getLastFocusedWindowId } from 'libs'
+import actions from 'libs/actions'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { loadLanguage } from 'libs/translation'
 
@@ -61,7 +62,7 @@ jest.mock('libs', () => ({
       },
     },
     runtime: {
-      sendMessage: jest.fn(),
+      sendMessage: jest.fn().mockResolvedValue(undefined),
     },
     storage: {
       local: {
@@ -1120,7 +1121,7 @@ describe('WindowStore layout policy', () => {
           windowId,
         })),
       })
-      const save = jest.mocked(browser.storage.local.set).mockClear()
+      const save = jest.mocked(browser.runtime.sendMessage).mockClear()
 
       await windowStore.loadAllWindows()
 
@@ -1128,7 +1129,16 @@ describe('WindowStore layout policy', () => {
       expect(save.mock.calls).toEqual(
         expectedTimestamps === undefined
           ? []
-          : [[{ windowLastUsedAt: expectedTimestamps }]],
+          : [
+              [
+                {
+                  action: actions.saveWindowLastUsed,
+                  timestamps: expectedTimestamps,
+                  incognito: false,
+                  prune: true,
+                },
+              ],
+            ],
       )
     },
   )
@@ -1149,7 +1159,7 @@ describe('WindowStore layout policy', () => {
       windowLastUsedAt: { 99: 20 },
       tabHistory: [earlierUse],
     })
-    const save = jest.mocked(browser.storage.local.set).mockClear()
+    const save = jest.mocked(browser.runtime.sendMessage).mockClear()
 
     await windowStore.loadAllWindows()
     expect(windowStore.columnLayout).toEqual([[2, 1]])
@@ -1161,7 +1171,16 @@ describe('WindowStore layout policy', () => {
     await windowStore.syncAllWindows()
 
     expect(windowStore.columnLayout).toEqual([[1, 2]])
-    expect(save.mock.calls).toEqual([[{ windowLastUsedAt: {} }]])
+    expect(save.mock.calls).toEqual([
+      [
+        {
+          action: actions.saveWindowLastUsed,
+          timestamps: {},
+          incognito: false,
+          prune: true,
+        },
+      ],
+    ])
   })
 
   it.each([
@@ -1214,7 +1233,7 @@ describe('WindowStore layout policy', () => {
       { tabId: 30, windowId: 3 },
     ]
     const readStorage = jest.mocked(browser.storage.local.get)
-    const save = jest.mocked(browser.storage.local.set).mockClear()
+    const save = jest.mocked(browser.runtime.sendMessage).mockClear()
     const firstPopup = createWindowStore()
     firstPopup.height = 1000
     firstPopup.store.userStore.windowOrder = 'lastUsed'
@@ -1230,7 +1249,14 @@ describe('WindowStore layout policy', () => {
     const activation = { tabId: 20, windowId: 2 }
     firstPopup.onActivated(activation)
     expect(save.mock.calls).toEqual([
-      [{ windowLastUsedAt: { 2: expect.any(Number) } }],
+      [
+        {
+          action: actions.saveWindowLastUsed,
+          timestamps: { 2: expect.any(Number) },
+          incognito: false,
+          prune: false,
+        },
+      ],
     ])
 
     const reopenedPopup = createWindowStore()
@@ -1238,7 +1264,7 @@ describe('WindowStore layout policy', () => {
     reopenedPopup.store.userStore.windowOrder = 'lastUsed'
     jest.mocked(browser.windows.getAll).mockResolvedValue(windows)
     readStorage.mockResolvedValue({
-      ...save.mock.lastCall?.[0],
+      windowLastUsedAt: save.mock.lastCall?.[0].timestamps,
       tabHistory: [...history, activation],
     })
 
@@ -1267,7 +1293,7 @@ describe('WindowStore layout policy', () => {
         windowId,
       })),
     })
-    const save = jest.mocked(browser.storage.local.set).mockClear()
+    const save = jest.mocked(browser.runtime.sendMessage).mockClear()
 
     await reopenedPopup.refreshAndFlushLayoutForForeground('window-focus')
 
@@ -2153,6 +2179,38 @@ describe('WindowStore layout policy', () => {
     expect(windowStore.store.shortcutStore.showMoveHint).toHaveBeenCalledWith(
       'Couldn’t refresh your tabs. Please try again.',
     )
+  })
+
+  it('marks and closes copies only within the same browsing mode', async () => {
+    const windowStore = createWindowStore()
+    const url = 'https://example.com/private-example'
+    const regular = { id: 11, windowId: 1, index: 0, url }
+    const privateTabs = [21, 22].map((id, index) => ({
+      id,
+      windowId: 2,
+      index,
+      url,
+      incognito: true,
+    }))
+    const normalWindow = new Window(
+      { id: 1, tabs: [regular] },
+      windowStore.store,
+    )
+    const privateWindow = new Window(
+      { id: 2, incognito: true, tabs: privateTabs },
+      windowStore.store,
+    )
+    windowStore.windows = [normalWindow, privateWindow]
+    const closeTabs = jest.fn()
+    windowStore.store.tabStore.closeTabs = closeTabs
+    jest
+      .mocked(browser.tabs.query)
+      .mockResolvedValueOnce([regular, ...privateTabs])
+
+    expect(normalWindow.tabs[0].isDuplicated).toBe(false)
+    expect(privateWindow.tabs[0].duplicatedTabCount).toBe(2)
+    await windowStore.cleanDuplicatedTabs()
+    expect(closeTabs).toHaveBeenCalledWith([privateWindow.tabs[1]])
   })
 
   it('repackages columns when a tab group assignment changes visible rows', () => {

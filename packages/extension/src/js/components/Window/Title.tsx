@@ -18,6 +18,7 @@ import Tooltip from 'components/ui/Tooltip'
 import { MIN_INTERACTIVE_ROW_HEIGHT } from 'libs/layoutMetrics'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { formatShortcutLabel, isAltOnlyClick } from 'libs/shortcutLabel'
+import { PrivateWindowIcon } from 'icons/actionIcons'
 
 type Props = WinProps & { className: string; dropOverlay?: boolean }
 type RenameOrigin = 'title' | 'menu'
@@ -65,15 +66,18 @@ export default observer((props: Props) => {
   const fullTitleText = label
     ? `${label} · ${text}${fullHiddenText}`
     : text + fullHiddenText
+  const privateWindow = win.incognito ? t('Private window') : ''
   const renameHint = canRename
     ? t('{modifier}-click to edit the window label', {
         modifier: formatShortcutLabel('alt'),
       })
     : ''
-  const titleTooltip = renameHint
-    ? `${fullTitleText} · ${renameHint}`
-    : label || (hasHiddenTabs && titleDisplayMode !== 'full')
-      ? fullTitleText
+  const titleTooltip =
+    renameHint ||
+    label ||
+    privateWindow ||
+    (hasHiddenTabs && titleDisplayMode !== 'full')
+      ? [fullTitleText, privateWindow, renameHint].filter(Boolean).join(' · ')
       : ''
   useEffect(() => {
     if (isFocused && nodeRef.current) {
@@ -219,7 +223,9 @@ export default observer((props: Props) => {
         <SelectAll {...props} />
         <div
           ref={titleSlotRef}
-          className="flex h-10 min-w-0 flex-1 items-center"
+          className={classNames('flex h-10 min-w-0 flex-1 items-center', {
+            'window-title-slot-private': privateWindow,
+          })}
           style={{ minHeight: MIN_INTERACTIVE_ROW_HEIGHT }}
           data-window-title-slot=""
         >
@@ -236,8 +242,8 @@ export default observer((props: Props) => {
                 type="button"
                 onClick={onTitleClick}
                 aria-label={
-                  label
-                    ? [destinationIdentifier, fullTitleText]
+                  label || privateWindow
+                    ? [destinationIdentifier, fullTitleText, privateWindow]
                         .filter(Boolean)
                         .join(' · ')
                     : undefined
@@ -251,6 +257,24 @@ export default observer((props: Props) => {
                 )}
                 {titleTextNode}
               </button>
+            </Tooltip>
+          )}
+          {privateWindow && (
+            <Tooltip title={privateWindow}>
+              <span
+                aria-hidden="true"
+                className="window-private-badge"
+                data-testid={`window-private-badge-${win.id}`}
+                style={{
+                  backgroundColor: isDarkTheme ? '#4a4167' : '#eee9fb',
+                  color: isDarkTheme ? '#eee6ff' : '#51418f',
+                }}
+              >
+                <PrivateWindowIcon fontSize={13} />
+                <span className="window-private-badge-text">
+                  {t('Private')}
+                </span>
+              </span>
             </Tooltip>
           )}
         </div>

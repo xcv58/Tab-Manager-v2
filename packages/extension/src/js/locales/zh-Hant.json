@@ -1,4 +1,6 @@
 {
+  "Saved searches are off in this view.": "此檢視未啟用搜尋儲存。",
+  "Reopen with saved searches": "重新開啟並還原已儲存的搜尋",
   "Settings": "設定",
   "Appearance": "外觀",
   "Choose colors, contrast, and reading size. Changes apply immediately.": "調整配色、對比和文字大小。變更會立即生效。",
@@ -705,6 +707,8 @@
   "This window is unavailable in this Safari profile.": "在目前的 Safari 主題類別中無法存取這個視窗。",
   "This tab action is unavailable in Safari.": "Safari 不支援這項分頁操作。",
   "Moving tabs is unavailable in Safari.": "在 Safari 中無法透過 Tab Manager 移動分頁。",
+  "Private": "私密",
+  "Private window": "私密瀏覽視窗",
   "Private windows are excluded.": "私密瀏覽視窗不在管理範圍內。",
   "Changing window layout is unavailable in Safari.": "Safari 不支援變更視窗版面配置。",
   "Moving tabs to new windows is unavailable in Safari.": "在 Safari 中無法透過 Tab Manager 將分頁移到新視窗。",

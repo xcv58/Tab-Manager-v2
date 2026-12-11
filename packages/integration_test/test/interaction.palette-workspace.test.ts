@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import {
   initBrowserWithExtension,
   closeCurrentWindowTabsExceptActive,
+  getToolbarPopupURL,
 } from '../util'
 
 for (const lite of [false, true]) {
@@ -23,9 +24,7 @@ for (const lite of [false, true]) {
           })
         ).id
       }, lite)
-      await page.goto(
-        lite ? extensionURL.replace('?not_popup=1', '') : extensionURL,
-      )
+      await page.goto(lite ? getToolbarPopupURL(extensionURL) : extensionURL)
       const search = page.getByRole('combobox', { name: 'Search tabs or URLs' })
       await search.fill('Escape result target')
       const result = page.getByTestId('search-tab-row-' + id)
@@ -150,7 +149,7 @@ test('lite popup offers quick actions and routes Settings into the full view', a
       })
       await chrome.storage.sync.set({ litePopupMode: true })
     })
-    await page.goto(extensionURL.replace('?not_popup=1', ''))
+    await page.goto(getToolbarPopupURL(extensionURL))
     await page
       .getByRole('combobox', { name: 'Search tabs or URLs' })
       .fill('Lite quick target')
@@ -531,9 +530,7 @@ for (const lite of [false, true]) {
         })
         return { tabId: tab.id, groupId }
       }, lite)
-      await page.goto(
-        lite ? extensionURL.replace('?not_popup=1', '') : extensionURL,
-      )
+      await page.goto(lite ? getToolbarPopupURL(extensionURL) : extensionURL)
       const search = page.getByRole('combobox', { name: 'Search tabs or URLs' })
       await search.fill('')
       await search.click()
@@ -710,7 +707,7 @@ test('palette shares context availability and lite popup retains quick tab detai
         showTabTooltip: true,
       })
     })
-    await page.goto(extensionURL.replace('?not_popup=1', ''))
+    await page.goto(getToolbarPopupURL(extensionURL))
     const search = page.getByRole('combobox', { name: 'Search tabs or URLs' })
     await search.fill('Palette Alpha')
     const result = page.getByTestId('search-tab-row-' + setup.tabId)

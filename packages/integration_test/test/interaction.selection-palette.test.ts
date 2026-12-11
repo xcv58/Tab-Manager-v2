@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import type { Page, BrowserContext } from 'playwright'
 import {
   closeCurrentWindowTabsExceptActive,
+  getToolbarPopupURL,
   initBrowserWithExtension,
   waitForSurfaceToFullyAppear,
 } from '../util'
@@ -1288,10 +1289,8 @@ test('saves a pending group rename when the popup document closes', async () => 
     return group
   }, ids[0])
 
-  const popupUrl = new URL(page.url())
-  popupUrl.searchParams.delete('not_popup')
   const popup = await browserContext.newPage()
-  await popup.goto(popupUrl.href)
+  await popup.goto(getToolbarPopupURL(page.url()))
   await popup.bringToFront()
   await popup
     .getByTestId('tab-group-title-' + groupId)

@@ -33,9 +33,11 @@ const CHROME_EXTENSION_PREFIX = 'chrome-extension://'
 export const getTabFingerprint = (
   url: string | undefined,
   ignoreHash: boolean,
+  incognito = false,
 ) => {
   if (!url) return ''
-  return (ignoreHash ? url.split('#')[0] : url).toLowerCase()
+  const fingerprint = (ignoreHash ? url.split('#')[0] : url).toLowerCase()
+  return fingerprint && incognito ? `\0${fingerprint}` : fingerprint
 }
 
 export default class Tab extends Focusable {
@@ -48,6 +50,7 @@ export default class Tab extends Focusable {
       win: observable.ref,
       cookieStoreId: observable,
       groupId: observable,
+      incognito: observable,
       iconUrl: observable,
       active: observable,
       pinned: observable,
@@ -227,7 +230,7 @@ export default class Tab extends Focusable {
   }
 
   get sameDomainTabs() {
-    return this.store.arrangeStore.getTabsForDomain(this.domain)
+    return this.store.arrangeStore.getTabsForDomain(this.domain, this.incognito)
   }
 
   get isDuplicated() {
@@ -300,7 +303,11 @@ export default class Tab extends Focusable {
   }
 
   get fingerPrint() {
-    return getTabFingerprint(this.url, this.store.userStore.ignoreHash)
+    return getTabFingerprint(
+      this.url,
+      this.store.userStore.ignoreHash,
+      this.incognito,
+    )
   }
 
   setUrlIcon = async () => {

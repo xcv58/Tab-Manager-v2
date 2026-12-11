@@ -14,6 +14,7 @@ jest.mock('webextension-polyfill', () => ({
   default: {
     runtime: {
       getURL: jest.fn((path: string) => `chrome-extension://test/${path}`),
+      sendMessage: jest.fn(),
     },
     storage: {
       local: {
@@ -46,8 +47,12 @@ jest.mock('webextension-polyfill', () => ({
 }))
 
 import {
+  browser,
   ItemTypes,
   createWindow,
+  forgetPrivateWindowFocus,
+  getLastFocusedWindowId,
+  setLastFocusedWindowId,
   moveTabs,
   isSelfPopupTab,
   popupURL,
@@ -714,6 +719,9 @@ describe('ItemTypes', () => {
       makeTab(4, 1, 3, 20),
       makeTab(5, 1, 4, 20),
     ]
+    mockTabsGet.mockImplementation(async (id: number) =>
+      tabs.find((tab) => tab.id === id),
+    )
     mockTabsQuery.mockResolvedValue(tabs)
     mockTabGroupsGet.mockImplementation(async (groupId: number) => {
       if (groupId === 10) {
@@ -761,6 +769,9 @@ describe('ItemTypes', () => {
 
   it('restores title, color, and collapsed state on recreated groups', async () => {
     const tabs = [makeTab(1, 1, 0, 10), makeTab(2, 1, 1, 10)]
+    mockTabsGet.mockImplementation(async (id: number) =>
+      tabs.find((tab) => tab.id === id),
+    )
     mockTabsQuery.mockResolvedValue(tabs)
     mockTabGroupsGet.mockResolvedValue({
       id: 10,
@@ -778,6 +789,36 @@ describe('ItemTypes', () => {
       color: 'orange',
       collapsed: true,
     })
+  })
+
+  it('restores the first private tab pin if the new window unpins the tab', async () => {
+    const tab = { ...makeTab(1, 1, 0), incognito: true, pinned: true }
+    mockTabsGet.mockResolvedValue(tab)
+    mockTabsQuery.mockResolvedValue([tab])
+    mockWindowsCreate.mockResolvedValue({
+      id: 99,
+      tabs: [{ ...tab, pinned: false }],
+    })
+
+    await createWindow([{ id: tab.id }])
+
+    expect(mockWindowsCreate).toHaveBeenCalledWith({
+      tabId: 1,
+      incognito: true,
+    })
+    expect(mockTabsUpdate).toHaveBeenCalledWith(1, { pinned: true })
+  })
+
+  it('rejects a mixed selection before creating a window or moving a tab', async () => {
+    mockTabsGet
+      .mockResolvedValueOnce(makeTab(1, 1, 0))
+      .mockResolvedValueOnce({ ...makeTab(2, 2, 0), incognito: true })
+
+    await expect(createWindow([{ id: 1 }, { id: 2 }])).rejects.toThrow(
+      'Cannot move tabs between regular and private windows',
+    )
+    expect(mockWindowsCreate).not.toHaveBeenCalled()
+    expect(mockTabsMove).not.toHaveBeenCalled()
   })
 })
 
@@ -805,4 +846,41 @@ describe('manager tab identity', () => {
     expect(isSelfPopupTab({ url: 'https://test/popup.html' })).toBe(false)
     expect(isSelfPopupTab({ url: 'not a URL' })).toBe(false)
   })
+})
+
+it('keeps the private return window in memory when session storage is unavailable', async () => {
+  jest
+    .mocked(browser.storage.local.get)
+    .mockResolvedValue({ lastFocusedWindowId: 4 })
+  await setLastFocusedWindowId(5, { 5: 100 }, true)
+
+  await expect(getLastFocusedWindowId()).resolves.toBe(5)
+  expect(browser.storage.local.set).toHaveBeenCalledWith({
+    _selfPopupActive: false,
+  })
+
+  forgetPrivateWindowFocus(5)
+  await expect(getLastFocusedWindowId()).resolves.toBe(4)
+})
+
+it('reads the background focus from a manager on Chrome without session storage', async () => {
+  const environment = jest.replaceProperty(process, 'env', {
+    ...process.env,
+    TARGET_BROWSER: 'chrome',
+  })
+  const sendMessage = jest.mocked(browser.runtime.sendMessage)
+  sendMessage.mockResolvedValueOnce(5)
+  jest
+    .mocked(browser.storage.local.get)
+    .mockResolvedValue({ lastFocusedWindowId: 4 })
+
+  try {
+    await expect(getLastFocusedWindowId({ fromManager: true })).resolves.toBe(5)
+    expect(sendMessage).toHaveBeenCalledWith({
+      action: 'GET-LAST-FOCUSED-WINDOW',
+    })
+    expect(await getLastFocusedWindowId()).toBe(4)
+  } finally {
+    environment.restore()
+  }
 })

@@ -2,8 +2,15 @@ import { getPopupWindowBounds } from './popupWindow'
 import { isSafari, canMoveTabs } from './browserCapabilities'
 import browser from 'webextension-polyfill'
 import log from 'libs/log'
-import { getTabInsertIndex, planTabMove } from 'libs/tabMovePlan'
+import actions from 'libs/actions'
 import {
+  getNewWindowMoveHint,
+  getTabInsertIndex,
+  planTabMove,
+} from 'libs/tabMovePlan'
+import {
+  PRIVATE_WINDOW_FOCUS_KEY,
+  PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
   type WindowTimestamps,
 } from './windowRecency'
@@ -15,15 +22,73 @@ export const NOT_POPUP = 'not_popup'
 // The not_popup=1 query indicate current page is not opened by browser_action.
 // Because the browser_action can only open without any query params.
 export const popupURL = browser.runtime.getURL('popup.html') + `?${NOT_POPUP}=1`
+const managerPageURL = popupURL.split(/[?#]/, 1)[0]
+const RESTORE_SEARCH = 'restore_search'
+const hasManagerParameter = (parameter: string, url?: string) =>
+  typeof url === 'string' &&
+  url.split(/[?#]/, 1)[0] === managerPageURL &&
+  new URL(url).searchParams.has(parameter)
+const hasLegacyPrivateMarker = (url?: string) =>
+  hasManagerParameter('private_search', url)
+
+export const hasLegacyPrivateSearchContext = (
+  tab: Pick<chrome.tabs.Tab, 'url' | 'pendingUrl'>,
+) => hasLegacyPrivateMarker(tab.url) || hasLegacyPrivateMarker(tab.pendingUrl)
+
+export const hasRegularSearchContext = (
+  tab: Pick<chrome.tabs.Tab, 'url' | 'pendingUrl'>,
+) =>
+  hasManagerParameter(RESTORE_SEARCH, tab.url) ||
+  hasManagerParameter(RESTORE_SEARCH, tab.pendingUrl)
+
+const browserWindowId = async () => {
+  try {
+    return (await browser.windows.getCurrent()).id
+  } catch {
+    return undefined
+  }
+}
+
+export type ManagerSearchContext = 'regular' | 'private' | 'unclassified'
+
+export const getManagerSearchContext =
+  async (): Promise<ManagerSearchContext> => {
+    if (isSafari) return 'regular'
+    if (browser.extension?.inIncognitoContext) return 'private'
+    if (
+      typeof window !== 'undefined' &&
+      hasLegacyPrivateMarker(window.location.href)
+    )
+      return 'private'
+    try {
+      const context = await browser.runtime.sendMessage({
+        action: actions.getManagerSearchContext,
+        windowId: await browserWindowId(),
+      })
+      if (
+        context !== 'regular' &&
+        process.env.TARGET_BROWSER === 'chrome' &&
+        !browser.storage.session &&
+        new URLSearchParams(window.location.search).has(NOT_POPUP)
+      ) {
+        // Chrome versions without session storage keep the worker alive while
+        // this private manager document has an open runtime connection.
+        browser.runtime.connect({ name: 'private-manager-view' })
+      }
+      return context === 'regular' || context === 'unclassified'
+        ? context
+        : 'private'
+    } catch {
+      return 'private'
+    }
+  }
 
 const closeIfCurrentTabIsPopup = () => {
   if (
     typeof window !== 'undefined' &&
     /^(chrome|moz|safari-web)-extension:$/.test(window.location.protocol) &&
-    (!isSafari ||
-      (window.location.pathname.endsWith('/popup.html') &&
-        !new URLSearchParams(window.location.search).has(NOT_POPUP))) &&
-    window.location.href !== popupURL
+    (!isSafari || window.location.pathname.endsWith('/popup.html')) &&
+    !new URLSearchParams(window.location.search).has(NOT_POPUP)
   ) {
     window.close()
   }
@@ -283,26 +348,6 @@ const ungroupTabsInBrowser = async (tabIds) => {
   }
 }
 
-const hydrateTabsForGrouping = async (tabs) => {
-  return Promise.all(
-    tabs.map(async (tab) => {
-      const needsHydration =
-        typeof tab.windowId !== 'number' ||
-        typeof tab.index !== 'number' ||
-        typeof tab.groupId !== 'number'
-      if (!needsHydration) {
-        return tab
-      }
-      try {
-        const hydrated = await browser.tabs.get(tab.id)
-        return hydrated ? { ...tab, ...hydrated } : tab
-      } catch {
-        return tab
-      }
-    }),
-  )
-}
-
 const getSelectedGroupPlans = async (tabs) => {
   const tabsByWindowId = new Map()
   const windowIdsInOrder = []
@@ -361,12 +406,24 @@ export const createWindow = async (tabs) => {
   if (!tabs || tabs.length === 0) {
     return
   }
-  const hydratedTabs = await hydrateTabsForGrouping(tabs)
+  // Check every tab before creating or moving anything. The popup's selection
+  // may have changed since it last read the browser's tab state.
+  const hydratedTabs: chrome.tabs.Tab[] = await Promise.all(
+    tabs.map(({ id }) => browser.tabs.get(id)),
+  )
+  if (hydratedTabs.some((tab) => !tab))
+    throw new Error('A selected tab is unavailable')
+  const hint = getNewWindowMoveHint(hydratedTabs)
+  if (hint) throw new Error(hint)
   const { wholeGroupPlans, partialGroupTabIds } =
     await getSelectedGroupPlans(hydratedTabs)
-  const [firstTab, ...restTabs] = tabs
+  const [firstTab, ...restTabs] = hydratedTabs
   const tabId = firstTab.id
-  const win = await browser.windows.create({ tabId })
+  const win = await browser.windows.create(
+    firstTab.incognito ? { tabId, incognito: true } : { tabId },
+  )
+  if (firstTab.pinned && !win.tabs?.find((tab) => tab.id === tabId)?.pinned)
+    await browser.tabs.update(tabId, { pinned: true })
   await moveTabs(restTabs, win.id, -1)
   await ungroupTabsInBrowser(partialGroupTabIds)
   for (const plan of wholeGroupPlans) {
@@ -414,54 +471,17 @@ export const togglePinTabs = async (tabs) => {
   )
 }
 
-const focusOnLastFocusedWin = async () => {
-  log.debug('focusOnLastFocusedWin')
-  const windows = await browser.windows.getAll({ populate: true })
-  const lastFocusedWindowId = await getLastFocusedWindowId()
-  if (windows.find((win) => win.id === lastFocusedWindowId)) {
-    log.debug(
-      'focusOnLastFocusedWin focus on valid lastFocusedWindowId:',
-      lastFocusedWindowId,
-    )
-    return browser.windows.update(lastFocusedWindowId, { focused: true })
-  }
-  const win = windows.find((win) => !isSelfPopup(win))
-  if (win) {
-    log.debug(
-      'focusOnLastFocusedWin lastFocusedWindowId is invalid, focused on the first window',
-      { win, lastFocusedWindowId },
-    )
-    return browser.windows.update(win.id, { focused: true })
-  }
-  log.error(
-    'focusOnLastFocusedWin lastFocusedWindowId is invalid, and no active window to focus',
-  )
-}
-
-export const openOrTogglePopup = async () => {
-  if (isSafari) return browser.runtime.sendMessage({ action: 'TOGGLE-POPUP' })
-  log.debug('openOrTogglePopup')
-  const { _selfPopupActive } = await browser.storage.local.get({
-    _selfPopupActive: false,
+export const openOrTogglePopup = async () =>
+  browser.runtime.sendMessage({
+    action: actions.togglePopup,
+    windowId: isSafari ? undefined : await browserWindowId(),
   })
-  if (_selfPopupActive) {
-    return focusOnLastFocusedWin()
-  }
-  const windows = await browser.windows.getAll({ populate: true })
-  const win = windows.find(isSelfPopup)
-  log.debug('openOrTogglePopup win:', { win })
-  if (!win) {
-    return openPopup()
-  }
-  log.debug('openOrTogglePopup focus popup window:', { win })
-  browser.windows.update(win.id, { focused: true })
-}
 
 export const MAX_WIDTH = 1024
 export const MAX_HEIGHT = 768
 export const getInt = (number) => Math.floor(number)
 
-export const openPopup = async () => {
+export const openPopup = async (privateOrigin = true) => {
   log.debug('openPopup')
   const display = await browser.storage.local.get([
     'availHeight',
@@ -469,29 +489,46 @@ export const openPopup = async () => {
     'availTop',
     'availWidth',
   ])
-  browser.windows.create({
+  return browser.windows.create({
     ...getPopupWindowBounds(display),
-    url: popupURL,
+    url: managerURLForOrigin(privateOrigin),
     type: 'popup',
   })
 }
 
-export const openInNewTab = () => {
-  if (isSafari) return openFullTabManager()
-  browser.tabs.create({ url: popupURL })
-  closeIfCurrentTabIsPopup()
+export const openInNewTab = () => openFullTabManager()
+
+export type ManagerPanel = 'settings' | 'shortcuts'
+
+export const managerURLForOrigin = (
+  privateOrigin: boolean,
+  panel?: ManagerPanel,
+) => {
+  const url = new URL(popupURL)
+  // Only ordinary launches carry a durable marker. A private view and its
+  // browser-created copies have the same URL as an unclassified view.
+  if (!privateOrigin) url.searchParams.set(RESTORE_SEARCH, '1')
+  if (panel) url.searchParams.set('panel', panel)
+  return url.href
 }
 
-export const openFullTabManager = async (panel?: 'settings' | 'shortcuts') => {
-  const url = new URL(popupURL)
-  if (panel) url.searchParams.set('panel', panel)
-  await browser.tabs.create({ url: url.href })
+export const newManagerTab = (panel?: ManagerPanel, privateOrigin = true) =>
+  browser.tabs.create({ url: managerURLForOrigin(privateOrigin, panel) })
+
+export const openFullTabManager = async (panel?: ManagerPanel) => {
+  if (isSafari) await newManagerTab(panel)
+  else {
+    await browser.runtime.sendMessage({
+      action: actions.openInNewTab,
+      panel,
+      windowId: await browserWindowId(),
+    })
+  }
   closeIfCurrentTabIsPopup()
 }
 
 export const openURL = (url: string) => browser.tabs.create({ url })
 
-const managerPageURL = popupURL.split(/[?#]/, 1)[0]
 export const isSelfPopupTab = (tab) =>
   [tab.url, tab.pendingUrl].some(
     (value) =>
@@ -510,22 +547,63 @@ export const isSelfPopup = ({ type, tabs = [] }) => {
 
 export const notSelfPopup = (...args) => !isSelfPopup(...args)
 
-export const setLastFocusedWindowId = (
+let privateWindowFocus: number | null | undefined
+
+export const setLastFocusedWindowId = async (
   lastFocusedWindowId: number,
   windowLastFocusedAt: WindowTimestamps,
-) =>
-  browser.storage.local.set({
+  incognito = false,
+) => {
+  const session = browser.storage.session
+  privateWindowFocus = incognito ? lastFocusedWindowId : null
+  if (incognito) {
+    await session?.set({
+      [PRIVATE_WINDOW_FOCUS_KEY]: lastFocusedWindowId,
+      [PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY]: windowLastFocusedAt,
+    })
+    return setSelfPopupActive(false)
+  }
+  await session?.remove(PRIVATE_WINDOW_FOCUS_KEY)
+  return browser.storage.local.set({
     lastFocusedWindowId,
     _selfPopupActive: false,
     [WINDOW_LAST_FOCUSED_STORAGE_KEY]: windowLastFocusedAt,
   })
+}
 
 export const setSelfPopupActive = (_selfPopupActive) => {
   log.debug('setSelfPopupActive:', { _selfPopupActive })
   return browser.storage.local.set({ _selfPopupActive })
 }
 
-export const getLastFocusedWindowId = async () => {
+export const forgetPrivateWindowFocus = (windowId: number) => {
+  if (privateWindowFocus === windowId) privateWindowFocus = null
+}
+
+export const getLastFocusedWindowId = async ({ fromManager = false } = {}) => {
+  if (
+    fromManager &&
+    process.env.TARGET_BROWSER === 'chrome' &&
+    !browser.storage.session
+  ) {
+    try {
+      const id = await browser.runtime.sendMessage({
+        action: actions.getLastFocusedWindow,
+      })
+      if (typeof id === 'number' || id === null) return id
+    } catch {
+      // Use ordinary focus history if the background is unavailable.
+    }
+  }
+  if (typeof privateWindowFocus === 'number') return privateWindowFocus
+  const privateFocus =
+    privateWindowFocus === undefined
+      ? await browser.storage.session
+          ?.get(PRIVATE_WINDOW_FOCUS_KEY)
+          .catch(() => undefined)
+      : undefined
+  const privateWindowId = privateFocus?.[PRIVATE_WINDOW_FOCUS_KEY]
+  if (typeof privateWindowId === 'number') return privateWindowId
   try {
     const { lastFocusedWindowId } = await browser.storage.local.get({
       lastFocusedWindowId: null,

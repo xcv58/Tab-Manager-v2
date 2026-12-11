@@ -14,6 +14,10 @@ export const getTabMoveDestinationHint = (
   }
 }
 
+export const getNewWindowMoveHint = (
+  tabs: readonly { incognito?: boolean }[],
+) => (tabs.length ? getTabMoveDestinationHint(tabs[0], tabs) : undefined)
+
 export const getTabInsertIndex = (
   tabs: Array<{ pinned?: boolean }>,
   tab: { pinned?: boolean },

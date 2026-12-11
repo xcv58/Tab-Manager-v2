@@ -1,7 +1,11 @@
 import { getTabLabel } from 'libs/windowLabel'
 import { MutableRefObject } from 'react'
 import { makeAutoObservable, observable } from 'mobx'
-import { browser } from 'libs'
+import {
+  browser,
+  getManagerSearchContext,
+  type ManagerSearchContext,
+} from 'libs'
 import { isPopupMode } from 'libs/popupMode'
 import Store from 'stores'
 import log from 'libs/log'
@@ -70,9 +74,34 @@ export default class SearchStore {
   }
 
   init = async () => {
-    if (this.store.userStore.preserveSearch) {
+    this.searchContext = await getManagerSearchContext()
+    const pendingSearch = { ...this.pendingSearch }
+    this.pendingSearch = {}
+    if (this.searchContext !== 'regular') return
+
+    if (!this.store.userStore.preserveSearch) delete pendingSearch.query
+    if (Object.keys(pendingSearch).length)
+      void browser.storage.local.set(pendingSearch)
+    if (
+      this.store.userStore.preserveSearch &&
+      !this.hasEditedSearch &&
+      !this.query
+    ) {
       const { query } = await browser.storage.local.get({ query: this.query })
-      this.search(query)
+      if (!this.hasEditedSearch) this.search(query)
+    }
+  }
+
+  searchContext: ManagerSearchContext | null = null
+  // The first keystrokes can arrive while the background identifies this view.
+  private pendingSearch: { query?: string; lastCommand?: string } = {}
+  private hasEditedSearch = false
+
+  private persistSearch = (entry: typeof this.pendingSearch) => {
+    if (this.searchContext === null) {
+      Object.assign(this.pendingSearch, entry)
+    } else if (this.searchContext === 'regular') {
+      void browser.storage.local.set(entry)
     }
   }
 
@@ -301,18 +330,17 @@ export default class SearchStore {
     // changes. Waiting for the debounced update would leave a window where
     // results for the previous query could still be committed.
     this.historySearchVersion += 1
+    this.hasEditedSearch = true
     this.query = query
     if (!this.isCommand) {
       this.refreshHistoryAfterCommand = false
       this.updateQuery()
       this.updateTabQuery()
-      if (this.store.userStore.preserveSearch) {
-        browser.storage.local.set({ query })
-      }
+      if (this.store.userStore.preserveSearch) this.persistSearch({ query })
     } else {
       this.updateQuery.cancel()
       this.updateTabQuery.cancel()
-      browser.storage.local.set({ lastCommand: query.slice(1) })
+      this.persistSearch({ lastCommand: query.slice(1) })
     }
   }
 

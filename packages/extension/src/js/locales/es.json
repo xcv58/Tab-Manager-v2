@@ -1,4 +1,6 @@
 {
+  "Saved searches are off in this view.": "Las búsquedas guardadas están desactivadas en esta vista.",
+  "Reopen with saved searches": "Volver a abrir con búsquedas guardadas",
   "Settings": "Configuración",
   "Appearance": "Apariencia",
   "Choose colors, contrast, and reading size. Changes apply immediately.": "Ajusta los colores, el contraste y el tamaño del texto. Los cambios se aplican al instante.",
@@ -736,6 +738,8 @@
   "This window is unavailable in this Safari profile.": "Esta ventana no está disponible en el perfil actual de Safari.",
   "This tab action is unavailable in Safari.": "Esta acción para pestañas no está disponible en Safari.",
   "Moving tabs is unavailable in Safari.": "Safari no permite mover pestañas con Tab Manager.",
+  "Private": "Privada",
+  "Private window": "Ventana privada",
   "Private windows are excluded.": "Las ventanas privadas están excluidas.",
   "Changing window layout is unavailable in Safari.": "Safari no permite cambiar la disposición de las ventanas.",
   "Moving tabs to new windows is unavailable in Safari.": "Safari no permite mover pestañas a ventanas nuevas con Tab Manager.",

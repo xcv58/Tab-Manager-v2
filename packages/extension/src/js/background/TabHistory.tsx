@@ -1,5 +1,6 @@
 import {
   activateTab,
+  forgetPrivateWindowFocus,
   setLastFocusedWindowId,
   browser,
   isSelfPopup,
@@ -10,16 +11,68 @@ import actions from 'libs/actions'
 import { isSafari } from 'libs/browserCapabilities'
 import log from 'libs/log'
 import {
+  PRIVATE_WINDOW_FOCUS_KEY,
+  PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
+  PRIVATE_WINDOW_LAST_USED_STORAGE_KEY,
+  SESSION_TAB_HISTORY_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
+  WINDOW_LAST_USED_STORAGE_KEY,
+  mergeRecentTabHistory,
   nextWindowTimestamp,
   normalizeWindowTimestamps,
 } from 'libs/windowRecency'
 
 const STORAGE_KEY = 'tabHistory'
+const MAX_HISTORY = 100
 
 type HistoryEntry = {
   tabId: number
   windowId: number
+  incognito?: boolean
+}
+
+const localFocusDefaults = {
+  lastFocusedWindowId: null as number | null,
+  [WINDOW_LAST_FOCUSED_STORAGE_KEY]: {},
+}
+
+const removeLocalWindowFocus = async (
+  data: typeof localFocusDefaults,
+  windowIds: ReadonlySet<number>,
+) => {
+  const timestamps = normalizeWindowTimestamps(
+    data[WINDOW_LAST_FOCUSED_STORAGE_KEY],
+  )
+  const retained = Object.fromEntries(
+    Object.entries(timestamps).filter(([id]) => !windowIds.has(Number(id))),
+  )
+  await Promise.all([
+    Object.keys(retained).length !== Object.keys(timestamps).length
+      ? browser.storage.local.set({
+          [WINDOW_LAST_FOCUSED_STORAGE_KEY]: retained,
+        })
+      : undefined,
+    data.lastFocusedWindowId != null && windowIds.has(data.lastFocusedWindowId)
+      ? browser.storage.local.remove('lastFocusedWindowId')
+      : undefined,
+  ])
+}
+
+const getAvailableTabs = (windows: chrome.windows.Window[]) => {
+  const available = new Map<number, HistoryEntry>()
+  for (const win of windows) {
+    if (win.id == null || isSelfPopup(win)) continue
+    for (const tab of win.tabs || []) {
+      if (tab.id != null && !isSelfPopupTab(tab)) {
+        available.set(tab.id, {
+          tabId: tab.id,
+          windowId: tab.windowId ?? win.id,
+          ...(win.incognito || tab.incognito ? { incognito: true } : {}),
+        })
+      }
+    }
+  }
+  return available
 }
 
 export default class TabHistory {
@@ -38,15 +91,16 @@ export default class TabHistory {
     this.actionMap = {
       [actions.lastActiveTab]: this.activateTab,
     }
-    this.initialization = this.init()
+    void this.init()
   }
 
   tabHistory: HistoryEntry[] = []
 
-  private initialization: Promise<void>
+  private initialization?: Promise<void>
 
   private activationTail: Promise<unknown> = Promise.resolve()
   private observationTail: Promise<unknown> = Promise.resolve()
+  private saveTail: Promise<void> = Promise.resolve()
   private prunedWindowFocusHistory = false
   private cycle: {
     entries: HistoryEntry[]
@@ -56,10 +110,45 @@ export default class TabHistory {
   } | null = null
 
   private observe = (operation: () => Promise<void>) => {
-    const observation = this.observationTail.then(operation)
+    const observation = this.observationTail.then(async () => {
+      await this.init()
+      return operation()
+    })
     this.observationTail = observation.catch(() => {})
     return observation
   }
+
+  saveWindowLastUsed = (timestamps: unknown, incognito = false, prune = false) =>
+    this.observe(async () => {
+      const storage = incognito ? browser.storage.session : browser.storage.local
+      if (!storage) return
+      const key = incognito
+        ? PRIVATE_WINDOW_LAST_USED_STORAGE_KEY
+        : WINDOW_LAST_USED_STORAGE_KEY
+      const liveWindowIds = prune
+        ? new Set(
+            (await browser.windows.getAll()).flatMap((win) =>
+              win.id != null && Boolean(win.incognito) === incognito
+                ? [win.id]
+                : [],
+            ),
+          )
+        : undefined
+      const data = await storage.get({ [key]: {} })
+      const current = normalizeWindowTimestamps(data[key])
+      const retained = normalizeWindowTimestamps(current, liveWindowIds)
+      let changed = Object.keys(retained).length !== Object.keys(current).length
+      // A manager can submit a view of storage that predates another view's
+      // activity. Merge timestamps and use the browser's window list to prune.
+      for (const [id, timestamp] of Object.entries(
+        normalizeWindowTimestamps(timestamps, liveWindowIds),
+      )) {
+        if ((retained[id] ?? 0) >= timestamp) continue
+        retained[id] = timestamp
+        changed = true
+      }
+      if (changed) await storage.set({ [key]: retained })
+    })
 
   // Safari can omit an activation event when creating an already-active tab.
   private onCreated = (tab) =>
@@ -88,11 +177,15 @@ export default class TabHistory {
     this.observe(async () => {
       const windows = await browser.windows.getAll({ populate: true })
       const current = windows.find((win) => win.focused)
-      if (!current || isSelfPopup(current)) return
+      if (current?.id == null || isSelfPopup(current)) return
       const active = current.tabs?.find((tab) => tab.active)
-      if (!active || isSelfPopupTab(active)) return
-      this.add({ tabId: active.id, windowId: current.id })
-      await this.persistWindowFocus(current.id, Date.now()).catch((error) => {
+      if (active?.id == null || isSelfPopupTab(active)) return
+      this.add({
+        tabId: active.id,
+        windowId: current.id,
+        incognito: current.incognito,
+      })
+      await this.persistWindowFocus(current, Date.now()).catch((error) => {
         log.warn('Could not remember the focused Safari window', error)
       })
     })
@@ -100,52 +193,146 @@ export default class TabHistory {
   // Flag to indicate if history has been loaded from storage
   loaded = false
 
-  init = async () => {
+  init = () => {
+    if (!this.initialization && !this.loaded) {
+      this.initialization = this.restore().finally(() => {
+        this.initialization = undefined
+      })
+    }
+    return this.initialization ?? Promise.resolve()
+  }
+
+  private restore = async () => {
     try {
-      const data = await browser.storage.local.get({ [STORAGE_KEY]: [] })
-      if (this.tabHistory.length === 0) {
-        const stored = data[STORAGE_KEY]
-        this.tabHistory = Array.isArray(stored)
-          ? stored
-              .filter(
-                (entry) =>
-                  entry &&
-                  Number.isInteger(entry.tabId) &&
-                  Number.isInteger(entry.windowId),
-              )
-              .map(({ tabId, windowId }) => ({ tabId, windowId }))
-          : []
+      const [data, session] = await Promise.all([
+        browser.storage.local.get({
+          [STORAGE_KEY]: [],
+          [WINDOW_LAST_USED_STORAGE_KEY]: {},
+          ...localFocusDefaults,
+        }),
+        browser.storage.session?.get(SESSION_TAB_HISTORY_KEY),
+      ])
+      const stored: HistoryEntry[] = Array.isArray(data[STORAGE_KEY])
+        ? data[STORAGE_KEY]
+        : []
+      const sessionHistory: HistoryEntry[] | undefined =
+        session?.[SESSION_TAB_HISTORY_KEY]
+      const restore = Array.isArray(sessionHistory)
+        ? mergeRecentTabHistory(stored, sessionHistory)
+        : stored
+      let refreshStorage = this.tabHistory.length > 0
+      const restoreTabs = restore.length > 0 || stored.length > 0
+      const savedFocusIds = Object.keys(
+        normalizeWindowTimestamps(data[WINDOW_LAST_FOCUSED_STORAGE_KEY]),
+      ).map(Number)
+      if (data.lastFocusedWindowId != null)
+        savedFocusIds.push(data.lastFocusedWindowId)
+      const savedLastUsed = normalizeWindowTimestamps(
+        data[WINDOW_LAST_USED_STORAGE_KEY],
+      )
+      const lastUsedCount = Object.keys(savedLastUsed).length
+      if (restoreTabs || savedFocusIds.length || lastUsedCount) {
+        const windows = await browser.windows.getAll({ populate: restoreTabs })
+        const regularIds = new Set(
+          windows.flatMap((win) =>
+            win.incognito || win.id == null ? [] : [win.id],
+          ),
+        )
+        if (savedFocusIds.length) {
+          const staleIds = new Set(
+            savedFocusIds.filter((id) => !regularIds.has(id)),
+          )
+          if (staleIds.size) await removeLocalWindowFocus(data, staleIds)
+          this.prunedWindowFocusHistory = true
+        }
+        if (lastUsedCount) {
+          const staleEntries = Object.entries(savedLastUsed).filter(
+            ([id]) => !regularIds.has(Number(id)),
+          )
+          if (staleEntries.length) {
+            const latest = await browser.storage.local.get({
+              [WINDOW_LAST_USED_STORAGE_KEY]: {},
+            })
+            const current = normalizeWindowTimestamps(
+              latest[WINDOW_LAST_USED_STORAGE_KEY],
+            )
+            let changed = false
+            // Only remove unchanged entries from the snapshot we classified.
+            // Renderer writes wait for startup migration via observe().
+            for (const [id, timestamp] of staleEntries) {
+              if (current[id] !== timestamp) continue
+              delete current[id]
+              changed = true
+            }
+            if (changed)
+              await browser.storage.local.set({
+                [WINDOW_LAST_USED_STORAGE_KEY]: current,
+              })
+          }
+        }
+        if (restoreTabs) {
+          const available = getAvailableTabs(windows)
+          refreshStorage ||= this.tabHistory.length > 0
+          // Live metadata classifies legacy IDs. Activations observed while
+          // restoration was unavailable belong at the end of the history.
+          const entries = mergeRecentTabHistory(restore, this.tabHistory)
+          this.tabHistory = [...new Set(entries.map((entry) => entry?.tabId))]
+            .map((id) => available.get(id))
+            .filter((entry): entry is HistoryEntry => Boolean(entry))
+          refreshStorage ||=
+            stored.length !==
+              this.tabHistory.filter((entry) => !entry.incognito).length ||
+            stored.some(
+              (entry) =>
+                !available.has(entry?.tabId) ||
+                available.get(entry.tabId)?.incognito,
+            ) ||
+            Array.isArray(sessionHistory)
+        }
       }
       this.loaded = true
-      log.debug('TabHistory loaded from storage:', this.tabHistory)
-    } catch (e) {
-      log.error('Failed to load TabHistory from storage:', e)
-      this.loaded = true
+      if (refreshStorage) await this.save()
+    } catch (error) {
+      // Leave saved history intact. The next observation or shortcut retries
+      // the read before it can write any newly observed tabs.
+      log.error('Failed to load TabHistory from storage:', error)
     }
   }
 
-  save = async () => {
-    if (!this.loaded) {
-      return
-    }
-    try {
-      // Limit history size to prevent storage quota issues (optional, but good practice)
-      const MAX_HISTORY = 100
-      const historyToSave = this.tabHistory.slice(-MAX_HISTORY)
-      await browser.storage.local.set({ [STORAGE_KEY]: historyToSave })
-    } catch (e) {
-      log.error('Failed to save TabHistory to storage:', e)
-    }
+  save = () => {
+    if (!this.loaded) return
+    const recent = this.tabHistory.slice(-MAX_HISTORY)
+    const regular = this.tabHistory
+      .filter((entry) => !entry.incognito)
+      .slice(-MAX_HISTORY)
+    this.saveTail = this.saveTail
+      .then(async () => {
+        const session = browser.storage.session
+        await Promise.all([
+          browser.storage.local.set({ [STORAGE_KEY]: regular }),
+          recent.some((entry) => entry.incognito)
+            ? session?.set({ [SESSION_TAB_HISTORY_KEY]: recent })
+            : session?.remove(SESSION_TAB_HISTORY_KEY),
+        ])
+      })
+      .catch((error) =>
+        log.error('Failed to save TabHistory to storage:', error),
+      )
+    return this.saveTail
   }
 
-  add = ({ tabId, windowId }) => {
+  add = ({ tabId, windowId, incognito }: HistoryEntry) => {
     if (!tabId || windowId === -1) {
       return
     }
     this.remove(tabId, false) // pass false to avoid double save
     // Cycling needs IDs only. Keep the live history order/capacity intact while
     // avoiding retained URLs, titles, favicon data and other tab metadata.
-    this.tabHistory.push({ tabId, windowId })
+    this.tabHistory.push({
+      tabId,
+      windowId,
+      ...(incognito ? { incognito } : {}),
+    })
     this.save()
   }
 
@@ -170,16 +357,10 @@ export default class TabHistory {
   }
 
   private activateNextTab = async (requestedAt: number) => {
-    await this.initialization
     await this.observationTail
+    await this.init()
     const windows = await browser.windows.getAll({ populate: true })
-    const available = new Map<number, HistoryEntry>()
-    for (const win of windows) {
-      if (isSelfPopup(win)) continue
-      for (const tab of win.tabs || [])
-        if (!isSelfPopupTab(tab))
-          available.set(tab.id, { tabId: tab.id, windowId: win.id })
-    }
+    const available = getAvailableTabs(windows)
     this.tabHistory = this.tabHistory
       .filter((entry) => available.has(entry.tabId))
       .map((entry) => available.get(entry.tabId)!)
@@ -236,7 +417,7 @@ export default class TabHistory {
         this.remove(tabId)
         return
       }
-      this.add({ tabId, windowId })
+      this.add({ tabId, windowId, incognito: tab.incognito })
     } catch (e) {
       // Tab might not exist anymore.
       log.warn('Failed to get tab info in onActivated:', e)
@@ -250,7 +431,26 @@ export default class TabHistory {
     return normalizeWindowTimestamps(stored[WINDOW_LAST_FOCUSED_STORAGE_KEY])
   }
 
-  private persistWindowFocus = async (windowId: number, focusedAt: number) => {
+  private persistWindowFocus = async (
+    window: chrome.windows.Window,
+    focusedAt: number,
+  ) => {
+    const { id: windowId, incognito } = window
+    if (windowId == null) return
+    if (incognito) {
+      // This also handles a private window that was not visible at startup.
+      const local = await browser.storage.local.get(localFocusDefaults)
+      await removeLocalWindowFocus(local, new Set([windowId]))
+      const stored = await browser.storage.session
+        ?.get(PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY)
+        .catch(() => undefined)
+      const timestamps = normalizeWindowTimestamps(
+        stored?.[PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY],
+      )
+      timestamps[windowId] = nextWindowTimestamp(timestamps, focusedAt)
+      await setLastFocusedWindowId(windowId, timestamps, true)
+      return
+    }
     const timestamps = await this.readWindowFocusHistory()
     if (!this.prunedWindowFocusHistory) {
       // A browser shutdown can leave window IDs from the previous session.
@@ -258,7 +458,9 @@ export default class TabHistory {
         ? await browser.windows.getAll().catch(() => null)
         : []
       if (windows) {
-        const liveIds = new Set(windows.map((win) => win.id))
+        const liveIds = new Set(
+          windows.filter((win) => !win.incognito).map((win) => win.id),
+        )
         for (const id of Object.keys(timestamps)) {
           if (!liveIds.has(Number(id))) delete timestamps[id]
         }
@@ -271,12 +473,29 @@ export default class TabHistory {
 
   private onWindowRemoved = (windowId: number) =>
     this.observe(async () => {
-      const timestamps = await this.readWindowFocusHistory()
-      if (timestamps[windowId] === undefined) return
-      delete timestamps[windowId]
-      await browser.storage.local.set({
-        [WINDOW_LAST_FOCUSED_STORAGE_KEY]: timestamps,
-      })
+      forgetPrivateWindowFocus(windowId)
+      const session = browser.storage.session
+      const focus = await session
+        ?.get([
+          PRIVATE_WINDOW_FOCUS_KEY,
+          PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
+        ])
+        .catch(() => undefined)
+      if (focus?.[PRIVATE_WINDOW_FOCUS_KEY] === windowId)
+        await session.remove(PRIVATE_WINDOW_FOCUS_KEY)
+      const privateTimestamps = normalizeWindowTimestamps(
+        focus?.[PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY],
+      )
+      if (windowId in privateTimestamps) {
+        delete privateTimestamps[windowId]
+        await session.set({
+          [PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY]: privateTimestamps,
+        })
+      }
+      await removeLocalWindowFocus(
+        await browser.storage.local.get(localFocusDefaults),
+        new Set([windowId]),
+      )
     })
 
   onFocusChanged = (windowId: number) => {
@@ -306,17 +525,17 @@ export default class TabHistory {
         })
         return setSelfPopupActive(true)
       }
-      log.debug('onFocusChanged record the window', {
-        windowId,
-        tab,
-        isPopupWindow,
-      })
-      if (!isSelfPopupTab(tab)) this.add({ tabId: tab.id, windowId })
-      await this.persistWindowFocus(windowId, focusedAt)
+      if (!isSelfPopupTab(tab))
+        this.add({
+          tabId: tab.id,
+          windowId,
+          incognito: win.incognito || tab.incognito,
+        })
+      await this.persistWindowFocus(win, focusedAt)
     } catch (e) {
       log.warn('Error in onFocusChanged:', e)
     }
   }
 
-  onRemoved = async (tabId) => this.remove(tabId)
+  onRemoved = (tabId: number) => this.observe(async () => this.remove(tabId))
 }

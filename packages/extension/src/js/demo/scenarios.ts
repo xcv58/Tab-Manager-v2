@@ -77,8 +77,8 @@ export const demoScenarios: ReadonlyArray<DemoScenario> = [
     label: 'Duplicate cleanup',
     title: 'Duplicates across windows',
     description:
-      'Repeated URLs and hash variants across pinned tabs and groups.',
-    hint: 'Search “Jenny”, inspect duplicate markers, then use “Close duplicate tabs” in the toolbar. Select matching tabs to try bulk actions across windows.',
+      'Repeated URLs and hash variants across regular and private sample windows.',
+    hint: 'Search “Jenny” and try “Close duplicate tabs”. Each browsing mode keeps its own copy. Select private tabs and press Shift+N to move them to a new private window.',
     category: 'Workflow',
     tabCount: 24,
     windowCount: 3,

@@ -1,4 +1,6 @@
 {
+  "Saved searches are off in this view.": "このビューでは検索内容の保存が無効です。",
+  "Reopen with saved searches": "保存した検索内容を復元して開き直す",
   "Settings": "設定",
   "Appearance": "外観",
   "Choose colors, contrast, and reading size. Changes apply immediately.": "色、コントラスト、文字サイズを調整できます。変更はすぐに反映されます。",
@@ -705,6 +707,8 @@
   "This window is unavailable in this Safari profile.": "この Safari プロファイルでは、このウィンドウを使えません。",
   "This tab action is unavailable in Safari.": "Safari ではこのタブ操作を使えません。",
   "Moving tabs is unavailable in Safari.": "Safari では Tab Manager からタブを移動できません。",
+  "Private": "プライベート",
+  "Private window": "プライベートウィンドウ",
   "Private windows are excluded.": "プライベートウィンドウは対象外です。",
   "Changing window layout is unavailable in Safari.": "Safari ではウィンドウの配置を変更できません。",
   "Moving tabs to new windows is unavailable in Safari.": "Safari では Tab Manager からタブを新しいウィンドウに移動できません。",
