@@ -88,7 +88,6 @@ const SearchTabMenu = observer(function SearchTabMenu() {
 
 const SEARCH_PLACEHOLDER = 'Search tabs or URLs'
 const SEARCH_HINT = '/ search · > commands'
-const LISTBOX_MARGIN_TOP = 4
 
 const commandFilter = (options, { inputValue }) => {
   return filterCommandOptions(options, inputValue.slice(1).trim())
@@ -423,7 +422,8 @@ type Props = {
   showResultMenu?: boolean
 }
 
-const LISTBOX_PADDING = 8
+const LISTBOX_PADDING_TOP = 4
+const LISTBOX_PADDING_BOTTOM = 8
 
 export const getAutocompleteListHeight = ({
   itemCount,
@@ -438,9 +438,9 @@ export const getAutocompleteListHeight = ({
     return 0
   }
 
-  const naturalHeight =
-    Math.min(20, itemCount) * tabHeight + 2 * LISTBOX_PADDING
-  const minimumHeight = tabHeight + 2 * LISTBOX_PADDING
+  const verticalPadding = LISTBOX_PADDING_TOP + LISTBOX_PADDING_BOTTOM
+  const naturalHeight = Math.min(20, itemCount) * tabHeight + verticalPadding
+  const minimumHeight = tabHeight + verticalPadding
   const cappedHeight = Math.min(naturalHeight, maxHeight)
 
   if (Number.isFinite(maxHeight)) {
@@ -497,7 +497,7 @@ const SearchResultRow = ({
       {...menuProps}
       style={{
         ...style,
-        top: Number(style.top) + LISTBOX_PADDING,
+        top: Number(style.top) + LISTBOX_PADDING_TOP,
         margin: 0,
         padding: 0,
         listStyle: 'none',
@@ -762,8 +762,7 @@ const AutocompleteSearch = observer((props: Props) => {
       }
 
       const rect = rootRef.current.getBoundingClientRect()
-      const nextHeight =
-        window.innerHeight - rect.bottom - bottomInset - LISTBOX_MARGIN_TOP
+      const nextHeight = window.innerHeight - rect.bottom - bottomInset
 
       setAvailableListHeight(Math.max(0, nextHeight))
     }
@@ -962,14 +961,13 @@ const AutocompleteSearch = observer((props: Props) => {
             left: 0,
             right: 0,
             zIndex: 1300,
-            marginTop: LISTBOX_MARGIN_TOP,
             backgroundColor: theme.palette.background.paper,
             color: theme.palette.text.primary,
             border:
               theme.mode === 'dark'
                 ? `1px solid ${theme.palette.divider}`
                 : undefined,
-            borderRadius: 4,
+            borderRadius: '0 0 4px 4px',
             boxShadow:
               '0 5px 5px -3px rgba(0,0,0,0.2), 0 8px 10px 1px rgba(0,0,0,0.14), 0 3px 14px 2px rgba(0,0,0,0.12)',
           }}
