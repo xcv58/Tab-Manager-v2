@@ -950,6 +950,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let visible = false
     let inView = false
     let suspending = false
+    let pendingAutoplay = false
+    let settlingFragment = Boolean(window.location.hash)
 
     function updateControls() {
       const quiet = video.muted || video.volume === 0
@@ -994,8 +996,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (focusPlayer) video.focus({ preventScroll: true })
       if (manual && !inPictureInPicture()) revealVideo()
       // The native controls remain usable if the browser blocks autoplay.
+      pendingAutoplay = mode === 'auto'
       video.play().catch((error) => {
-        if (error.name === 'AbortError' || !video.paused) return
+        if (!video.paused) return
+        pendingAutoplay = false
+        if (error.name === 'AbortError') return
         mode = 'paused'
         if (error.name !== 'NotAllowedError') showPoster(true)
         else if (!manual && !video.currentTime) showPoster(false)
@@ -1004,8 +1009,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function syncPlayback() {
       if (inPictureInPicture()) return
-      const automatic = mode === 'auto'
-      if (pageCovered() || !visible || (automatic && prefersManual())) {
+      const blockAutoplay =
+        mode === 'auto' && (settlingFragment || prefersManual())
+      if (pageCovered() || !visible || blockAutoplay) {
         if (!video.paused) {
           suspending = true
           video.pause()
@@ -1016,7 +1022,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     video.addEventListener('play', () => {
-      if (mode === 'paused') mode = 'playing'
+      // Native Play is a manual start even after a temporary automatic pause.
+      if (!pendingAutoplay && !video.paused) mode = 'playing'
+      pendingAutoplay = false
       // Native Play can still be reached below the observer's stop threshold.
       if (!video.paused && !inPictureInPicture()) {
         if (pageCovered()) syncPlayback()
@@ -1060,6 +1068,29 @@ document.addEventListener('DOMContentLoaded', () => {
     video.addEventListener('webkitpresentationmodechanged', syncPlayback)
     reducedMotion.addEventListener('change', syncPlayback)
     navigator.connection?.addEventListener('change', syncPlayback)
+
+    // A direct link can scroll through the intro on the way to another section.
+    // Wait for the initial scroll to settle before requesting the MP4.
+    if (settlingFragment) {
+      let timer
+      function waitForScrollEnd() {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          window.removeEventListener('scroll', waitForScrollEnd)
+          settlingFragment = false
+          syncPlayback()
+        }, 150)
+      }
+      window.addEventListener(
+        'load',
+        () => {
+          window.addEventListener('scroll', waitForScrollEnd)
+          waitForScrollEnd()
+        },
+        { once: true },
+      )
+    }
+
     // Separate start and stop thresholds avoid flickering at the viewport edge.
     const observer = new IntersectionObserver(
       (entries) => {
