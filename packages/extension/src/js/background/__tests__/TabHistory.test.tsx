@@ -117,6 +117,10 @@ describe('TabHistory.onFocusChanged', () => {
           ? { windowLastFocusedAt }
           : { tabHistory: [] },
       )
+    const save = jest.mocked(browser.storage.local.set)
+    save.mockImplementationOnce(async (data) => {
+      windowLastFocusedAt = data.windowLastFocusedAt
+    })
     jest
       .mocked(setLastFocusedWindowId)
       .mockImplementation(async (_id, timestamps) => {
@@ -127,6 +131,7 @@ describe('TabHistory.onFocusChanged', () => {
       const history = new TabHistory()
       await Promise.all([history.onFocusChanged(1), history.onFocusChanged(2)])
 
+      expect(save).toHaveBeenCalledWith({ windowLastFocusedAt: { 2: 100 } })
       expect(setLastFocusedWindowId).toHaveBeenNthCalledWith(1, 1, {
         1: 200,
         2: 100,
