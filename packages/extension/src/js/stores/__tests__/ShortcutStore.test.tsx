@@ -341,9 +341,9 @@ describe('ShortcutStore.stopCallback', () => {
 
 describe('ShortcutStore selected-tab moves', () => {
   const setup = () => {
-    const source = { id: 1, incognito: false }
+    const source = { id: 1, incognito: false, groupId: -1 }
     const win = { id: 7, canDrop: true, incognito: false }
-    const target = { id: 9, win }
+    const target = { id: 9, win, groupId: -1 }
     const store = {
       tabStore: { selection: new Map([[source.id, source]]) },
       focusStore: { focusedWindow: win, focusedTab: target },

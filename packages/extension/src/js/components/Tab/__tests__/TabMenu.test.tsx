@@ -14,7 +14,6 @@ describe('TabMenu', () => {
       focusStore: { focus: jest.fn() },
     } as any)
     store.dragStore = new DragStore(store)
-    store.dragStore.moveSelectedTabsRelativeToTab = jest.fn()
     jest.spyOn(StoreHook, 'useStore').mockReturnValue(store)
   })
 
@@ -67,6 +66,9 @@ describe('TabMenu', () => {
     'allows relative moves only when a private selection matches the destination (%s)',
     (incognito) => {
       const store = StoreHook.useStore()
+      // Assert on the original mock before MobX wraps the assigned function.
+      const move = jest.fn()
+      store.dragStore.moveSelectedTabsRelativeToTab = move
       store.tabStore.selection.set(1, { id: 1, incognito: true } as any)
       render(
         <TabMenu
@@ -85,9 +87,7 @@ describe('TabMenu', () => {
           fireEvent.click(item)
         }
       }
-      expect(
-        store.dragStore.moveSelectedTabsRelativeToTab,
-      ).not.toHaveBeenCalled()
+      expect(move).not.toHaveBeenCalled()
     },
   )
 
