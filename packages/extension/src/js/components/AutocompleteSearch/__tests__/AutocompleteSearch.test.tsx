@@ -566,7 +566,7 @@ describe('AutocompleteSearch', () => {
     })
 
     const virtualList = await screen.findByTestId('virtual-list')
-    expect(virtualList).toHaveStyle('height: 52px')
+    expect(virtualList).toHaveStyle('height: 56px')
 
     HTMLDivElement.prototype.getBoundingClientRect =
       originalGetBoundingClientRect
