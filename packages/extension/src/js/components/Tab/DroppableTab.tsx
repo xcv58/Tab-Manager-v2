@@ -174,6 +174,13 @@ export default observer((props: TabProps) => {
     !(grouped && dragStore.movingWholeGroups) &&
     (!boundary || boundary.split)
   const previewInto = active && !rejected && dropPosition === 'into'
+  // Keep the line between adjacent rows. At the outer edges it needs to
+  // sit inside the target so the window's overflow doesn't clip it.
+  const rows = rowTarget ? tab.win.rows : undefined
+  const edgeRow =
+    dropPosition === 'before' ? rows?.[0] : rows?.[rows.length - 1]
+  const betweenRows =
+    !!edgeRow && (edgeRow.kind !== 'tab' || edgeRow.tabId !== tab.id)
   return (
     <div
       ref={setDropRef}
@@ -206,11 +213,14 @@ export default observer((props: TabProps) => {
         />
       )}
       {rowTarget && dropPosition === 'before' && (
-        <DropIndicator position="before" />
+        <DropIndicator position="before" betweenRows={betweenRows} />
       )}
       <Tab {...props} />
       {(groupEnd || pinEnd || (rowTarget && dropPosition === 'after')) && (
-        <DropIndicator position="after" />
+        <DropIndicator
+          position="after"
+          betweenRows={betweenRows && !groupEnd && !pinEnd}
+        />
       )}
     </div>
   )
