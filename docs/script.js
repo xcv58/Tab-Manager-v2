@@ -857,6 +857,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const gallery = setupGallery()
+  const syncIntroPlayback = setupIntro()
 
   function getLightboxSkin() {
     return getResolvedTheme()
@@ -872,15 +873,21 @@ document.addEventListener('DOMContentLoaded', () => {
       loop: true,
       autoplayVideos: false,
       skin: getLightboxSkin(),
+      // destroy() clears event listeners before the close animation finishes
+      // during a theme or language refresh. This callback survives the refresh.
+      onClose() {
+        gallery?.focusCurrent()
+        syncIntroPlayback?.()
+      },
     })
     viewer.on('open', () => {
+      syncIntroPlayback?.()
       document.getElementById('glightbox-body')?.focus({ preventScroll: true })
     })
     // Escape can close the viewer before the slide animation finishes.
     viewer.on('slide_before_change', ({ current }) =>
       gallery?.show(current.index),
     )
-    viewer.on('close', () => gallery?.focusCurrent())
     return viewer
   }
 
@@ -932,6 +939,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const prefersManual = () =>
       reducedMotion.matches || navigator.connection?.saveData
+    const inPictureInPicture = () =>
+      document.pictureInPictureElement === video ||
+      video.webkitPresentationMode === 'picture-in-picture'
+    const pageCovered = () =>
+      document.hidden || body.classList.contains('glightbox-open')
 
     // Distinguish a viewer's pause from a temporary pause while offscreen.
     let mode = 'auto'
@@ -960,6 +972,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (restoreFocus) link.focus({ preventScroll: true })
     }
 
+    function revealVideo() {
+      const bounds = video.getBoundingClientRect()
+      if (bounds.bottom > window.innerHeight || bounds.top < 0) {
+        video.scrollIntoView({ block: 'center', behavior: 'instant' })
+      }
+    }
+
     function play(manual) {
       if (manual) mode = 'playing'
       const focusPlayer =
@@ -973,12 +992,7 @@ document.addEventListener('DOMContentLoaded', () => {
       video.hidden = false
       controls.hidden = false
       if (focusPlayer) video.focus({ preventScroll: true })
-      if (manual) {
-        const bounds = video.getBoundingClientRect()
-        if (bounds.bottom > window.innerHeight || bounds.top < 0) {
-          video.scrollIntoView({ block: 'center', behavior: 'instant' })
-        }
-      }
+      if (manual && !inPictureInPicture()) revealVideo()
       // The native controls remain usable if the browser blocks autoplay.
       video.play().catch((error) => {
         if (error.name === 'AbortError' || !video.paused) return
@@ -989,8 +1003,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function syncPlayback() {
+      if (inPictureInPicture()) return
       const automatic = mode === 'auto'
-      if (document.hidden || !visible || (automatic && prefersManual())) {
+      if (pageCovered() || !visible || (automatic && prefersManual())) {
         if (!video.paused) {
           suspending = true
           video.pause()
@@ -1002,6 +1017,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     video.addEventListener('play', () => {
       if (mode === 'paused') mode = 'playing'
+      // Native Play can still be reached below the observer's stop threshold.
+      if (!video.paused && !inPictureInPicture()) {
+        if (pageCovered()) syncPlayback()
+        else if (!visible) revealVideo()
+      }
       updateControls()
     })
     video.addEventListener('pause', () => {
@@ -1036,21 +1056,23 @@ document.addEventListener('DOMContentLoaded', () => {
     updateControls()
 
     document.addEventListener('visibilitychange', syncPlayback)
+    video.addEventListener('leavepictureinpicture', syncPlayback)
+    video.addEventListener('webkitpresentationmodechanged', syncPlayback)
     reducedMotion.addEventListener('change', syncPlayback)
     navigator.connection?.addEventListener('change', syncPlayback)
     // Separate start and stop thresholds avoid flickering at the viewport edge.
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry.intersectionRatio >= 0.12
-        inView = entry.intersectionRatio >= 0.6
+      (entries) => {
+        const { intersectionRatio } = entries[entries.length - 1]
+        visible = intersectionRatio >= 0.12
+        inView = intersectionRatio >= 0.6
         syncPlayback()
       },
-      { threshold: [0.12, 0.6] },
+      { threshold: [0, 0.12, 0.6] },
     )
     observer.observe(intro.querySelector('.intro-frame'))
+    return syncPlayback
   }
-
-  setupIntro()
 
   function loadVideoJs() {
     if (!videoJsReady) {
@@ -1169,13 +1191,34 @@ document.addEventListener('DOMContentLoaded', () => {
   const backToTopBtn = document.getElementById('backToTop')
 
   if (backToTopBtn) {
-    window.addEventListener('scroll', () => {
-      if (window.scrollY > 300) {
-        backToTopBtn.classList.add('visible')
-      } else {
-        backToTopBtn.classList.remove('visible')
-      }
-    })
+    const mediaRegions = Array.from(
+      document.querySelectorAll(
+        '#video-tour, #screenshots, .scale-demo-disclosure',
+      ),
+    )
+    function updateBackToTop() {
+      const button = backToTopBtn.getBoundingClientRect()
+      const overlapsMedia = mediaRegions.some((region) => {
+        const bounds = region.getBoundingClientRect()
+        return (
+          button.left < bounds.right &&
+          button.right > bounds.left &&
+          button.top < bounds.bottom &&
+          button.bottom > bounds.top
+        )
+      })
+      backToTopBtn.classList.toggle(
+        'visible',
+        window.scrollY > 300 && !overlapsMedia,
+      )
+    }
+    window.addEventListener('scroll', updateBackToTop)
+    window.addEventListener('resize', updateBackToTop)
+    if (window.ResizeObserver) {
+      const mediaResize = new ResizeObserver(updateBackToTop)
+      mediaRegions.forEach((region) => mediaResize.observe(region))
+    }
+    updateBackToTop()
 
     backToTopBtn.addEventListener('click', () => {
       window.scrollTo({

@@ -1196,7 +1196,6 @@ code {
 /* Use the same frame before the native video and Video.js appear. */
 .scale-demo-grid [data-vjs-player] {
   width: 100%;
-  height: auto;
   aspect-ratio: 16 / 9;
   border-radius: 16px;
   overflow: hidden;
@@ -1221,8 +1220,10 @@ code {
   height: 100%;
 }
 
-.scale-demo-grid [data-vjs-player].video-js {
+/* Let aspect-ratio size the player even after Video.js loads its fill rule. */
+.scale-demo-grid [data-vjs-player].video-js.vjs-fill {
   display: block;
+  height: auto;
   font-family: inherit;
 }
 
@@ -1732,8 +1733,11 @@ code {
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(20px);
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  /* Keep the measured bounds stable while the button appears or hides. */
+  transition:
+    opacity 0.2s,
+    background-color 0.2s,
+    box-shadow 0.2s;
   z-index: 999;
   color: var(--text-primary);
   box-shadow: 0 4px 12px var(--shadow);
@@ -1742,18 +1746,16 @@ code {
 .back-to-top.visible {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0);
 }
 
 .back-to-top:hover {
   background-color: var(--surface-hover);
-  transform: translateY(-4px);
   box-shadow: 0 6px 16px var(--shadow);
   color: var(--accent);
   border-color: var(--accent);
 }
 
-.back-to-top:active {
+.back-to-top:active svg {
   transform: scale(0.9);
 }
 
