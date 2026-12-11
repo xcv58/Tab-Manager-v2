@@ -184,7 +184,7 @@ export default observer(() => {
             searchStore.searchContext === 'unclassified' &&
             userStore.loaded &&
             userStore.preserveSearch && (
-              <div className="flex shrink-0 flex-wrap items-baseline gap-x-2 px-3 py-1 text-sm">
+              <div className="flex shrink-0 flex-wrap items-baseline gap-x-2 px-3 pb-1 pt-4 text-sm">
                 <span role="status">
                   {t('Saved searches are off in this view.')}
                 </span>
