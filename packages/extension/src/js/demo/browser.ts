@@ -1144,6 +1144,9 @@ const browser = {
       windowId?: number
       label?: string
     }) => {
+      if (request.action === actions.getPrivateSearchContext)
+        return requireWindow(request.windowId ?? currentWindowId ?? -1)
+          .incognito
       if (request.action === actions.saveWindowLabel)
         return saveWindowLabel?.(request)
       if (request.action === 'CREATE-WINDOW') {

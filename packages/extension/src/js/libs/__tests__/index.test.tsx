@@ -46,8 +46,12 @@ jest.mock('webextension-polyfill', () => ({
 }))
 
 import {
+  browser,
   ItemTypes,
   createWindow,
+  forgetPrivateWindowFocus,
+  getLastFocusedWindowId,
+  setLastFocusedWindowId,
   moveTabs,
   isSelfPopupTab,
   popupURL,
@@ -786,10 +790,14 @@ describe('ItemTypes', () => {
     })
   })
 
-  it('creates a private window for private tabs', async () => {
-    const tab = { ...makeTab(1, 1, 0), incognito: true }
+  it('restores the first private tab pin if the new window unpins the tab', async () => {
+    const tab = { ...makeTab(1, 1, 0), incognito: true, pinned: true }
     mockTabsGet.mockResolvedValue(tab)
     mockTabsQuery.mockResolvedValue([tab])
+    mockWindowsCreate.mockResolvedValue({
+      id: 99,
+      tabs: [{ ...tab, pinned: false }],
+    })
 
     await createWindow([{ id: tab.id }])
 
@@ -797,6 +805,7 @@ describe('ItemTypes', () => {
       tabId: 1,
       incognito: true,
     })
+    expect(mockTabsUpdate).toHaveBeenCalledWith(1, { pinned: true })
   })
 
   it('rejects a mixed selection before creating a window or moving a tab', async () => {
@@ -836,4 +845,19 @@ describe('manager tab identity', () => {
     expect(isSelfPopupTab({ url: 'https://test/popup.html' })).toBe(false)
     expect(isSelfPopupTab({ url: 'not a URL' })).toBe(false)
   })
+})
+
+it('keeps the private return window in memory when session storage is unavailable', async () => {
+  jest
+    .mocked(browser.storage.local.get)
+    .mockResolvedValue({ lastFocusedWindowId: 4 })
+  await setLastFocusedWindowId(5, { 5: 100 }, true)
+
+  await expect(getLastFocusedWindowId()).resolves.toBe(5)
+  expect(browser.storage.local.set).toHaveBeenCalledWith({
+    _selfPopupActive: false,
+  })
+
+  forgetPrivateWindowFocus(5)
+  await expect(getLastFocusedWindowId()).resolves.toBe(4)
 })

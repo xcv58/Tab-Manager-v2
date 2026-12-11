@@ -32,6 +32,7 @@ jest.mock('libs', () => ({
       local: {
         get: jest.fn(() => Promise.resolve({ tabHistory: [] })),
         set: jest.fn(() => Promise.resolve()),
+        remove: jest.fn().mockResolvedValue(undefined),
       },
       session: {
         get: jest.fn().mockResolvedValue({}),
@@ -41,6 +42,7 @@ jest.mock('libs', () => ({
     },
   },
   activateTab: jest.fn(),
+  forgetPrivateWindowFocus: jest.fn(),
   setLastFocusedWindowId: jest.fn(),
   setSelfPopupActive: jest.fn(),
   isSelfPopupTab: jest.fn(
@@ -102,7 +104,7 @@ describe('TabHistory.onFocusChanged', () => {
     const savedAt = jest.spyOn(Date, 'now').mockReturnValue(200)
     jest
       .mocked(browser.windows.getAll)
-      .mockResolvedValueOnce([{ id: 1 }, { id: 2 }])
+      .mockResolvedValue([{ id: 1 }, { id: 2 }])
     jest.mocked(browser.windows.get).mockImplementation(async (id) => ({
       id,
       type: 'normal',
@@ -186,6 +188,28 @@ describe('TabHistory.onFocusChanged', () => {
         { ...privateTab, incognito: true },
       ],
     })
+  })
+
+  it('removes persisted private window focus before any foreground focus event', async () => {
+    jest.mocked(browser.storage.local.get).mockResolvedValue({
+      lastFocusedWindowId: 43,
+      windowLastFocusedAt: { 42: 100, 43: 200 },
+    })
+    jest.mocked(browser.windows.getAll).mockResolvedValue([
+      { id: 42, incognito: false },
+      { id: 43, incognito: true },
+    ] as chrome.windows.Window[])
+
+    const history = new TabHistory()
+    await history.init()
+
+    expect(browser.storage.local.remove).toHaveBeenCalledWith(
+      'lastFocusedWindowId',
+    )
+    expect(browser.storage.local.set).toHaveBeenCalledWith({
+      windowLastFocusedAt: { 42: 100 },
+    })
+    expect(setLastFocusedWindowId).not.toHaveBeenCalled()
   })
 
   it('preserves saved history and queued observations across failed startup reads', async () => {

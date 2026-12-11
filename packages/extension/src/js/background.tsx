@@ -9,13 +9,13 @@ import {
   dismissToolbarGroupFailure,
 } from 'background/groupCreation'
 import actions from 'libs/actions'
+import { createWindow, browser } from 'libs'
 import {
-  createWindow,
-  openFullTabManager,
-  openInNewTab,
-  openOrTogglePopup,
-  browser,
-} from 'libs'
+  forgetManagerTab,
+  getPrivateSearchContext,
+  openManagerTab,
+  toggleManagerWindow,
+} from 'background/managerViews'
 
 import { setBrowserIcon } from 'libs/verify'
 
@@ -31,7 +31,7 @@ const init = async () => {
     }
 
     browser.omnibox.onInputEntered.addListener(() => {
-      openOrTogglePopup()
+      toggleManagerWindow()
     })
   }
 
@@ -45,6 +45,7 @@ const tabHistory = new TabHistory()
 new TabCountIcon()
 const saveWindowLabel = registerWindowLabelActions(browser)
 browser.windows.onRemoved.addListener(discardOrphanedGroupFailures)
+browser.tabs.onRemoved.addListener(forgetManagerTab)
 if (process.env.TARGET_BROWSER === 'chrome') {
   browser.runtime.onConnect.addListener(savePopupGroupRenameOnDisconnect)
 }
@@ -55,10 +56,10 @@ const actionMap = tabHistory.actionMap
 
 const onMessage = (request, sender, sendResponse) => {
   const { action } = request
-  if (action === actions.togglePopup) return openOrTogglePopup(sender.tab)
-  if (action === actions.openInNewTab)
-    return openFullTabManager(undefined, sender.tab)
   if (
+    action === actions.getPrivateSearchContext ||
+    action === actions.togglePopup ||
+    action === actions.openInNewTab ||
     action === actions.createWindow ||
     action === actions.saveWindowLabel ||
     action === actions.createTabGroup ||
@@ -69,6 +70,20 @@ const onMessage = (request, sender, sendResponse) => {
       (sender.url && !sender.url.startsWith(browser.runtime.getURL('')))
     )
       return
+    const windowId = Number.isInteger(request.windowId)
+      ? request.windowId
+      : undefined
+    if (action === actions.getPrivateSearchContext)
+      return getPrivateSearchContext(sender.tab, windowId)
+    if (action === actions.togglePopup)
+      return toggleManagerWindow(sender.tab, windowId)
+    if (action === actions.openInNewTab) {
+      const panel =
+        request.panel === 'settings' || request.panel === 'shortcuts'
+          ? request.panel
+          : undefined
+      return openManagerTab(panel, sender.tab, windowId)
+    }
     if (action === actions.createWindow) return createWindow(request.tabs)
     if (action === actions.createTabGroup) return createToolbarTabGroup(request)
     if (action === actions.dismissGroupCreationFailure)
@@ -84,8 +99,8 @@ const onMessage = (request, sender, sendResponse) => {
 }
 
 const onCommand = (action: string, tab?: chrome.tabs.Tab) => {
-  if (action === actions.togglePopup) return openOrTogglePopup(tab)
-  if (action === actions.openInNewTab) return openFullTabManager(undefined, tab)
+  if (action === actions.togglePopup) return toggleManagerWindow(tab)
+  if (action === actions.openInNewTab) return openManagerTab(undefined, tab)
   const func = actionMap[action]
   if (func && typeof func === 'function') {
     func()
@@ -97,7 +112,7 @@ browser.commands.onCommand.addListener(onCommand)
 
 const onInstalled = (details: chrome.runtime.InstalledDetails) => {
   if (details.reason === 'install') {
-    openInNewTab()
+    openManagerTab()
   }
 }
 

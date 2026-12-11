@@ -2,6 +2,7 @@ import { getPopupWindowBounds } from './popupWindow'
 import { isSafari, canMoveTabs } from './browserCapabilities'
 import browser from 'webextension-polyfill'
 import log from 'libs/log'
+import actions from 'libs/actions'
 import {
   getNewWindowMoveHint,
   getTabInsertIndex,
@@ -17,40 +18,53 @@ import {
 export { browser }
 
 export const NOT_POPUP = 'not_popup'
-export const PRIVATE_SEARCH = 'private_search'
 
 // The not_popup=1 query indicate current page is not opened by browser_action.
 // Because the browser_action can only open without any query params.
 export const popupURL = browser.runtime.getURL('popup.html') + `?${NOT_POPUP}=1`
-const privatePopupURL = `${popupURL}&${PRIVATE_SEARCH}=1`
 const managerPageURL = popupURL.split(/[?#]/, 1)[0]
+const hasLegacyPrivateMarker = (url?: string) =>
+  typeof url === 'string' &&
+  url.split(/[?#]/, 1)[0] === managerPageURL &&
+  new URL(url).searchParams.has('private_search')
 
-type ManagerOriginTab = Pick<
-  chrome.tabs.Tab,
-  'incognito' | 'url' | 'pendingUrl'
->
+export const hasLegacyPrivateSearchContext = (
+  tab: Pick<chrome.tabs.Tab, 'url' | 'pendingUrl'>,
+) => hasLegacyPrivateMarker(tab.url) || hasLegacyPrivateMarker(tab.pendingUrl)
 
-const hasPrivateSearchMarker = (url?: string) => {
-  if (!url || url.split(/[?#]/, 1)[0] !== managerPageURL) return false
-  return new URL(url).searchParams.has(PRIVATE_SEARCH)
+const browserWindowId = async () => {
+  try {
+    return (await browser.windows.getCurrent()).id
+  } catch {
+    return undefined
+  }
 }
 
-const hasPrivateSearchContext = (tab?: ManagerOriginTab) =>
-  browser.extension?.inIncognitoContext ||
-  (typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).has(PRIVATE_SEARCH)) ||
-  Boolean(
-    tab?.incognito ||
-    hasPrivateSearchMarker(tab?.pendingUrl) ||
-    hasPrivateSearchMarker(tab?.url),
-  )
-
-export const isPrivateSearchContext = async (tab?: ManagerOriginTab) => {
+export const isPrivateSearchContext = async () => {
   if (isSafari) return false
-  if (hasPrivateSearchContext(tab)) return true
-  if (tab) return tab.incognito !== false
+  if (browser.extension?.inIncognitoContext) return true
+  if (
+    typeof window !== 'undefined' &&
+    hasLegacyPrivateMarker(window.location.href)
+  )
+    return true
   try {
-    return (await browser.windows.getCurrent()).incognito !== false
+    const isPrivate =
+      (await browser.runtime.sendMessage({
+        action: actions.getPrivateSearchContext,
+        windowId: await browserWindowId(),
+      })) !== false
+    if (
+      isPrivate &&
+      process.env.TARGET_BROWSER === 'chrome' &&
+      !browser.storage.session &&
+      new URLSearchParams(window.location.search).has(NOT_POPUP)
+    ) {
+      // Chrome versions without session storage keep the worker alive while
+      // this private manager document has an open runtime connection.
+      browser.runtime.connect({ name: 'private-manager-view' })
+    }
+    return isPrivate
   } catch {
     return true
   }
@@ -60,11 +74,8 @@ const closeIfCurrentTabIsPopup = () => {
   if (
     typeof window !== 'undefined' &&
     /^(chrome|moz|safari-web)-extension:$/.test(window.location.protocol) &&
-    (!isSafari ||
-      (window.location.pathname.endsWith('/popup.html') &&
-        !new URLSearchParams(window.location.search).has(NOT_POPUP))) &&
-    window.location.href !== popupURL &&
-    window.location.href !== privatePopupURL
+    (!isSafari || window.location.pathname.endsWith('/popup.html')) &&
+    !new URLSearchParams(window.location.search).has(NOT_POPUP)
   ) {
     window.close()
   }
@@ -393,11 +404,13 @@ export const createWindow = async (tabs) => {
   if (hint) throw new Error(hint)
   const { wholeGroupPlans, partialGroupTabIds } =
     await getSelectedGroupPlans(hydratedTabs)
-  const [firstTab, ...restTabs] = tabs
+  const [firstTab, ...restTabs] = hydratedTabs
   const tabId = firstTab.id
   const win = await browser.windows.create(
-    hydratedTabs[0].incognito ? { tabId, incognito: true } : { tabId },
+    firstTab.incognito ? { tabId, incognito: true } : { tabId },
   )
+  if (firstTab.pinned && !win.tabs?.find((tab) => tab.id === tabId)?.pinned)
+    await browser.tabs.update(tabId, { pinned: true })
   await moveTabs(restTabs, win.id, -1)
   await ungroupTabsInBrowser(partialGroupTabIds)
   for (const plan of wholeGroupPlans) {
@@ -445,74 +458,17 @@ export const togglePinTabs = async (tabs) => {
   )
 }
 
-const focusOnLastFocusedWin = async () => {
-  log.debug('focusOnLastFocusedWin')
-  const windows = await browser.windows.getAll({ populate: true })
-  const lastFocusedWindowId = await getLastFocusedWindowId()
-  if (windows.find((win) => win.id === lastFocusedWindowId)) {
-    log.debug(
-      'focusOnLastFocusedWin focus on valid lastFocusedWindowId:',
-      lastFocusedWindowId,
-    )
-    return browser.windows.update(lastFocusedWindowId, { focused: true })
-  }
-  const win = windows.find((win) => !isSelfPopup(win))
-  if (win) {
-    log.debug(
-      'focusOnLastFocusedWin lastFocusedWindowId is invalid, focused on the first window',
-      { win, lastFocusedWindowId },
-    )
-    return browser.windows.update(win.id, { focused: true })
-  }
-  log.error(
-    'focusOnLastFocusedWin lastFocusedWindowId is invalid, and no active window to focus',
-  )
-}
-
-export const openOrTogglePopup = async (sourceTab?: ManagerOriginTab) => {
-  if (isSafari) return browser.runtime.sendMessage({ action: 'TOGGLE-POPUP' })
-  log.debug('openOrTogglePopup')
-  const { _selfPopupActive } = await browser.storage.local.get({
-    _selfPopupActive: false,
+export const openOrTogglePopup = async () =>
+  browser.runtime.sendMessage({
+    action: actions.togglePopup,
+    windowId: isSafari ? undefined : await browserWindowId(),
   })
-  if (_selfPopupActive) {
-    return focusOnLastFocusedWin()
-  }
-  const windows: chrome.windows.Window[] = await browser.windows.getAll({
-    populate: true,
-  })
-  const origin =
-    windows.find((win) => win.focused) ??
-    (await browser.windows
-      .getLastFocused({ populate: true })
-      .catch(() => undefined))
-  // The address-bar shortcut supplies no source tab. A manager tab opened
-  // from Incognito can be in a regular window and still carry private context.
-  const originTab = sourceTab ?? origin?.tabs?.find((tab) => tab.active)
-  const privateSearch =
-    hasPrivateSearchContext(originTab) ||
-    (sourceTab
-      ? sourceTab.incognito !== false
-      : origin?.incognito !== false || !originTab)
-  const url = privateSearch ? privatePopupURL : popupURL
-  const win = windows.find(isSelfPopup)
-  log.debug('openOrTogglePopup win:', { win })
-  if (!win) {
-    return openPopup(url)
-  }
-  log.debug('openOrTogglePopup focus popup window:', { win })
-  const [tab] = win.tabs
-  if ((tab.pendingUrl || tab.url) !== url) {
-    await browser.tabs.update(tab.id, { url })
-  }
-  return browser.windows.update(win.id, { focused: true })
-}
 
 export const MAX_WIDTH = 1024
 export const MAX_HEIGHT = 768
 export const getInt = (number) => Math.floor(number)
 
-export const openPopup = async (url = popupURL) => {
+export const openPopup = async () => {
   log.debug('openPopup')
   const display = await browser.storage.local.get([
     'availHeight',
@@ -520,24 +476,32 @@ export const openPopup = async (url = popupURL) => {
     'availTop',
     'availWidth',
   ])
-  browser.windows.create({
+  return browser.windows.create({
     ...getPopupWindowBounds(display),
-    url,
+    url: popupURL,
     type: 'popup',
   })
 }
 
 export const openInNewTab = () => openFullTabManager()
 
-export const openFullTabManager = async (
-  panel?: 'settings' | 'shortcuts',
-  sourceTab?: ManagerOriginTab,
-) => {
-  const url = new URL(
-    (await isPrivateSearchContext(sourceTab)) ? privatePopupURL : popupURL,
-  )
+export type ManagerPanel = 'settings' | 'shortcuts'
+
+export const newManagerTab = (panel?: ManagerPanel) => {
+  const url = new URL(popupURL)
   if (panel) url.searchParams.set('panel', panel)
-  await browser.tabs.create({ url: url.href })
+  return browser.tabs.create({ url: url.href })
+}
+
+export const openFullTabManager = async (panel?: ManagerPanel) => {
+  if (isSafari) await newManagerTab(panel)
+  else {
+    await browser.runtime.sendMessage({
+      action: actions.openInNewTab,
+      panel,
+      windowId: await browserWindowId(),
+    })
+  }
   closeIfCurrentTabIsPopup()
 }
 
@@ -561,12 +525,15 @@ export const isSelfPopup = ({ type, tabs = [] }) => {
 
 export const notSelfPopup = (...args) => !isSelfPopup(...args)
 
+let privateWindowFocus: number | null | undefined
+
 export const setLastFocusedWindowId = async (
   lastFocusedWindowId: number,
   windowLastFocusedAt: WindowTimestamps,
   incognito = false,
 ) => {
   const session = browser.storage.session
+  privateWindowFocus = incognito ? lastFocusedWindowId : null
   if (incognito) {
     await session?.set({
       [PRIVATE_WINDOW_FOCUS_KEY]: lastFocusedWindowId,
@@ -587,10 +554,18 @@ export const setSelfPopupActive = (_selfPopupActive) => {
   return browser.storage.local.set({ _selfPopupActive })
 }
 
+export const forgetPrivateWindowFocus = (windowId: number) => {
+  if (privateWindowFocus === windowId) privateWindowFocus = null
+}
+
 export const getLastFocusedWindowId = async () => {
-  const privateFocus = await browser.storage.session
-    ?.get(PRIVATE_WINDOW_FOCUS_KEY)
-    .catch(() => undefined)
+  if (typeof privateWindowFocus === 'number') return privateWindowFocus
+  const privateFocus =
+    privateWindowFocus === undefined
+      ? await browser.storage.session
+          ?.get(PRIVATE_WINDOW_FOCUS_KEY)
+          .catch(() => undefined)
+      : undefined
   const privateWindowId = privateFocus?.[PRIVATE_WINDOW_FOCUS_KEY]
   if (typeof privateWindowId === 'number') return privateWindowId
   try {
