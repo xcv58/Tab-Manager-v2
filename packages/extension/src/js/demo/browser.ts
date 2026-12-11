@@ -19,6 +19,7 @@ import { normalizeLanguagePreference } from 'libs/language'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import {
   PRIVATE_WINDOW_FOCUS_KEY,
+  PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
   SESSION_TAB_HISTORY_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
   nextWindowTimestamp,
@@ -264,6 +265,11 @@ const focusWindow = (win: DemoWindow) => {
   if (changed) {
     if (!recentTabHistory && win.incognito) {
       sessionData[PRIVATE_WINDOW_FOCUS_KEY] = win.id
+      const timestamps = normalizeWindowTimestamps(
+        sessionData[PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY],
+      )
+      timestamps[win.id] = nextWindowTimestamp(timestamps)
+      sessionData[PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY] = timestamps
     } else if (!recentTabHistory) {
       delete sessionData[PRIVATE_WINDOW_FOCUS_KEY]
       localData.lastFocusedWindowId = win.id
@@ -291,11 +297,12 @@ const removeEmptyWindow = (win: DemoWindow) => {
   if (!recentTabHistory) {
     if (sessionData[PRIVATE_WINDOW_FOCUS_KEY] === win.id)
       delete sessionData[PRIVATE_WINDOW_FOCUS_KEY]
-    const timestamps = normalizeWindowTimestamps(
-      localData[WINDOW_LAST_FOCUSED_STORAGE_KEY],
-    )
+    const [storage, key] = win.incognito
+      ? [sessionData, PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY]
+      : [localData, WINDOW_LAST_FOCUSED_STORAGE_KEY]
+    const timestamps = normalizeWindowTimestamps(storage[key])
     delete timestamps[win.id]
-    localData[WINDOW_LAST_FOCUSED_STORAGE_KEY] = timestamps
+    storage[key] = timestamps
   }
   browser.windows.onRemoved.emit(win.id)
   if (currentWindowId === win.id) {

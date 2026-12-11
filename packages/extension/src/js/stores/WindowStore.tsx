@@ -21,7 +21,11 @@ import {
   windowLabelStorageKey,
 } from 'libs/windowLabel'
 import {
+  PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
+  PRIVATE_WINDOW_LAST_USED_STORAGE_KEY,
+  SESSION_TAB_HISTORY_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
+  mergeRecentTabHistory,
   nextWindowTimestamp,
   normalizeWindowTimestamps,
   type WindowTimestamps,
@@ -675,29 +679,63 @@ export default class WindowsStore {
       return null
     }
     try {
-      return await browser.storage.local.get({
-        [WINDOW_LAST_USED_STORAGE_KEY]: {},
-        [WINDOW_LAST_FOCUSED_STORAGE_KEY]: {},
-        [WINDOW_TAB_HISTORY_STORAGE_KEY]: [],
-      })
+      const [local, session] = await Promise.all([
+        browser.storage.local.get({
+          [WINDOW_LAST_USED_STORAGE_KEY]: {},
+          [WINDOW_LAST_FOCUSED_STORAGE_KEY]: {},
+          [WINDOW_TAB_HISTORY_STORAGE_KEY]: [],
+        }),
+        browser.storage.session
+          ?.get([
+            PRIVATE_WINDOW_LAST_USED_STORAGE_KEY,
+            PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
+            SESSION_TAB_HISTORY_KEY,
+          ])
+          .catch(() => undefined),
+      ])
+      const history = local[WINDOW_TAB_HISTORY_STORAGE_KEY]
+      const sessionHistory = session?.[SESSION_TAB_HISTORY_KEY]
+      return {
+        regularLastUsed: local[WINDOW_LAST_USED_STORAGE_KEY],
+        privateLastUsed: session?.[PRIVATE_WINDOW_LAST_USED_STORAGE_KEY],
+        regularLastFocused: local[WINDOW_LAST_FOCUSED_STORAGE_KEY],
+        privateLastFocused: session?.[PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY],
+        history: mergeRecentTabHistory(
+          Array.isArray(history) ? history : [],
+          Array.isArray(sessionHistory) ? sessionHistory : [],
+        ),
+      }
     } catch {
       return null
     }
   }
 
-  persistWindowLastUsedAt = (windows = this.windows) => {
+  persistWindowLastUsedAt = (windows = this.windows, incognito?: boolean) => {
     if (!this.isLastUsedWindowOrderEnabled() || !browser.storage?.local) {
       return
     }
-    const regularWindowIds = new Set(
-      windows.filter((win) => !win.incognito).map((win) => win.id),
-    )
-    browser.storage.local.set({
-      [WINDOW_LAST_USED_STORAGE_KEY]: normalizeWindowTimestamps(
-        this.windowLastUsedAt,
-        regularWindowIds,
-      ),
-    })
+    const timestampsFor = (privateMode: boolean) => {
+      const windowIds = new Set(
+        windows
+          .filter((win) => Boolean(win.incognito) === privateMode)
+          .map((win) => win.id),
+      )
+      return normalizeWindowTimestamps(this.windowLastUsedAt, windowIds)
+    }
+    if (incognito !== true) {
+      browser.storage.local.set({
+        [WINDOW_LAST_USED_STORAGE_KEY]: timestampsFor(false),
+      })
+    }
+    if (incognito !== false) {
+      void browser.storage.session
+        ?.set({
+          [PRIVATE_WINDOW_LAST_USED_STORAGE_KEY]: timestampsFor(true),
+        })
+        .catch((error: unknown) =>
+          log.warn('Could not save private window order', error),
+        )
+    }
   }
 
   private get windowUsageTimestamps() {
@@ -722,8 +760,9 @@ export default class WindowsStore {
       ...this.windowLastUsedAt,
       [String(windowId)]: nextWindowTimestamp(this.windowUsageTimestamps),
     }
-    if (this.windows.some((win) => win.id === windowId && !win.incognito)) {
-      this.persistWindowLastUsedAt()
+    const win = this.windows.find((win) => win.id === windowId)
+    if (win) {
+      this.persistWindowLastUsedAt(this.windows, Boolean(win.incognito))
     }
     if (
       options.markLayoutDirty &&
@@ -2402,9 +2441,23 @@ export default class WindowsStore {
 
     if (this.isLastUsedWindowOrderEnabled()) {
       const liveWindowIds = new Set(nextWindows.map((win) => win.id))
-      const storedLastUsed = normalizeWindowTimestamps(
-        windowLastUsedState?.[WINDOW_LAST_USED_STORAGE_KEY],
+      const privateWindowIds = new Set(
+        nextWindows.filter((win) => win.incognito).map((win) => win.id),
       )
+      const regularWindowIds = new Set(
+        nextWindows.filter((win) => !win.incognito).map((win) => win.id),
+      )
+      // Current window metadata is authoritative when reading either store.
+      const storedRegularLastUsed = normalizeWindowTimestamps(
+        windowLastUsedState?.regularLastUsed,
+      )
+      const storedPrivateLastUsed = normalizeWindowTimestamps(
+        windowLastUsedState?.privateLastUsed,
+      )
+      const storedLastUsed = {
+        ...normalizeWindowTimestamps(storedRegularLastUsed, regularWindowIds),
+        ...normalizeWindowTimestamps(storedPrivateLastUsed, privateWindowIds),
+      }
       const mergedLastUsed = mergeWindowLastUsedAt(
         this.windowLastUsedAt,
         storedLastUsed,
@@ -2416,21 +2469,26 @@ export default class WindowsStore {
       if (
         Object.keys(this.windowLastUsedAt).length !==
           Object.keys(mergedLastUsed).length ||
-        nextWindows.some((win) =>
-          win.incognito
-            ? win.id in storedLastUsed
-            : this.pendingAttachWindows.has(win.id),
-        )
+        Object.keys(storedLastUsed).length !==
+          Object.keys(storedRegularLastUsed).length +
+            Object.keys(storedPrivateLastUsed).length ||
+        nextWindows.some((win) => this.pendingAttachWindows.has(win.id))
       )
         this.persistWindowLastUsedAt(nextWindows)
       // Refresh the fallback for windows without a saved timestamp on each load.
       if (windowLastUsedState) {
-        this.windowLastFocusedAt = normalizeWindowTimestamps(
-          windowLastUsedState[WINDOW_LAST_FOCUSED_STORAGE_KEY],
-          liveWindowIds,
-        )
+        this.windowLastFocusedAt = {
+          ...normalizeWindowTimestamps(
+            windowLastUsedState.regularLastFocused,
+            regularWindowIds,
+          ),
+          ...normalizeWindowTimestamps(
+            windowLastUsedState.privateLastFocused,
+            privateWindowIds,
+          ),
+        }
         this.windowOrderFromTabHistory = getWindowOrderFromTabHistory(
-          windowLastUsedState[WINDOW_TAB_HISTORY_STORAGE_KEY],
+          windowLastUsedState.history,
           liveWindowIds,
         )
       }

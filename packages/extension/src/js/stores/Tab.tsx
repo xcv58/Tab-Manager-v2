@@ -230,7 +230,7 @@ export default class Tab extends Focusable {
   }
 
   get sameDomainTabs() {
-    return this.store.arrangeStore.getTabsForDomain(this.domain)
+    return this.store.arrangeStore.getTabsForDomain(this.domain, this.incognito)
   }
 
   get isDuplicated() {

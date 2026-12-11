@@ -9,7 +9,13 @@ import {
   dismissToolbarGroupFailure,
 } from 'background/groupCreation'
 import actions from 'libs/actions'
-import { createWindow, openInNewTab, openOrTogglePopup, browser } from 'libs'
+import {
+  createWindow,
+  openFullTabManager,
+  openInNewTab,
+  openOrTogglePopup,
+  browser,
+} from 'libs'
 
 import { setBrowserIcon } from 'libs/verify'
 
@@ -45,15 +51,13 @@ if (process.env.TARGET_BROWSER === 'chrome') {
 if (process.env.TARGET_BROWSER === 'firefox') {
   new TreeStyleTabConnection()
 }
-const actionMap = {
-  [actions.togglePopup]: openOrTogglePopup,
-  [actions.openInNewTab]: openInNewTab,
-}
-
-Object.assign(actionMap, tabHistory.actionMap)
+const actionMap = tabHistory.actionMap
 
 const onMessage = (request, sender, sendResponse) => {
   const { action } = request
+  if (action === actions.togglePopup) return openOrTogglePopup(sender.tab)
+  if (action === actions.openInNewTab)
+    return openFullTabManager(undefined, sender.tab)
   if (
     action === actions.createWindow ||
     action === actions.saveWindowLabel ||
@@ -79,7 +83,9 @@ const onMessage = (request, sender, sendResponse) => {
   }
 }
 
-const onCommand = (action: string) => {
+const onCommand = (action: string, tab?: chrome.tabs.Tab) => {
+  if (action === actions.togglePopup) return openOrTogglePopup(tab)
+  if (action === actions.openInNewTab) return openFullTabManager(undefined, tab)
   const func = actionMap[action]
   if (func && typeof func === 'function') {
     func()

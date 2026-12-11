@@ -9,6 +9,7 @@ import {
 } from 'libs/tabMovePlan'
 import {
   PRIVATE_WINDOW_FOCUS_KEY,
+  PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
   type WindowTimestamps,
 } from './windowRecency'
@@ -22,15 +23,32 @@ export const PRIVATE_SEARCH = 'private_search'
 // Because the browser_action can only open without any query params.
 export const popupURL = browser.runtime.getURL('popup.html') + `?${NOT_POPUP}=1`
 const privatePopupURL = `${popupURL}&${PRIVATE_SEARCH}=1`
+const managerPageURL = popupURL.split(/[?#]/, 1)[0]
 
-export const isPrivateSearchContext = async () => {
-  if (isSafari) return false
-  if (
-    browser.extension?.inIncognitoContext ||
-    (typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).has(PRIVATE_SEARCH))
+type ManagerOriginTab = Pick<
+  chrome.tabs.Tab,
+  'incognito' | 'url' | 'pendingUrl'
+>
+
+const hasPrivateSearchMarker = (url?: string) => {
+  if (!url || url.split(/[?#]/, 1)[0] !== managerPageURL) return false
+  return new URL(url).searchParams.has(PRIVATE_SEARCH)
+}
+
+const hasPrivateSearchContext = (tab?: ManagerOriginTab) =>
+  browser.extension?.inIncognitoContext ||
+  (typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has(PRIVATE_SEARCH)) ||
+  Boolean(
+    tab?.incognito ||
+    hasPrivateSearchMarker(tab?.pendingUrl) ||
+    hasPrivateSearchMarker(tab?.url),
   )
-    return true
+
+export const isPrivateSearchContext = async (tab?: ManagerOriginTab) => {
+  if (isSafari) return false
+  if (hasPrivateSearchContext(tab)) return true
+  if (tab) return tab.incognito !== false
   try {
     return (await browser.windows.getCurrent()).incognito !== false
   } catch {
@@ -451,8 +469,9 @@ const focusOnLastFocusedWin = async () => {
   )
 }
 
-export const openOrTogglePopup = async () => {
+export const openOrTogglePopup = async (sourceTab?: ManagerOriginTab) => {
   if (isSafari) return browser.runtime.sendMessage({ action: 'TOGGLE-POPUP' })
+  const sourceIsPrivate = hasPrivateSearchContext(sourceTab)
   log.debug('openOrTogglePopup')
   const { _selfPopupActive } = await browser.storage.local.get({
     _selfPopupActive: false,
@@ -466,7 +485,9 @@ export const openOrTogglePopup = async () => {
   const origin =
     windows.find((win) => win.focused) ??
     (await browser.windows.getLastFocused().catch(() => undefined))
-  const privateSearch = origin ? Boolean(origin.incognito) : true
+  const privateSearch =
+    sourceIsPrivate ||
+    (sourceTab ? sourceTab.incognito !== false : origin?.incognito !== false)
   const url = privateSearch ? privatePopupURL : popupURL
   const win = windows.find(isSelfPopup)
   log.debug('openOrTogglePopup win:', { win })
@@ -502,9 +523,12 @@ export const openPopup = async (url = popupURL) => {
 
 export const openInNewTab = () => openFullTabManager()
 
-export const openFullTabManager = async (panel?: 'settings' | 'shortcuts') => {
+export const openFullTabManager = async (
+  panel?: 'settings' | 'shortcuts',
+  sourceTab?: ManagerOriginTab,
+) => {
   const url = new URL(
-    (await isPrivateSearchContext()) ? privatePopupURL : popupURL,
+    (await isPrivateSearchContext(sourceTab)) ? privatePopupURL : popupURL,
   )
   if (panel) url.searchParams.set('panel', panel)
   await browser.tabs.create({ url: url.href })
@@ -513,7 +537,6 @@ export const openFullTabManager = async (panel?: 'settings' | 'shortcuts') => {
 
 export const openURL = (url: string) => browser.tabs.create({ url })
 
-const managerPageURL = popupURL.split(/[?#]/, 1)[0]
 export const isSelfPopupTab = (tab) =>
   [tab.url, tab.pendingUrl].some(
     (value) =>
@@ -539,7 +562,10 @@ export const setLastFocusedWindowId = async (
 ) => {
   const session = browser.storage.session
   if (incognito) {
-    await session?.set({ [PRIVATE_WINDOW_FOCUS_KEY]: lastFocusedWindowId })
+    await session?.set({
+      [PRIVATE_WINDOW_FOCUS_KEY]: lastFocusedWindowId,
+      [PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY]: windowLastFocusedAt,
+    })
     return setSelfPopupActive(false)
   }
   await session?.remove(PRIVATE_WINDOW_FOCUS_KEY)

@@ -167,13 +167,16 @@ export default class DragStore {
   dragStart = (tab: Tab) => this.dragStartTab(tab)
 
   dragEnd = () => {
+    const blockedNewWindowDrop =
+      this.dropPreviewTarget?.destination === 'new-window' &&
+      this.dropPreviewTarget.blockedHint
     this.dropPreviewTarget = null
     this.dragging = false
     this.dragOriginWindowId = null
     this.dragOriginTabId = null
     this.dragOriginGroupId = null
     this.dragSource = 'tab-row'
-    if (!this.dropped && !this.pendingWindowEdgeDrop) {
+    if (!this.dropped && !this.pendingWindowEdgeDrop && !blockedNewWindowDrop) {
       this.clear()
     }
   }

@@ -1,7 +1,10 @@
 import { makeAutoObservable } from 'mobx'
 import { browser } from 'libs'
+import log from 'libs/log'
 import Store from 'stores'
 import type Window from './Window'
+
+const PRIVATE_HIDDEN_WINDOWS_KEY = 'privateHiddenWindows'
 
 export default class HiddenWindowsStore {
   store: Store
@@ -14,20 +17,28 @@ export default class HiddenWindowsStore {
   }
 
   init = async () => {
-    const { hiddenWindows = {} } = await browser.storage.local.get({
-      hiddenWindows: {},
-    })
-    if (
-      hiddenWindows &&
-      typeof hiddenWindows === 'object' &&
-      !Array.isArray(hiddenWindows)
-    ) {
-      this.hiddenWindows = hiddenWindows
-      this.savedHiddenWindowIds = new Set(
-        Object.keys(hiddenWindows).map(Number),
-      )
-      this.reconcilePrivateWindows(this.store.windowStore.windows)
+    const [{ hiddenWindows }, session] = await Promise.all([
+      browser.storage.local.get({ hiddenWindows: {} }),
+      browser.storage.session
+        ?.get(PRIVATE_HIDDEN_WINDOWS_KEY)
+        .catch(() => undefined),
+    ])
+    const validEntries = (value: unknown) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(
+            Object.entries(value).filter(
+              ([, hidden]) => typeof hidden === 'boolean',
+            ),
+          )
+        : {}
+    const regularHidden = validEntries(hiddenWindows)
+    this.hiddenWindows = {
+      ...regularHidden,
+      ...validEntries(session?.[PRIVATE_HIDDEN_WINDOWS_KEY]),
+      ...this.hiddenWindows,
     }
+    this.savedHiddenWindowIds = new Set(Object.keys(regularHidden).map(Number))
+    this.reconcilePrivateWindows(this.store.windowStore.windows)
   }
 
   hiddenWindows: { [key: number]: boolean } = {}
@@ -76,12 +87,21 @@ export default class HiddenWindowsStore {
   }
 
   saveHiddenWindows = () => {
-    const hiddenWindows = Object.fromEntries(
-      this.store.windowStore.windows
-        .filter((win) => !win.incognito && win.id in this.hiddenWindows)
-        .map((win) => [win.id, this.hiddenWindows[win.id]]),
-    )
+    const hiddenWindows: typeof this.hiddenWindows = {}
+    const privateHiddenWindows: typeof this.hiddenWindows = {}
+    for (const { id, incognito } of this.store.windowStore.windows) {
+      if (!(id in this.hiddenWindows)) continue
+      const target = incognito ? privateHiddenWindows : hiddenWindows
+      target[id] = this.hiddenWindows[id]
+    }
     this.savedHiddenWindowIds = new Set(Object.keys(hiddenWindows).map(Number))
     browser.storage.local.set({ hiddenWindows })
+    void browser.storage.session
+      ?.set({
+        [PRIVATE_HIDDEN_WINDOWS_KEY]: privateHiddenWindows,
+      })
+      .catch((error: unknown) =>
+        log.warn('Could not save private window visibility', error),
+      )
   }
 }

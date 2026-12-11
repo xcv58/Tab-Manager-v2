@@ -11,8 +11,10 @@ import { isSafari } from 'libs/browserCapabilities'
 import log from 'libs/log'
 import {
   PRIVATE_WINDOW_FOCUS_KEY,
+  PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
   SESSION_TAB_HISTORY_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
+  mergeRecentTabHistory,
   nextWindowTimestamp,
   normalizeWindowTimestamps,
 } from 'libs/windowRecency'
@@ -143,14 +145,9 @@ export default class TabHistory {
         : []
       const sessionHistory: HistoryEntry[] | undefined =
         session?.[SESSION_TAB_HISTORY_KEY]
-      let restore = stored
-      if (Array.isArray(sessionHistory)) {
-        const sessionIds = new Set(sessionHistory.map((entry) => entry?.tabId))
-        restore = [
-          ...stored.filter((entry) => !sessionIds.has(entry?.tabId)),
-          ...sessionHistory,
-        ]
-      }
+      const restore = Array.isArray(sessionHistory)
+        ? mergeRecentTabHistory(stored, sessionHistory)
+        : stored
       if (!this.tabHistory.length && (restore.length || stored.length)) {
         const available = getAvailableTabs(
           await browser.windows.getAll({ populate: true }),
@@ -317,7 +314,14 @@ export default class TabHistory {
     const { id: windowId, incognito } = window
     if (windowId == null) return
     if (incognito) {
-      await setLastFocusedWindowId(windowId, {}, true)
+      const stored = await browser.storage.session
+        ?.get(PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY)
+        .catch(() => undefined)
+      const timestamps = normalizeWindowTimestamps(
+        stored?.[PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY],
+      )
+      timestamps[windowId] = nextWindowTimestamp(timestamps, focusedAt)
+      await setLastFocusedWindowId(windowId, timestamps, true)
       return
     }
     const timestamps = await this.readWindowFocusHistory()
@@ -344,10 +348,22 @@ export default class TabHistory {
     this.observe(async () => {
       const session = browser.storage.session
       const focus = await session
-        ?.get(PRIVATE_WINDOW_FOCUS_KEY)
+        ?.get([
+          PRIVATE_WINDOW_FOCUS_KEY,
+          PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY,
+        ])
         .catch(() => undefined)
       if (focus?.[PRIVATE_WINDOW_FOCUS_KEY] === windowId)
         await session.remove(PRIVATE_WINDOW_FOCUS_KEY)
+      const privateTimestamps = normalizeWindowTimestamps(
+        focus?.[PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY],
+      )
+      if (windowId in privateTimestamps) {
+        delete privateTimestamps[windowId]
+        await session.set({
+          [PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY]: privateTimestamps,
+        })
+      }
       const timestamps = await this.readWindowFocusHistory()
       if (timestamps[windowId] === undefined) return
       delete timestamps[windowId]

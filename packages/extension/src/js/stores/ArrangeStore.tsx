@@ -4,6 +4,9 @@ import Window from 'stores/Window'
 import Store from 'stores'
 import Tab from './Tab'
 
+const domainKey = (domain: string, incognito?: boolean) =>
+  incognito ? `\0${domain}` : domain
+
 export default class ArrangeStore {
   store: Store
 
@@ -23,15 +26,15 @@ export default class ArrangeStore {
     return this.store.windowStore.tabs
       .filter((tab) => this.isNoGroupId(tab.groupId))
       .reduce((acc: { [key: string]: Tab[] }, tab) => {
-        const { domain } = tab
-        acc[domain] = acc[domain] || []
-        acc[domain].push(tab)
+        const key = domainKey(tab.domain, tab.incognito)
+        acc[key] = acc[key] || []
+        acc[key].push(tab)
         return acc
       }, {})
   }
 
-  getTabsForDomain = (domain: string) => {
-    return this.domainTabsMap[domain] || []
+  getTabsForDomain = (domain: string, incognito?: boolean) => {
+    return this.domainTabsMap[domainKey(domain, incognito)] || []
   }
 
   getTabBlocks = (tabs: Tab[]) => {
@@ -71,12 +74,12 @@ export default class ArrangeStore {
 
   groupTab = async (tab: Tab) => {
     const { domain } = tab
-    const tabs = this.getTabsForDomain(domain)
+    const tabs = this.getTabsForDomain(domain, tab.incognito)
     if (!tabs.length) {
       return
     }
     const pinned = tabs.reduce((acc, cur) => acc || cur.pinned, false)
-    const sortedTabs = tabs.sort(tabComparator)
+    const sortedTabs = [...tabs].sort(tabComparator)
     const { windowId } = tab
     await moveTabs(
       sortedTabs.map((x) => ({ ...x, pinned })),
@@ -88,18 +91,16 @@ export default class ArrangeStore {
 
   groupTabs = async () => {
     await Promise.all(
-      Object.entries(this.domainTabsMap).map(
-        async ([_, tabs]: [string, Tab[]]) => {
-          if (tabs.length > 1) {
-            const sortedTabs = tabs.sort(tabComparator)
-            const { windowId, pinned } = sortedTabs[0]
-            await moveTabs(
-              sortedTabs.map((x) => ({ ...x, pinned })),
-              windowId,
-            )
-          }
-        },
-      ),
+      Object.values(this.domainTabsMap).map(async (tabs) => {
+        if (tabs.length > 1) {
+          const sortedTabs = [...tabs].sort(tabComparator)
+          const { windowId, pinned } = sortedTabs[0]
+          await moveTabs(
+            sortedTabs.map((x) => ({ ...x, pinned })),
+            windowId,
+          )
+        }
+      }),
     )
     await this.sortTabs()
   }
