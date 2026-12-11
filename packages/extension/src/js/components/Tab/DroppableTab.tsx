@@ -164,9 +164,15 @@ export default observer((props: TabProps) => {
       ref={setDropRef}
       onDragEnter={trackPointer}
       onDragOver={trackPointer}
-      className="relative"
+      className={
+        dragStore.dragging || process.env.TARGET_BROWSER === 'firefox'
+          ? 'relative'
+          : undefined
+      }
       data-drop-muted={
-        (!tab.isSelected && !!(tab.win.dropBlockedHint || groupBlocked)) ||
+        (dragStore.dragging &&
+          !tab.isSelected &&
+          !!(tab.win.dropBlockedHint || groupBlocked)) ||
         undefined
       }
       data-blocked-hover={rejected || undefined}

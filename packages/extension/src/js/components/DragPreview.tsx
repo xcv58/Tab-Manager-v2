@@ -25,8 +25,12 @@ export default observer(() => {
   // even before another drop target receives a hover event.
   const target = dragStore.mixedSelection ? null : dragStore.dropPreviewTarget
   React.useLayoutEffect(() => {
-    if (!targetId && target) dragStore.clearDropPreviewTarget(target.targetId)
-  }, [dragStore, targetId, target])
+    // During hover the store can update before the monitor publishes the
+    // new ID. Only clear the target when the pointer actually leaves a zone.
+    const previous = dragStore.dropPreviewTarget
+    if (!targetId && previous)
+      dragStore.clearDropPreviewTarget(previous.targetId)
+  }, [dragStore, targetId])
   const blocked = target?.targetId === targetId && !!target?.blockedHint
   const label = getDragPreviewLabel(count, targetId, target)
   const { danger } = theme.palette
