@@ -98,6 +98,19 @@ export const useResultFocus = <T>({
     )
   }, [enabled, items, getKey, isDisabled])
 
+  // Resizing or reordering can move the focused row outside the rendered
+  // range. Preserve focus on nested controls and leave open menus alone.
+  const revealFocusedItem = useCallback(
+    (index: number) => {
+      const row = focused.current?.element
+      if (!row) return
+      const active = document.activeElement
+      if (row.contains(active)) highlightItem(index)
+      else if (!row.isConnected && active === document.body) focusItem(index)
+    },
+    [focusItem, highlightItem],
+  )
+
   useEffect(() => {
     if (!enabled) {
       releaseFocus()
@@ -138,14 +151,7 @@ export const useResultFocus = <T>({
     const oldIndex = previous.findIndex((item) => getKey(item) === current.key)
     const currentIndex = getFocusedIndex()
     if (currentIndex >= 0) {
-      // A reordered virtual row may leave the mounted range and lose its DOM
-      // node. Recover that same result without interrupting input or menu focus.
-      if (
-        currentIndex !== oldIndex &&
-        active === document.body &&
-        !current.element.isConnected
-      )
-        focusItem(currentIndex)
+      if (currentIndex !== oldIndex) revealFocusedItem(currentIndex)
       return
     }
     cancelPendingFocus()
@@ -169,11 +175,19 @@ export const useResultFocus = <T>({
     getKey,
     isDisabled,
     getFocusedIndex,
+    revealFocusedItem,
     focusItem,
     focusList,
     cancelPendingFocus,
     releaseFocus,
   ])
 
-  return { focusItem, focusList, onFocus, hasFocus, getFocusedIndex }
+  return {
+    focusItem,
+    focusList,
+    onFocus,
+    hasFocus,
+    getFocusedIndex,
+    revealFocusedItem,
+  }
 }

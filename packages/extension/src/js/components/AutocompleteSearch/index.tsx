@@ -639,6 +639,13 @@ const AutocompleteSearch = observer((props: Props) => {
   }, [options, query, filterOptions, resultMenuEnabled])
 
   const itemCount = filteredOptions.length
+  const borderWidth = theme.mode === 'dark' ? 1 : 0
+  const listHeight = getAutocompleteListHeight({
+    itemCount,
+    tabHeight,
+    maxHeight: availableListHeight - 2 * borderWidth,
+  })
+  const rowViewportHeight = Math.max(0, listHeight - LISTBOX_VERTICAL_PADDING)
 
   const handleSelect = (option: SearchOption) => {
     if (!option || typeof option === 'string') return
@@ -686,6 +693,7 @@ const AutocompleteSearch = observer((props: Props) => {
     getItemProps,
   } = useCombobox({
     items: filteredOptions,
+    listHeight: rowViewportHeight,
     inputValue: query,
     onInputValueChange: (value) => {
       if (value.startsWith('>')) {
@@ -743,6 +751,8 @@ const AutocompleteSearch = observer((props: Props) => {
   const rootProps = getRootProps()
   const listboxProps = getListboxProps()
 
+  // The Safari alert moves the search field without resizing it.
+  const safariError = isSafari && safariState.error
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!isOpen || !root) return
@@ -760,20 +770,19 @@ const AutocompleteSearch = observer((props: Props) => {
         ? null
         : new ResizeObserver(updateAvailableHeight)
     observer?.observe(root)
+    if (safariError) {
+      const alert = root
+        .closest('main')
+        ?.querySelector('[data-safari-action-controls]')
+      if (alert) observer?.observe(alert)
+    }
     window.addEventListener('resize', updateAvailableHeight)
 
     return () => {
       observer?.disconnect()
       window.removeEventListener('resize', updateAvailableHeight)
     }
-  }, [bottomInset, isOpen])
-
-  const borderWidth = theme.mode === 'dark' ? 1 : 0
-  const listHeight = getAutocompleteListHeight({
-    itemCount,
-    tabHeight,
-    maxHeight: availableListHeight - 2 * borderWidth,
-  })
+  }, [bottomInset, isOpen, safariError])
 
   const handleEscape = () => {
     search('')
@@ -1002,7 +1011,7 @@ const AutocompleteSearch = observer((props: Props) => {
                   : undefined,
                 searchMatchMode: searchMatchModeRef.current,
               }}
-              height={Math.max(0, listHeight - LISTBOX_VERTICAL_PADDING)}
+              height={rowViewportHeight}
               width="100%"
               innerElementType="ul"
               itemSize={tabHeight}

@@ -2,6 +2,8 @@ import React from 'react'
 import { observable, runInAction } from 'mobx'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppThemeContext, lightAppTheme } from 'libs/appTheme'
+import * as browserCapabilities from 'libs/browserCapabilities'
+import { safariState } from 'safari/state'
 import AutocompleteSearch from '../index'
 import { useOptions } from 'components/hooks/useOptions'
 import { useStore, useTabHeight } from 'components/hooks/useStore'
@@ -530,6 +532,30 @@ describe('AutocompleteSearch', () => {
       expect(input).toHaveAttribute('aria-expanded', 'true')
     },
   )
+
+  it('reserves the lite controls when a Safari alert moves the open search', () => {
+    const safari = jest.replaceProperty(browserCapabilities, 'isSafari', true)
+    const bounds = jest
+      .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ bottom: window.innerHeight - 136 } as DOMRect)
+    try {
+      renderAutocompleteSearch({ open: true, bottomInset: 44 })
+      const list = screen.getByTestId('virtual-list')
+      expect(list).toHaveStyle({ height: '80px' })
+
+      bounds.mockReturnValue({ bottom: window.innerHeight - 104 } as DOMRect)
+      act(() => safariState.showError(new Error('Tab close failed')))
+      expect(list).toHaveStyle({ height: '48px' })
+
+      bounds.mockReturnValue({ bottom: window.innerHeight - 136 } as DOMRect)
+      act(() => safariState.dismissError())
+      expect(list).toHaveStyle({ height: '80px' })
+    } finally {
+      bounds.mockRestore()
+      safari.restore()
+      act(() => safariState.dismissError())
+    }
+  })
 
   it.each([
     { view: 'full view', bottomInset: undefined, height: 108 },

@@ -870,7 +870,7 @@ test.describe('The Extension page should', () => {
     await expect(searchInput).toBeFocused()
   })
 
-  test('scroll to the last full-view result after shrinking the window at 6px', async () => {
+  const openScrollResults = async () => {
     await page.evaluate(async () => {
       await chrome.storage.sync.set({
         fontSize: 6,
@@ -892,7 +892,11 @@ test.describe('The Extension page should', () => {
     const rows = list.getByRole('option')
     await expect(rows).toHaveCount(19)
     await expect(rows.last()).toBeInViewport({ ratio: 1 })
+    return { input, list, rows }
+  }
 
+  test('scroll to the last full-view result after shrinking the window at 6px', async () => {
+    const { list, rows } = await openScrollResults()
     const viewport = page.viewportSize()!
     try {
       await page.setViewportSize({ ...viewport, height: 590 })
@@ -907,6 +911,52 @@ test.describe('The Extension page should', () => {
     }
     await expect(rows.first()).toBeInViewport({ ratio: 1 })
     await expect(rows.last()).toBeInViewport({ ratio: 1 })
+  })
+
+  test('reveal the first match when refining a scrolled search', async () => {
+    const { input, list, rows } = await openScrollResults()
+    const firstId = await rows.first().getAttribute('id')
+    const first = list.locator(`[id="${firstId}"]`)
+    const viewport = page.viewportSize()!
+    try {
+      await page.setViewportSize({ ...viewport, height: 360 })
+      await expect(list).toBeInViewport({ ratio: 1 })
+      await list.hover()
+      await page.mouse.wheel(0, 600)
+      await expect(first).not.toBeAttached()
+      await input.hover()
+      await input.press('Backspace')
+      await expect(input).toHaveValue('Scroll fixtur')
+      await expect(first).toBeInViewport({ ratio: 1 })
+      await expect(first).toHaveAttribute('aria-selected', 'true')
+      await expect(input).toHaveAttribute('aria-activedescendant', firstId!)
+    } finally {
+      await page.setViewportSize(viewport)
+    }
+  })
+
+  test('keep keyboard focus on a result when the window shrinks', async () => {
+    const { list, rows } = await openScrollResults()
+    const lastKey = await rows.last().getAttribute('data-result-key')
+    const last = list.locator(`[data-result-key="${lastKey}"]`)
+    const previous = rows.nth(17)
+    const previousKey = await previous.getAttribute('data-result-key')
+    await previous.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(last).toBeFocused()
+    const viewport = page.viewportSize()!
+    try {
+      await page.setViewportSize({ ...viewport, height: 360 })
+      await expect(list).toBeInViewport({ ratio: 1 })
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(last).toBeFocused()
+      await page.keyboard.press('ArrowUp')
+      await expect(
+        list.locator(`[data-result-key="${previousKey}"]`),
+      ).toBeFocused()
+    } finally {
+      await page.setViewportSize(viewport)
+    }
   })
 
   test('keep the bottom of Clear search clickable at the smallest lite popup font', async () => {

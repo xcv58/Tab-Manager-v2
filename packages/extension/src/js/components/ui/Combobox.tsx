@@ -16,6 +16,8 @@ export interface VirtualListRef {
 
 export interface UseComboboxProps<T> {
   items: T[]
+  /** Height of the virtualized results viewport, when present. */
+  listHeight?: number
   inputValue: string
   onInputValueChange: (value: string) => void
   onSelect: (item: T) => void
@@ -34,6 +36,7 @@ export interface UseComboboxProps<T> {
 
 export function useCombobox<T>({
   items,
+  listHeight,
   inputValue,
   onInputValueChange,
   onSelect,
@@ -55,6 +58,7 @@ export function useCombobox<T>({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const isOpenRef = useRef(isOpen)
   const previousInputValueRef = useRef(inputValue)
+  const previousListHeight = useRef(listHeight)
   const previousIsOpenRef = useRef(isOpen)
   const previousHighlightResetKeyRef = useRef(highlightResetKey)
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -140,6 +144,8 @@ export function useCombobox<T>({
   // Keep a focused result selected by identity before paint. Input-owned
   // navigation retains its normal query/scope reset behavior.
   useLayoutEffect(() => {
+    const resized = previousListHeight.current !== listHeight
+    previousListHeight.current = listHeight
     if (!isOpen) {
       setHighlightedIndex(-1)
       previousInputValueRef.current = inputValue
@@ -156,27 +162,27 @@ export function useCombobox<T>({
     const focusedIndex = resultFocus.getFocusedIndex()
     if (focusedIndex >= 0) {
       setHighlightedIndex(focusedIndex)
+      if (resized) resultFocus.revealFocusedItem(focusedIndex)
     } else {
-      const firstValidIndex = autoHighlight ? firstEnabledIndex() : -1
-
-      setHighlightedIndex((currentIndex) => {
-        const currentItem =
-          currentIndex >= 0 && currentIndex < items.length
-            ? items[currentIndex]
-            : undefined
-        const shouldResetHighlight =
-          inputValueChanged ||
-          justOpened ||
-          scopeChanged ||
-          currentItem == null ||
-          isItemDisabled(currentItem)
-
-        if (!shouldResetHighlight) {
-          return currentIndex
-        }
-
-        return firstValidIndex
-      })
+      const currentItem = items[highlightedIndex]
+      const reset =
+        inputValueChanged ||
+        justOpened ||
+        scopeChanged ||
+        currentItem == null ||
+        isItemDisabled(currentItem)
+      let nextIndex = highlightedIndex
+      if (reset) {
+        nextIndex = autoHighlight ? firstEnabledIndex() : -1
+        setHighlightedIndex(nextIndex)
+      }
+      // An edit can reset the highlight to the same index after a wheel scroll.
+      if (
+        nextIndex >= 0 &&
+        (inputValueChanged ||
+          (resized && document.activeElement === inputRef.current))
+      )
+        listRef.current?.scrollToItem(nextIndex)
     }
 
     previousInputValueRef.current = inputValue
@@ -184,6 +190,8 @@ export function useCombobox<T>({
     previousHighlightResetKeyRef.current = highlightResetKey
   }, [
     items,
+    listHeight,
+    highlightedIndex,
     inputValue,
     isOpen,
     autoHighlight,
@@ -191,6 +199,7 @@ export function useCombobox<T>({
     isItemDisabled,
     highlightResetKey,
     resultFocus.getFocusedIndex,
+    resultFocus.revealFocusedItem,
   ])
 
   const preservePopupInteraction = useCallback((target: EventTarget | null) => {
