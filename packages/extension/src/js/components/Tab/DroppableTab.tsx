@@ -37,8 +37,15 @@ export default observer((props: TabProps) => {
       return dragStore.getGroupEdgeMoveHint(tab.groupId)
   }
 
-  const treeDropEnabled = () =>
-    process.env.TARGET_BROWSER === 'firefox' && !!tab.treeInfo
+  const treeDropEnabled = () => {
+    if (process.env.TARGET_BROWSER !== 'firefox') return false
+    // Keep the advertised middle band through release. A disconnected
+    // companion must revalidate nesting instead of silently moving the root.
+    const last = dragStore.dropPreviewTarget
+    return (
+      !!tab.treeInfo || (last?.destination === 'tree' && last.tabId === tab.id)
+    )
+  }
 
   const getDropPosition = (y: number | undefined): DropPosition | undefined => {
     if (y == null || !dropRef.current) return
@@ -63,6 +70,7 @@ export default observer((props: TabProps) => {
       const plan = dragStore.getTreeDropPlan(tab)
       return {
         destination: 'tree',
+        tabId: tab.id,
         ...('blockedHint' in plan
           ? plan
           : {
@@ -84,6 +92,7 @@ export default observer((props: TabProps) => {
       if (dragStore.movingWholeGroups) {
         return {
           destination: before ? 'beginning' : 'end',
+          windowId: tab.windowId,
           groupId: tab.groupId,
           label: t(before ? 'Before {group}' : 'After {group}', { group }),
         }
@@ -96,6 +105,9 @@ export default observer((props: TabProps) => {
     }
     return {
       destination: 'tab',
+      windowId: tab.windowId,
+      tabId: tab.id,
+      before,
       label: tab.title
         ? t(before ? 'Before {tab}' : 'After {tab}', { tab: tab.title })
         : t(before ? 'Before this tab' : 'After this tab'),
@@ -152,12 +164,15 @@ export default observer((props: TabProps) => {
   )
   const edge = grouped && dragStore.groupDropEdge
   const groupEnd =
-    edge &&
-    edge.groupId === tab.groupId &&
-    edge.destination === 'end' &&
-    tab.win.tabs[tab.index + 1]?.groupId !== tab.groupId
+    edge && edge.destination === 'end' && edge.lastTabId === tab.id
+  const boundary =
+    dragStore.dragging && (active || tab.pinned) && dragStore.pinDropBoundary
+  const pinEnd = boundary && boundary.afterTabId === tab.id
   const rowTarget =
-    active && !rejected && !(grouped && dragStore.movingWholeGroups)
+    active &&
+    !rejected &&
+    !(grouped && dragStore.movingWholeGroups) &&
+    (!boundary || boundary.split)
   const previewInto = active && !rejected && dropPosition === 'into'
   return (
     <div
@@ -194,7 +209,7 @@ export default observer((props: TabProps) => {
         <DropIndicator position="before" />
       )}
       <Tab {...props} />
-      {(groupEnd || (rowTarget && dropPosition === 'after')) && (
+      {(groupEnd || pinEnd || (rowTarget && dropPosition === 'after')) && (
         <DropIndicator position="after" />
       )}
     </div>

@@ -429,7 +429,7 @@ export default observer((props: Props) => {
         />
         {showEdge &&
           !beforeGroup &&
-          (collapsed || edge.destination === 'beginning') && (
+          (edge.lastTabId == null || edge.destination === 'beginning') && (
             <DropIndicator position="after" />
           )}
         {isFocused && (

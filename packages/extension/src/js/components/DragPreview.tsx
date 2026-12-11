@@ -6,6 +6,7 @@ import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { getDragPreviewLabel } from 'libs/dragPreview'
 import { BlockedDropIcon } from 'icons/actionIcons'
+import { t } from 'libs/translation'
 
 export default observer(() => {
   const theme = useAppTheme()
@@ -31,8 +32,26 @@ export default observer(() => {
     if (!targetId && previous)
       dragStore.clearDropPreviewTarget(previous.targetId)
   }, [dragStore, targetId])
+  React.useLayoutEffect(() => {
+    // The HTML5 backend retains the last target on frame exit. A rejected
+    // release also fires dragleave, but still has an element under the pointer.
+    const leave = (event: DragEvent) => {
+      if (
+        event.relatedTarget ||
+        document.elementFromPoint(event.clientX, event.clientY)
+      )
+        return
+      const previous = dragStore.dropPreviewTarget
+      if (previous) dragStore.clearDropPreviewTarget(previous.targetId)
+    }
+    document.addEventListener('dragleave', leave, true)
+    return () => document.removeEventListener('dragleave', leave, true)
+  }, [dragStore])
   const blocked = target?.targetId === targetId && !!target?.blockedHint
-  const label = getDragPreviewLabel(count, targetId, target)
+  const boundary = target?.targetId === targetId && dragStore.pinDropBoundary
+  const label = boundary
+    ? t(boundary.label)
+    : getDragPreviewLabel(count, targetId, target)
   const { danger } = theme.palette
   return (
     <div

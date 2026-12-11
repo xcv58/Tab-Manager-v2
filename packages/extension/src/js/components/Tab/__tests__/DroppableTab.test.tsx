@@ -1,5 +1,5 @@
 import React from 'react'
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { StoreContext } from 'components/hooks/useStore'
 import DroppableTab from '../DroppableTab'
 
@@ -56,6 +56,45 @@ describe('DroppableTab', () => {
       })
     },
   )
+
+  it('does not change a nesting preview into a reorder when Tree Style Tab disconnects', () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      TARGET_BROWSER: 'firefox',
+    })
+    try {
+      const blockedHint = 'Tree Style Tab is unavailable'
+      const dragStore = {
+        dragging: true,
+        isNoGroupId: () => true,
+        dropPreviewTarget: { destination: 'tree', tabId: 3, targetId: 'row' },
+        getTreeDropPlan: () => ({ blockedHint }),
+        setDropPreviewTarget: jest.fn(),
+      }
+      const tab = { id: 3, groupId: -1, win: { canDrop: true } }
+      const { container } = render(
+        <StoreContext.Provider value={{ dragStore } as any}>
+          <DroppableTab tab={tab as any} />
+        </StoreContext.Provider>,
+      )
+      jest
+        .spyOn(container.firstElementChild!, 'getBoundingClientRect')
+        .mockReturnValue({ top: 0, height: 40 } as DOMRect)
+      const spec = mockUseDrop.mock.calls[0][0]
+      const monitor = {
+        getClientOffset: () => ({ y: 21 }),
+        getHandlerId: () => 'row',
+      }
+      act(() => spec.hover({}, monitor))
+      expect(spec.canDrop({}, monitor)).toBe(false)
+      expect(dragStore.setDropPreviewTarget).toHaveBeenCalledWith({
+        ...dragStore.dropPreviewTarget,
+        blockedHint,
+      })
+    } finally {
+      env.restore()
+    }
+  })
 
   it('attaches the drop connector through the ref lifecycle', () => {
     const store = {

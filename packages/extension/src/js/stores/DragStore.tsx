@@ -25,6 +25,8 @@ export type DropPreviewTarget = {
   destination: WindowEdge | 'new-window' | 'tree' | 'tab'
   windowId?: number
   groupId?: number
+  tabId?: number
+  before?: boolean
   blockedHint?: string
   label?: string
 }
@@ -149,7 +151,73 @@ export default class DragStore {
       (target.destination !== 'beginning' && target.destination !== 'end')
     )
       return
-    return target
+    // Search may expose children of a collapsed group, or hide the last
+    // browser tab of an expanded group. Anchor the edge to the displayed rows.
+    const win = this.store.windowStore.windows.find(
+      (win) => win.id === target.windowId,
+    )
+    const rows = win?.rows ?? []
+    let lastTabId: number | undefined
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i]
+      if (row.kind === 'tab' && row.groupId === target.groupId) {
+        lastTabId = row.tabId
+        break
+      }
+    }
+    return { ...target, lastTabId }
+  }
+
+  // Like dropAt, measure the requested index among tabs that stay in the
+  // destination. A mixed selection can have two distinct insertion points.
+  get pinDropBoundary() {
+    const target = this.dropPreviewTarget
+    if (
+      !target ||
+      target.blockedHint ||
+      target.windowId == null ||
+      target.groupId != null
+    )
+      return
+    const win = this.store.windowStore.windows.find(
+      (win) => win.id === target.windowId,
+    )
+    if (!win) return
+    const { sources, selection } = this.store.tabStore
+    if (!this.draggingPins && !win.tabs[0]?.pinned) return
+    const remaining = this.getUnselectedTabs(win.tabs)
+    let index = target.destination === 'end' ? remaining.length : 0
+    if (target.tabId != null) {
+      const rowIndex = remaining.findIndex((tab) => tab.id === target.tabId)
+      if (rowIndex < 0) return
+      index = rowIndex + (target.before ? 0 : 1)
+    }
+    const pin = sources.find((tab) => tab.pinned)
+    const loose = sources.find((tab) => !tab.pinned)
+    const pinIndex = pin && getTabInsertIndex(remaining, pin, index)
+    const looseIndex = loose && getTabInsertIndex(remaining, loose, index)
+    const clamped =
+      pinIndex != null && pinIndex !== index ? pinIndex : looseIndex
+    if (clamped == null || clamped === index) return
+
+    let afterTabId: number | undefined
+    for (const row of win.rows) {
+      if (row.kind !== 'tab' || !win.getTabById(row.tabId)?.pinned) break
+      if (!selection.has(row.tabId)) afterTabId = row.tabId
+    }
+    const split = !!pin && !!loose
+    return {
+      windowId: win.id,
+      afterTabId,
+      split,
+      label: split
+        ? 'Pinned and unpinned tabs move separately'
+        : clamped === 0
+          ? 'Move to beginning'
+          : pin
+            ? 'End of pinned tabs'
+            : 'After pinned tabs',
+    }
   }
 
   // Only pointer moves use the inline recovery UI. Keyboard and palette
@@ -175,6 +243,8 @@ export default class DragStore {
       previous?.destination !== target.destination ||
       previous?.windowId !== target.windowId ||
       previous?.groupId !== target.groupId ||
+      previous?.tabId !== target.tabId ||
+      previous?.before !== target.before ||
       previous?.blockedHint !== target.blockedHint ||
       previous?.label !== target.label
     ) {

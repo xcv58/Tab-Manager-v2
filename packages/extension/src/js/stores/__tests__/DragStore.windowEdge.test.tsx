@@ -65,8 +65,15 @@ const setup = (sources: any[], targetTabs: any[] = []) => {
     canDrop: true,
     incognito: false,
     tabs: targetTabs,
+    rows: targetTabs.map(({ id, groupId }) => ({
+      kind: 'tab',
+      tabId: id,
+      groupId,
+    })),
+    getTabById: (id: number) => targetTabs.find((item) => item.id === id),
   }
   const windowStore = {
+    windows: [destination],
     getTargetWindow: jest.fn(() => destination),
     moveTabs: jest.fn(async (tabs, windowId, index) =>
       moveBlock(tabs, windowId, index),
@@ -128,6 +135,64 @@ const setup = (sources: any[], targetTabs: any[] = []) => {
 }
 
 describe('DragStore window edge moves', () => {
+  it('shows the pin boundary only when the requested position is clamped', () => {
+    const pin = { ...tab(1, 3, 0), pinned: true }
+    const loose = tab(2, 3, 1)
+    const tabs = [{ ...tab(3, 7, 0), pinned: true }, tab(4, 7, 1)]
+    const { dragStore, tabStore } = setup([pin], tabs)
+    dragStore.dragging = true
+    const target = {
+      targetId: 'row',
+      destination: 'tab' as const,
+      windowId: 7,
+      tabId: 4,
+    }
+    dragStore.setDropPreviewTarget({ ...target, before: true })
+    expect(dragStore.pinDropBoundary).toBeUndefined()
+    dragStore.setDropPreviewTarget({ ...target, before: false })
+    expect(dragStore.pinDropBoundary).toMatchObject({
+      afterTabId: 3,
+      split: false,
+      label: 'End of pinned tabs',
+    })
+    tabStore.selectAll([pin, loose] as any)
+    expect(dragStore.pinDropBoundary).toMatchObject({
+      afterTabId: 3,
+      split: true,
+    })
+    dragStore.clearSelection()
+    tabStore.selectAll([loose] as any)
+    dragStore.setDropPreviewTarget({
+      targetId: 'header',
+      destination: 'beginning',
+      windowId: 7,
+    })
+    expect(dragStore.pinDropBoundary).toMatchObject({
+      afterTabId: 3,
+      split: false,
+      label: 'After pinned tabs',
+    })
+  })
+
+  it('places the group end at its last displayed member or the header when none are shown', () => {
+    const { dragStore } = setup(
+      [tab(1, 3, 0)],
+      [tab(2, 7, 0, 10), tab(3, 7, 1, 10), tab(4, 7, 2, 11)],
+    )
+    dragStore.setDropPreviewTarget({
+      targetId: 'group',
+      destination: 'end',
+      windowId: 7,
+      groupId: 10,
+    })
+    const rows = dragStore.store.windowStore.windows[0].rows
+    expect(dragStore.groupDropEdge?.lastTabId).toBe(3)
+    rows.splice(1, 1)
+    expect(dragStore.groupDropEdge?.lastTabId).toBe(2)
+    rows.splice(0, 1)
+    expect(dragStore.groupDropEdge?.lastTabId).toBeUndefined()
+  })
+
   it.each([-1, 4])(
     'propagates relative-move failure for group %s and retains selection',
     async (groupId) => {

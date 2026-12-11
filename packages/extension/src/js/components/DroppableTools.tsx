@@ -73,6 +73,8 @@ export default observer(({ showSearchResultMenu }: Props) => {
     const label = blockedHint
       ? t(blockedHint)
       : privateLabel || t('Drop to create a new window')
+    const count = tabStore.selection.size
+    const groups = dragStore.wholeSelectedGroupIds.size
     return (
       <div
         ref={drop}
@@ -112,7 +114,32 @@ export default observer(({ showSearchResultMenu }: Props) => {
         ) : (
           <OpenInNewIcon style={{ fontSize: 18, color: `rgb(${accent})` }} />
         )}
-        <span>{label}</span>
+        <span className="min-w-0">{label}</span>
+        {!blockedHint && (count > 1 || groups > 0) && (
+          <span
+            className="border-l pl-2 text-xs"
+            data-testid="drag-selection-count"
+            style={{
+              color: colors.mutedText,
+              borderColor: colors.toolbarShellBorderColor,
+            }}
+          >
+            {groups > 0 ? (
+              <>
+                {plural(groups, {
+                  one: '{count} group',
+                  other: '{count} groups',
+                })}{' '}
+                · {plural(count, { one: '{count} tab', other: '{count} tabs' })}
+              </>
+            ) : (
+              plural(count, {
+                one: '{count} tab selected',
+                other: '{count} tabs selected',
+              })
+            )}
+          </span>
+        )}
       </div>
     )
   }
