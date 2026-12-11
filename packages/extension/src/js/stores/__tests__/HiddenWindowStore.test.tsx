@@ -1,6 +1,7 @@
 import HiddenWindowStore from 'stores/HiddenWindowStore'
 import { browser } from 'libs'
 import actions from 'libs/actions'
+import { updateWindowVisibility } from 'background/windowVisibility'
 
 jest.mock('libs', () => ({
   browser: {
@@ -14,7 +15,7 @@ jest.mock('libs', () => ({
 }))
 
 describe('HiddenWindowStore', () => {
-  it('persists a plain snapshot only when a removed tab reveals a collapsed window', async () => {
+  it('saves changed window IDs without resending the other windows', async () => {
     const store = new HiddenWindowStore({
       windowStore: { windows: [{ id: 7 }, { id: 8, incognito: true }] },
     } as any)
@@ -28,24 +29,53 @@ describe('HiddenWindowStore', () => {
     expect(save.mock.calls.map(([message]) => message)).toEqual([
       {
         action: actions.updateWindowVisibility,
-        visibility: { hiddenWindows: { 7: true }, privateHiddenWindows: {} },
+        visibility: { 7: true },
       },
       {
         action: actions.updateWindowVisibility,
-        visibility: {
-          hiddenWindows: { 7: true },
-          privateHiddenWindows: { 8: true },
-        },
+        visibility: { 8: true },
       },
       {
         action: actions.updateWindowVisibility,
-        visibility: {
-          hiddenWindows: { 7: false },
-          privateHiddenWindows: { 8: true },
-        },
+        visibility: { 7: false },
       },
     ])
     expect(store.hiddenWindows[8]).toBe(true)
+  })
+
+  it('merges simultaneous edits and saves private visibility only in session storage', async () => {
+    const local = {
+      get: jest.fn().mockResolvedValue({ hiddenWindows: { 6: true } }),
+      set: jest.fn().mockResolvedValue(undefined),
+    }
+    const session = {
+      get: jest.fn().mockResolvedValue({ privateHiddenWindows: { 9: true } }),
+      set: jest.fn().mockResolvedValue(undefined),
+    }
+    const visibilityBrowser = {
+      storage: { local, session },
+      windows: {
+        getAll: async () => [
+          { id: 6, incognito: false },
+          { id: 7, incognito: false },
+          { id: 8, incognito: true },
+          { id: 9, incognito: true },
+        ],
+      },
+    }
+
+    await Promise.all([
+      updateWindowVisibility(visibilityBrowser, { 7: true }),
+      updateWindowVisibility(visibilityBrowser, { 8: true }),
+    ])
+
+    expect(local.set).toHaveBeenCalledWith({
+      hiddenWindows: { 6: true, 7: true },
+    })
+    expect(local.set).toHaveBeenCalledTimes(1)
+    expect(session.set).toHaveBeenCalledWith({
+      privateHiddenWindows: { 8: true, 9: true },
+    })
   })
 
   it('should mark layout dirty on toggleHideForAllWindows', () => {

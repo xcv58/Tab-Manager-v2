@@ -1,5 +1,5 @@
 import { browser, newManagerTab } from 'libs'
-import { getPrivateSearchContext, openManagerTab } from '../managerViews'
+import { getManagerSearchContext, openManagerTab } from '../managerViews'
 
 const mockManagerURL = 'chrome-extension://test/popup.html?not_popup=1'
 const mockSession = new Map<string, boolean>()
@@ -21,7 +21,9 @@ jest.mock('libs', () => ({
     windows: { get: jest.fn() },
   },
   hasLegacyPrivateSearchContext: () => false,
-  isSelfPopupTab: (tab: chrome.tabs.Tab) => tab.url === mockManagerURL,
+  hasRegularSearchContext: (tab: chrome.tabs.Tab) =>
+    tab.url?.includes('restore_search=1'),
+  isSelfPopupTab: (tab: chrome.tabs.Tab) => tab.url?.startsWith(mockManagerURL),
   newManagerTab: jest.fn(),
 }))
 
@@ -59,11 +61,30 @@ it('waits for the private tab ID before classifying the manager and its toolbar 
     })
 
   const opening = openManagerTab(undefined, source)
-  const searchContextAtLoad = getPrivateSearchContext(manager)
+  const searchContextAtLoad = getManagerSearchContext(manager)
   madeTab!(manager)
   await opening
 
-  await expect(searchContextAtLoad).resolves.toBe(true)
-  await expect(getPrivateSearchContext(undefined, 10)).resolves.toBe(true)
-  await expect(getPrivateSearchContext(undefined, 10)).resolves.toBe(false)
+  await expect(searchContextAtLoad).resolves.toBe('private')
+  await expect(getManagerSearchContext(undefined, 10)).resolves.toBe('private')
+  await expect(getManagerSearchContext(undefined, 10)).resolves.toBe('regular')
+})
+
+it('allows an unclassified regular tab to offer explicit recovery', async () => {
+  const manager = {
+    id: 9,
+    url: mockManagerURL,
+    incognito: false,
+  } as chrome.tabs.Tab
+
+  await expect(getManagerSearchContext(manager)).resolves.toBe('unclassified')
+  await expect(
+    getManagerSearchContext({
+      ...manager,
+      url: mockManagerURL + '&restore_search=1',
+    }),
+  ).resolves.toBe('regular')
+  await expect(
+    getManagerSearchContext({ ...manager, incognito: true }),
+  ).resolves.toBe('private')
 })

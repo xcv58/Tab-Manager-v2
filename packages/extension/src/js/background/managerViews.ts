@@ -9,6 +9,7 @@ import {
   newManagerTab,
   openPopup,
   type ManagerPanel,
+  type ManagerSearchContext,
 } from 'libs'
 import log from 'libs/log'
 
@@ -42,49 +43,60 @@ export const forgetManagerTab = (tabId: number) => {
     )
 }
 
-const isPrivateOrigin = async (
+const classifySearchOrigin = async (
   sourceTab?: chrome.tabs.Tab,
   sourceWindow?: chrome.windows.Window,
-) => {
+): Promise<ManagerSearchContext> => {
   if (browser.extension?.inIncognitoContext || sourceWindow?.incognito)
-    return true
+    return 'private'
   const tab =
     sourceTab ?? sourceWindow?.tabs?.find((candidate) => candidate.active)
-  if (!tab || tab.incognito !== false) return true
-  if (!isSelfPopupTab(tab)) return false
-  if (hasLegacyPrivateSearchContext(tab)) return true
-  if (tab.id == null) return true
+  if (!tab || tab.incognito !== false) return 'private'
+  if (!isSelfPopupTab(tab)) return 'regular'
+  if (hasLegacyPrivateSearchContext(tab)) return 'private'
+  if (tab.id == null) return 'private'
   const session = browser.storage.session
   const key = keyForTab(tab.id)
   const privateOrigin = session
     ? (await session.get(key))[key] === true
     : legacyTabOrigins.get(tab.id) === true
-  if (privateOrigin) return true
+  if (privateOrigin) return 'private'
   // A private manager can outlive both its session record and the permission
   // that allowed it to open. Only a positively marked view restores search.
-  return !hasRegularSearchContext(tab)
+  if (hasRegularSearchContext(tab)) return 'regular'
+  return 'unclassified'
 }
+
+const isPrivateOrigin = async (
+  tab?: chrome.tabs.Tab,
+  win?: chrome.windows.Window,
+) => (await classifySearchOrigin(tab, win)) !== 'regular'
 
 const getSourceWindow = (windowId?: number) =>
   windowId === undefined
     ? browser.windows.getLastFocused({ populate: true })
     : browser.windows.get(windowId, { populate: true })
 
-export const getPrivateSearchContext = async (
+export const getManagerSearchContext = async (
   tab?: chrome.tabs.Tab,
   windowId?: number,
-) => {
+): Promise<ManagerSearchContext> => {
   // The manager document can initialize before the create API returns its ID.
   await pendingLaunch
   try {
-    if (!tab && windowId === undefined) return true
-    return await isPrivateOrigin(
-      tab,
-      tab ? undefined : await getSourceWindow(windowId),
-    )
+    if (tab) return await classifySearchOrigin(tab)
+    if (windowId !== undefined) {
+      const origin = await classifySearchOrigin(
+        undefined,
+        await getSourceWindow(windowId),
+      )
+      // A toolbar popup is not the legacy tab, so only that tab offers to reopen.
+      if (origin === 'regular') return 'regular'
+    }
   } catch {
-    return true
+    // Keep search ephemeral when the invoking context is unavailable.
   }
+  return 'private'
 }
 
 export const openManagerTab = (

@@ -1,7 +1,11 @@
 import { getTabLabel } from 'libs/windowLabel'
 import { MutableRefObject } from 'react'
 import { makeAutoObservable, observable } from 'mobx'
-import { browser, isPrivateSearchContext } from 'libs'
+import {
+  browser,
+  getManagerSearchContext,
+  type ManagerSearchContext,
+} from 'libs'
 import { isPopupMode } from 'libs/popupMode'
 import Store from 'stores'
 import log from 'libs/log'
@@ -70,10 +74,10 @@ export default class SearchStore {
   }
 
   init = async () => {
-    this.canPersistSearch = !(await isPrivateSearchContext())
+    this.searchContext = await getManagerSearchContext()
     const pendingSearch = { ...this.pendingSearch }
     this.pendingSearch = {}
-    if (!this.canPersistSearch) return
+    if (this.searchContext !== 'regular') return
 
     if (!this.store.userStore.preserveSearch) delete pendingSearch.query
     if (Object.keys(pendingSearch).length)
@@ -88,15 +92,15 @@ export default class SearchStore {
     }
   }
 
-  private canPersistSearch: boolean | null = null
+  searchContext: ManagerSearchContext | null = null
   // The first keystrokes can arrive while the background identifies this view.
   private pendingSearch: { query?: string; lastCommand?: string } = {}
   private hasEditedSearch = false
 
   private persistSearch = (entry: typeof this.pendingSearch) => {
-    if (this.canPersistSearch === null) {
+    if (this.searchContext === null) {
       Object.assign(this.pendingSearch, entry)
-    } else if (this.canPersistSearch) {
+    } else if (this.searchContext === 'regular') {
       void browser.storage.local.set(entry)
     }
   }

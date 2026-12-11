@@ -961,4 +961,27 @@ test.describe('The Extension page should', () => {
     const screenshot = await page.screenshot()
     expect(screenshot).toMatchSnapshot('duplicated tabs.png', snapShotOptions)
   })
+
+  test('can reopen a legacy manager with its saved search', async () => {
+    await page.evaluate(() =>
+      chrome.storage.local.set({ query: 'Saved query' }),
+    )
+    const legacyURL = new URL(extensionURL)
+    legacyURL.searchParams.delete('restore_search')
+    await page.goto(legacyURL.href)
+
+    const input = page.getByRole('combobox', { name: 'Search tabs or URLs' })
+    const reopen = page.getByRole('link', {
+      name: 'Reopen with saved searches',
+    })
+    await expect(reopen).toBeVisible()
+    await expect(input).toHaveValue('')
+    await input.fill('Temporary query')
+    await reopen.click()
+    await expect(page).toHaveURL(extensionURL)
+    await expect(input).toHaveValue('Saved query')
+    await expect(reopen).toHaveCount(0)
+    await page.reload()
+    await expect(input).toHaveValue('Saved query')
+  })
 })

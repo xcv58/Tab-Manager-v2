@@ -49,35 +49,39 @@ const browserWindowId = async () => {
   }
 }
 
-export const isPrivateSearchContext = async () => {
-  if (isSafari) return false
-  if (browser.extension?.inIncognitoContext) return true
-  if (
-    typeof window !== 'undefined' &&
-    hasLegacyPrivateMarker(window.location.href)
-  )
-    return true
-  try {
-    const isPrivate =
-      (await browser.runtime.sendMessage({
-        action: actions.getPrivateSearchContext,
-        windowId: await browserWindowId(),
-      })) !== false
+export type ManagerSearchContext = 'regular' | 'private' | 'unclassified'
+
+export const getManagerSearchContext =
+  async (): Promise<ManagerSearchContext> => {
+    if (isSafari) return 'regular'
+    if (browser.extension?.inIncognitoContext) return 'private'
     if (
-      isPrivate &&
-      process.env.TARGET_BROWSER === 'chrome' &&
-      !browser.storage.session &&
-      new URLSearchParams(window.location.search).has(NOT_POPUP)
-    ) {
-      // Chrome versions without session storage keep the worker alive while
-      // this private manager document has an open runtime connection.
-      browser.runtime.connect({ name: 'private-manager-view' })
+      typeof window !== 'undefined' &&
+      hasLegacyPrivateMarker(window.location.href)
+    )
+      return 'private'
+    try {
+      const context = await browser.runtime.sendMessage({
+        action: actions.getManagerSearchContext,
+        windowId: await browserWindowId(),
+      })
+      if (
+        context !== 'regular' &&
+        process.env.TARGET_BROWSER === 'chrome' &&
+        !browser.storage.session &&
+        new URLSearchParams(window.location.search).has(NOT_POPUP)
+      ) {
+        // Chrome versions without session storage keep the worker alive while
+        // this private manager document has an open runtime connection.
+        browser.runtime.connect({ name: 'private-manager-view' })
+      }
+      return context === 'regular' || context === 'unclassified'
+        ? context
+        : 'private'
+    } catch {
+      return 'private'
     }
-    return isPrivate
-  } catch {
-    return true
   }
-}
 
 const closeIfCurrentTabIsPopup = () => {
   if (
@@ -576,7 +580,21 @@ export const forgetPrivateWindowFocus = (windowId: number) => {
   if (privateWindowFocus === windowId) privateWindowFocus = null
 }
 
-export const getLastFocusedWindowId = async () => {
+export const getLastFocusedWindowId = async ({ fromManager = false } = {}) => {
+  if (
+    fromManager &&
+    process.env.TARGET_BROWSER === 'chrome' &&
+    !browser.storage.session
+  ) {
+    try {
+      const id = await browser.runtime.sendMessage({
+        action: actions.getLastFocusedWindow,
+      })
+      if (typeof id === 'number' || id === null) return id
+    } catch {
+      // Use ordinary focus history if the background is unavailable.
+    }
+  }
   if (typeof privateWindowFocus === 'number') return privateWindowFocus
   const privateFocus =
     privateWindowFocus === undefined

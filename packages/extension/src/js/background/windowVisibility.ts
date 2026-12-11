@@ -1,12 +1,7 @@
 export const PRIVATE_HIDDEN_WINDOWS_KEY = 'privateHiddenWindows'
 type WindowVisibility = Record<number, boolean>
 
-export type WindowVisibilityUpdate =
-  | 'migrate'
-  | {
-      hiddenWindows: WindowVisibility
-      privateHiddenWindows?: WindowVisibility
-    }
+export type WindowVisibilityUpdate = 'migrate' | WindowVisibility
 
 type StorageArea = {
   get(defaults: Record<string, unknown>): Promise<Record<string, unknown>>
@@ -34,21 +29,18 @@ export const readWindowVisibility = (value: unknown): WindowVisibility =>
 
 let pendingUpdate = Promise.resolve()
 
-const saveWindowVisibility = async (
-  storage: VisibilityBrowser['storage'],
-  hiddenWindows: WindowVisibility,
-  privateHiddenWindows?: WindowVisibility,
+const mergeWindowVisibility = async (
+  area: StorageArea | undefined,
+  key: string,
+  changes: WindowVisibility,
+  privacy: ReadonlyMap<number, boolean>,
 ) => {
-  const results = await Promise.allSettled([
-    storage.local.set({ hiddenWindows }),
-    privateHiddenWindows &&
-      storage.session?.set({
-        [PRIVATE_HIDDEN_WINDOWS_KEY]: privateHiddenWindows,
-      }),
-  ])
-  for (const result of results) {
-    if (result.status === 'rejected') throw result.reason
+  if (!area || !Object.keys(changes).length) return
+  const current = readWindowVisibility((await area.get({ [key]: {} }))[key])
+  for (const id of Object.keys(current)) {
+    if (!privacy.has(Number(id))) delete current[id]
   }
+  await area.set({ [key]: { ...current, ...changes } })
 }
 
 export const updateWindowVisibility = (
@@ -58,11 +50,33 @@ export const updateWindowVisibility = (
   if (!update) return
   const next = pendingUpdate.then(async () => {
     if (update !== 'migrate') {
-      await saveWindowVisibility(
-        storage,
-        update.hiddenWindows,
-        update.privateHiddenWindows,
+      const privacy = new Map(
+        (await windows.getAll()).map((window) => [
+          window.id,
+          !!window.incognito,
+        ]),
       )
+      const regular: WindowVisibility = {}
+      const privateWindows: WindowVisibility = {}
+      // Classify with live browser metadata and merge only the changed IDs.
+      for (const [id, hidden] of Object.entries(readWindowVisibility(update))) {
+        const incognito = privacy.get(Number(id))
+        if (incognito === undefined) continue
+        const target = incognito ? privateWindows : regular
+        target[Number(id)] = hidden
+      }
+      const results = await Promise.allSettled([
+        mergeWindowVisibility(storage.local, 'hiddenWindows', regular, privacy),
+        mergeWindowVisibility(
+          storage.session,
+          PRIVATE_HIDDEN_WINDOWS_KEY,
+          privateWindows,
+          privacy,
+        ),
+      ])
+      for (const result of results) {
+        if (result.status === 'rejected') throw result.reason
+      }
       return
     }
 

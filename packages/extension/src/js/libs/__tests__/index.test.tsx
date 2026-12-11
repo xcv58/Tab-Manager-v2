@@ -14,6 +14,7 @@ jest.mock('webextension-polyfill', () => ({
   default: {
     runtime: {
       getURL: jest.fn((path: string) => `chrome-extension://test/${path}`),
+      sendMessage: jest.fn(),
     },
     storage: {
       local: {
@@ -860,4 +861,26 @@ it('keeps the private return window in memory when session storage is unavailabl
 
   forgetPrivateWindowFocus(5)
   await expect(getLastFocusedWindowId()).resolves.toBe(4)
+})
+
+it('reads the background focus from a manager on Chrome without session storage', async () => {
+  const environment = jest.replaceProperty(process, 'env', {
+    ...process.env,
+    TARGET_BROWSER: 'chrome',
+  })
+  const sendMessage = jest.mocked(browser.runtime.sendMessage)
+  sendMessage.mockResolvedValueOnce(5)
+  jest
+    .mocked(browser.storage.local.get)
+    .mockResolvedValue({ lastFocusedWindowId: 4 })
+
+  try {
+    await expect(getLastFocusedWindowId({ fromManager: true })).resolves.toBe(5)
+    expect(sendMessage).toHaveBeenCalledWith({
+      action: 'GET-LAST-FOCUSED-WINDOW',
+    })
+    expect(await getLastFocusedWindowId()).toBe(4)
+  } finally {
+    environment.restore()
+  }
 })

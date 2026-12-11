@@ -1163,12 +1163,17 @@ const browser = {
       incognito?: boolean
       prune?: boolean
     }) => {
-      if (request.action === actions.getPrivateSearchContext)
+      if (request.action === actions.getManagerSearchContext)
         return requireWindow(request.windowId ?? currentWindowId ?? -1)
           .incognito
+          ? 'private'
+          : 'regular'
       if (request.action === actions.saveWindowLabel)
         return saveWindowLabel?.(request)
-      if (request.action === actions.updateWindowVisibility && request.visibility)
+      if (
+        request.action === actions.updateWindowVisibility &&
+        request.visibility
+      )
         return updateWindowVisibility(browser, request.visibility)
       if (request.action === actions.saveWindowLastUsed)
         return getDemoTabHistory().saveWindowLastUsed(

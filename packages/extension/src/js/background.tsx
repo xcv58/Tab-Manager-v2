@@ -10,10 +10,10 @@ import {
   dismissToolbarGroupFailure,
 } from 'background/groupCreation'
 import actions from 'libs/actions'
-import { createWindow, browser } from 'libs'
+import { createWindow, browser, getLastFocusedWindowId } from 'libs'
 import {
   forgetManagerTab,
-  getPrivateSearchContext,
+  getManagerSearchContext,
   openManagerTab,
   toggleManagerWindow,
 } from 'background/managerViews'
@@ -60,7 +60,8 @@ const actionMap = tabHistory.actionMap
 const onMessage = (request, sender, sendResponse) => {
   const { action } = request
   if (
-    action === actions.getPrivateSearchContext ||
+    action === actions.getManagerSearchContext ||
+    action === actions.getLastFocusedWindow ||
     action === actions.togglePopup ||
     action === actions.openInNewTab ||
     action === actions.createWindow ||
@@ -78,10 +79,10 @@ const onMessage = (request, sender, sendResponse) => {
     const windowId = Number.isInteger(request.windowId)
       ? request.windowId
       : undefined
-    if (action === actions.getPrivateSearchContext)
-      return getPrivateSearchContext(sender.tab, windowId)
-    if (action === actions.togglePopup)
-      return togglePopup(sender.tab, windowId)
+    if (action === actions.getManagerSearchContext)
+      return getManagerSearchContext(sender.tab, windowId)
+    if (action === actions.getLastFocusedWindow) return getLastFocusedWindowId()
+    if (action === actions.togglePopup) return togglePopup(sender.tab, windowId)
     if (action === actions.openInNewTab) {
       const panel =
         request.panel === 'settings' || request.panel === 'shortcuts'

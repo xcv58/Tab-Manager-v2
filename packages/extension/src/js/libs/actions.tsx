@@ -1,7 +1,8 @@
 export default {
   togglePopup: 'TOGGLE-POPUP',
   openInNewTab: 'OPEN-IN-NEW-TAB',
-  getPrivateSearchContext: 'GET-PRIVATE-SEARCH-CONTEXT',
+  getManagerSearchContext: 'GET-MANAGER-SEARCH-CONTEXT',
+  getLastFocusedWindow: 'GET-LAST-FOCUSED-WINDOW',
   updateWindowVisibility: 'UPDATE-WINDOW-VISIBILITY',
   saveWindowLastUsed: 'SAVE-WINDOW-LAST-USED',
   lastActiveTab: 'LAST-ACTIVE-TAB',

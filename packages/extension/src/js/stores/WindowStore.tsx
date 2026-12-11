@@ -2360,7 +2360,7 @@ export default class WindowsStore {
     const [snapshot, storedLastFocusedWindowId, currentWindow] =
       await Promise.all([
         readWindows(),
-        getLastFocusedWindowId(),
+        getLastFocusedWindowId({ fromManager: true }),
         browser.windows
           .getCurrent({
             populate: true,

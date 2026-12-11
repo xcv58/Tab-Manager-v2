@@ -26,7 +26,6 @@ export default class HiddenWindowsStore {
         ?.get(PRIVATE_HIDDEN_WINDOWS_KEY)
         .catch(() => undefined),
     ])
-    this.privateVisibilityLoaded = !browser.storage.session || session !== undefined
     const regularHidden = readWindowVisibility(hiddenWindows)
     this.hiddenWindows = {
       ...regularHidden,
@@ -38,7 +37,6 @@ export default class HiddenWindowsStore {
   }
 
   hiddenWindows: { [key: number]: boolean } = {}
-  private privateVisibilityLoaded = !browser.storage.session
   private importedWindowIds?: number[] = undefined
   private liveWindowPrivacy?: Map<number, boolean> = undefined
 
@@ -72,52 +70,37 @@ export default class HiddenWindowsStore {
   }
 
   updateHideForAllWindows = (hide: boolean) => {
-    if (hide) {
-      this.hiddenWindows = Object.assign(
-        {},
-        ...this.store.windowStore.windows.map((x) => ({ [x.id]: true })),
-      )
-    } else {
-      this.hiddenWindows = {}
-    }
+    this.setVisibility(
+      Object.fromEntries(
+        this.store.windowStore.windows.map(({ id }) => [id, hide]),
+      ),
+    )
     this.store.windowStore.markLayoutDirtyIfNeeded('window-toggle')
-    this.saveHiddenWindows()
   }
 
   toggleHideForAllWindows = () => {
-    this.store.windowStore.windows.forEach((win) => {
-      this.hiddenWindows[win.id] = !this.hiddenWindows[win.id]
-    })
+    this.setVisibility(
+      Object.fromEntries(
+        this.store.windowStore.windows.map(({ id }) => [
+          id,
+          !this.hiddenWindows[id],
+        ]),
+      ),
+    )
     this.store.windowStore.markLayoutDirtyIfNeeded('window-toggle')
-    this.saveHiddenWindows()
   }
 
   hideWindow = (windowId: number) => {
-    this.hiddenWindows[windowId] = true
-    this.saveHiddenWindows()
+    this.setVisibility({ [windowId]: true })
   }
 
   showWindow = (windowId: number) => {
     if (!this.hiddenWindows[windowId]) return
-    this.hiddenWindows[windowId] = false
-    this.saveHiddenWindows()
+    this.setVisibility({ [windowId]: false })
   }
 
-  saveHiddenWindows = () => {
-    const hiddenWindows: typeof this.hiddenWindows = {}
-    const privateHiddenWindows: typeof this.hiddenWindows = {}
-    const privacy = new Map(this.liveWindowPrivacy)
-    // Browser events can publish windows between complete snapshots.
-    for (const { id, incognito } of this.store.windowStore.windows)
-      privacy.set(id, incognito)
-    for (const [id, incognito] of privacy) {
-      if (!(id in this.hiddenWindows)) continue
-      const target = incognito ? privateHiddenWindows : hiddenWindows
-      target[id] = this.hiddenWindows[id]
-    }
-    this.updateVisibility({
-      hiddenWindows,
-      ...(this.privateVisibilityLoaded && { privateHiddenWindows }),
-    })
+  private setVisibility = (changes: typeof this.hiddenWindows) => {
+    Object.assign(this.hiddenWindows, changes)
+    this.updateVisibility(changes)
   }
 }
