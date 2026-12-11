@@ -1,12 +1,13 @@
 import HiddenWindowStore from 'stores/HiddenWindowStore'
 import { browser } from 'libs'
+import actions from 'libs/actions'
 
 jest.mock('libs', () => ({
   browser: {
+    runtime: { sendMessage: jest.fn(() => Promise.resolve()) },
     storage: {
       local: {
         get: jest.fn(() => Promise.resolve({ hiddenWindows: {} })),
-        set: jest.fn(),
       },
     },
   },
@@ -18,16 +19,31 @@ describe('HiddenWindowStore', () => {
       windowStore: { windows: [{ id: 7 }, { id: 8, incognito: true }] },
     } as any)
     await Promise.resolve()
-    const save = browser.storage.local.set as jest.Mock
+    const save = browser.runtime.sendMessage as jest.Mock
     save.mockClear()
     store.hideWindow(7)
     store.hideWindow(8)
     store.showWindow(7)
     store.showWindow(7)
-    expect(save.mock.calls).toEqual([
-      [{ hiddenWindows: { 7: true } }],
-      [{ hiddenWindows: { 7: true } }],
-      [{ hiddenWindows: { 7: false } }],
+    expect(save.mock.calls.map(([message]) => message)).toEqual([
+      {
+        action: actions.updateWindowVisibility,
+        visibility: { hiddenWindows: { 7: true }, privateHiddenWindows: {} },
+      },
+      {
+        action: actions.updateWindowVisibility,
+        visibility: {
+          hiddenWindows: { 7: true },
+          privateHiddenWindows: { 8: true },
+        },
+      },
+      {
+        action: actions.updateWindowVisibility,
+        visibility: {
+          hiddenWindows: { 7: false },
+          privateHiddenWindows: { 8: true },
+        },
+      },
     ])
     expect(store.hiddenWindows[8]).toBe(true)
   })

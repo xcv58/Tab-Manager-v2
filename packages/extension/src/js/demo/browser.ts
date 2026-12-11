@@ -14,6 +14,10 @@ import {
 import { readDemoPreferences, saveDemoPreferences } from './preferences'
 import { previewWindows } from 'components/Toolbar/SettingsPreviewData'
 import { registerWindowLabelActions } from 'background/windowLabels'
+import {
+  updateWindowVisibility,
+  type WindowVisibilityUpdate,
+} from 'background/windowVisibility'
 import actions from 'libs/actions'
 import { normalizeLanguagePreference } from 'libs/language'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
@@ -111,6 +115,16 @@ let currentWindowId = windows[0]?.id ?? null
 let revision = 0
 let activityId = 0
 let recentTabHistory: import('../background/TabHistory').default | undefined
+const getDemoTabHistory = () => {
+  if (!recentTabHistory) {
+    // Defer loading until the adapter is initialized to avoid the libs cycle.
+    const TabHistory: typeof import('../background/TabHistory').default =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('../background/TabHistory').default
+    recentTabHistory = new TabHistory()
+  }
+  return recentTabHistory
+}
 const activity: Array<{ id: number; message: string; time: number }> = []
 const subscribers = new Set<() => void>()
 const getTabsFromWindows = (sourceWindows = windows) =>
@@ -1143,12 +1157,25 @@ const browser = {
       tabs?: Array<{ id: number; pinned?: boolean }>
       windowId?: number
       label?: string
+      panel?: string
+      visibility?: WindowVisibilityUpdate
+      timestamps?: Record<string, number>
+      incognito?: boolean
+      prune?: boolean
     }) => {
       if (request.action === actions.getPrivateSearchContext)
         return requireWindow(request.windowId ?? currentWindowId ?? -1)
           .incognito
       if (request.action === actions.saveWindowLabel)
         return saveWindowLabel?.(request)
+      if (request.action === actions.updateWindowVisibility && request.visibility)
+        return updateWindowVisibility(browser, request.visibility)
+      if (request.action === actions.saveWindowLastUsed)
+        return getDemoTabHistory().saveWindowLastUsed(
+          request.timestamps,
+          request.incognito === true,
+          request.prune === true,
+        )
       if (request.action === 'CREATE-WINDOW') {
         if (!request.tabs?.length) return
         request.tabs.forEach((tab) => requireTab(tab.id))
@@ -1161,25 +1188,21 @@ const browser = {
         return
       }
       if (request.action === 'LAST-ACTIVE-TAB') {
-        if (!recentTabHistory) {
-          // Run the real cycling logic against fictional tabs only. Defer the
-          // import until the adapter is initialized to avoid the libs cycle.
-          const TabHistory: typeof import('../background/TabHistory').default =
-            // eslint-disable-next-line @typescript-eslint/no-require-imports
-            require('../background/TabHistory').default
-          recentTabHistory = new TabHistory()
-        }
-        await recentTabHistory.activateTab()
+        await getDemoTabHistory().activateTab()
         const active = windows
           .find((win) => win.focused)
           ?.tabs.find((tab) => tab.active)
         if (active) record(`Switched to “${active.title}”.`)
         return
       }
-      if (
-        request.action === 'OPEN-IN-NEW-TAB' ||
-        request.action === 'TOGGLE-POPUP'
-      ) {
+      if (request.action === actions.openInNewTab) {
+        const destination = new URL(demoPageURL())
+        if (request.panel === 'settings' || request.panel === 'shortcuts')
+          destination.searchParams.set('panel', request.panel)
+        await browser.tabs.create({ url: destination.href })
+        return
+      }
+      if (request.action === actions.togglePopup) {
         record(
           'Tab Manager is already open. This demo stays in the current page.',
         )

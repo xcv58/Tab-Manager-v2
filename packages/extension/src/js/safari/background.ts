@@ -3,6 +3,7 @@ import { browser, popupURL } from 'libs'
 import TabHistory from 'background/TabHistory'
 import TabCountIcon from 'background/TabCountIcon'
 import { registerWindowLabelActions } from 'background/windowLabels'
+import { updateWindowVisibility } from 'background/windowVisibility'
 import { setBrowserIcon } from 'libs/verify'
 import actions from 'libs/actions'
 
@@ -37,6 +38,14 @@ browser.runtime.onMessage.addListener((request: any, sender: any) => {
     return undefined
   if (request?.action === actions.saveWindowLabel)
     return saveWindowLabel?.(request)
+  if (request?.action === actions.updateWindowVisibility)
+    return updateWindowVisibility(browser, request.visibility)
+  if (request?.action === actions.saveWindowLastUsed)
+    return history.saveWindowLastUsed(
+      request.timestamps,
+      request.incognito === true,
+      request.prune === true,
+    )
   if (
     !['OPEN-IN-NEW-TAB', 'TOGGLE-POPUP', 'LAST-ACTIVE-TAB'].includes(
       request?.action,

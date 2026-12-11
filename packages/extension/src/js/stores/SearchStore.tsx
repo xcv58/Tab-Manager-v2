@@ -71,17 +71,35 @@ export default class SearchStore {
 
   init = async () => {
     this.canPersistSearch = !(await isPrivateSearchContext())
+    const pendingSearch = { ...this.pendingSearch }
+    this.pendingSearch = {}
+    if (!this.canPersistSearch) return
+
+    if (!this.store.userStore.preserveSearch) delete pendingSearch.query
+    if (Object.keys(pendingSearch).length)
+      void browser.storage.local.set(pendingSearch)
     if (
-      this.canPersistSearch &&
       this.store.userStore.preserveSearch &&
+      !this.hasEditedSearch &&
       !this.query
     ) {
       const { query } = await browser.storage.local.get({ query: this.query })
-      if (!this.query) this.search(query)
+      if (!this.hasEditedSearch) this.search(query)
     }
   }
 
-  private canPersistSearch = false
+  private canPersistSearch: boolean | null = null
+  // The first keystrokes can arrive while the background identifies this view.
+  private pendingSearch: { query?: string; lastCommand?: string } = {}
+  private hasEditedSearch = false
+
+  private persistSearch = (entry: typeof this.pendingSearch) => {
+    if (this.canPersistSearch === null) {
+      Object.assign(this.pendingSearch, entry)
+    } else if (this.canPersistSearch) {
+      void browser.storage.local.set(entry)
+    }
+  }
 
   searchEl: MutableRefObject<HTMLElement | null> | null = null
 
@@ -308,19 +326,17 @@ export default class SearchStore {
     // changes. Waiting for the debounced update would leave a window where
     // results for the previous query could still be committed.
     this.historySearchVersion += 1
+    this.hasEditedSearch = true
     this.query = query
     if (!this.isCommand) {
       this.refreshHistoryAfterCommand = false
       this.updateQuery()
       this.updateTabQuery()
-      if (this.canPersistSearch && this.store.userStore.preserveSearch) {
-        browser.storage.local.set({ query })
-      }
+      if (this.store.userStore.preserveSearch) this.persistSearch({ query })
     } else {
       this.updateQuery.cancel()
       this.updateTabQuery.cancel()
-      if (this.canPersistSearch)
-        browser.storage.local.set({ lastCommand: query.slice(1) })
+      this.persistSearch({ lastCommand: query.slice(1) })
     }
   }
 

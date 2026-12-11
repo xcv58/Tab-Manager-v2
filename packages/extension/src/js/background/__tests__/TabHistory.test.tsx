@@ -190,26 +190,81 @@ describe('TabHistory.onFocusChanged', () => {
     })
   })
 
-  it('removes persisted private window focus before any foreground focus event', async () => {
-    jest.mocked(browser.storage.local.get).mockResolvedValue({
-      lastFocusedWindowId: 43,
-      windowLastFocusedAt: { 42: 100, 43: 200 },
-    })
-    jest.mocked(browser.windows.getAll).mockResolvedValue([
-      { id: 42, incognito: false },
-      { id: 43, incognito: true },
-    ] as chrome.windows.Window[])
+  it.each([true, false])(
+    'removes persisted private window focus at startup (private window still open: %s)',
+    async (privateWindowOpen) => {
+      jest.mocked(browser.storage.local.get).mockResolvedValue({
+        lastFocusedWindowId: 43,
+        windowLastFocusedAt: { 42: 100, 43: 200 },
+      })
+      const windows = [{ id: 42, incognito: false }]
+      if (privateWindowOpen) windows.push({ id: 43, incognito: true })
+      jest
+        .mocked(browser.windows.getAll)
+        .mockResolvedValue(windows as chrome.windows.Window[])
+
+      const history = new TabHistory()
+      await history.init()
+
+      expect(browser.storage.local.remove).toHaveBeenCalledWith(
+        'lastFocusedWindowId',
+      )
+      expect(browser.storage.local.set).toHaveBeenCalledWith({
+        windowLastFocusedAt: { 42: 100 },
+      })
+      expect(setLastFocusedWindowId).not.toHaveBeenCalled()
+    },
+  )
+
+  it('preserves recency recorded after the startup snapshot', async () => {
+    jest
+      .mocked(browser.storage.local.get)
+      .mockResolvedValueOnce({ windowLastUsedAt: { 1: 100, 3: 70, 4: 80 } })
+      .mockResolvedValueOnce({
+        windowLastUsedAt: { 1: 100, 2: 250, 3: 70, 4: 260 },
+      })
+    jest.mocked(browser.windows.getAll).mockResolvedValue([{ id: 1 }])
 
     const history = new TabHistory()
     await history.init()
 
-    expect(browser.storage.local.remove).toHaveBeenCalledWith(
-      'lastFocusedWindowId',
-    )
     expect(browser.storage.local.set).toHaveBeenCalledWith({
-      windowLastFocusedAt: { 42: 100 },
+      windowLastUsedAt: { 1: 100, 2: 250, 4: 260 },
     })
-    expect(setLastFocusedWindowId).not.toHaveBeenCalled()
+  })
+
+  it('preserves newer activity through startup migration and stale view cleanup', async () => {
+    let windowLastUsedAt = { 1: 100, 3: 70, 4: 80 }
+    jest
+      .mocked(browser.storage.local.get)
+      .mockImplementation(async () => ({ windowLastUsedAt }))
+    jest
+      .mocked(browser.windows.getAll)
+      .mockResolvedValueOnce([{ id: 1 }, { id: 4 }])
+      .mockResolvedValueOnce([{ id: 1 }, { id: 2 }])
+    const save = jest.mocked(browser.storage.local.set)
+    const storeTimestamps = async (data) => {
+      windowLastUsedAt = data.windowLastUsedAt
+    }
+    save
+      .mockImplementationOnce(storeTimestamps)
+      .mockImplementationOnce(storeTimestamps)
+      .mockImplementationOnce(storeTimestamps)
+    const history = new TabHistory()
+
+    const latest = history.saveWindowLastUsed({ 1: 300, 2: 400 })
+    const olderCleanup = history.saveWindowLastUsed({ 1: 100 }, false, true)
+    await Promise.all([latest, olderCleanup])
+
+    expect(save).toHaveBeenNthCalledWith(1, {
+      windowLastUsedAt: { 1: 100, 4: 80 },
+    })
+    expect(save).toHaveBeenNthCalledWith(2, {
+      windowLastUsedAt: { 1: 300, 2: 400, 4: 80 },
+    })
+    expect(save).toHaveBeenNthCalledWith(3, {
+      windowLastUsedAt: { 1: 300, 2: 400 },
+    })
   })
 
   it('preserves saved history and queued observations across failed startup reads', async () => {

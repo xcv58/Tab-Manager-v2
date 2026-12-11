@@ -2,11 +2,12 @@ import {
   browser,
   getLastFocusedWindowId,
   hasLegacyPrivateSearchContext,
+  hasRegularSearchContext,
   isSelfPopup,
   isSelfPopupTab,
+  managerURLForOrigin,
   newManagerTab,
   openPopup,
-  popupURL,
   type ManagerPanel,
 } from 'libs'
 import log from 'libs/log'
@@ -54,15 +55,14 @@ const isPrivateOrigin = async (
   if (hasLegacyPrivateSearchContext(tab)) return true
   if (tab.id == null) return true
   const session = browser.storage.session
-  if (!session) {
-    const knownOrigin = legacyTabOrigins.get(tab.id)
-    if (knownOrigin !== undefined) return knownOrigin
-    // An older worker can lose its in-memory record. Only a profile without
-    // Incognito access can safely treat an unknown manager tab as regular.
-    return (await browser.extension.isAllowedIncognitoAccess()) !== false
-  }
   const key = keyForTab(tab.id)
-  return (await session.get(key))[key] === true
+  const privateOrigin = session
+    ? (await session.get(key))[key] === true
+    : legacyTabOrigins.get(tab.id) === true
+  if (privateOrigin) return true
+  // A private manager can outlive both its session record and the permission
+  // that allowed it to open. Only a positively marked view restores search.
+  return !hasRegularSearchContext(tab)
 }
 
 const getSourceWindow = (windowId?: number) =>
@@ -97,7 +97,7 @@ export const openManagerTab = (
       ? undefined
       : await getSourceWindow(windowId).catch(() => undefined)
     const privateOrigin = await isPrivateOrigin(tab, source).catch(() => true)
-    const manager = await newManagerTab(panel)
+    const manager = await newManagerTab(panel, privateOrigin)
     try {
       if (manager.id == null) throw new Error('The manager tab has no ID')
       await rememberOrigin(manager.id, privateOrigin)
@@ -107,7 +107,11 @@ export const openManagerTab = (
     }
   })
 
-export const toggleManagerWindow = (tab?: chrome.tabs.Tab, windowId?: number) =>
+export const toggleManagerWindow = (
+  rememberWindowFocus: (windowId: number) => Promise<void>,
+  tab?: chrome.tabs.Tab,
+  windowId?: number,
+) =>
   queueLaunch(async () => {
     const windows: chrome.windows.Window[] = await browser.windows.getAll({
       populate: true,
@@ -131,28 +135,35 @@ export const toggleManagerWindow = (tab?: chrome.tabs.Tab, windowId?: number) =>
     }
 
     const source =
-      windows.find((win) => win.id === windowId) ??
+      windows.find((win) => win.id === (tab?.windowId ?? windowId)) ??
       windows.find((win) => win.focused) ??
       (tab ? undefined : await getSourceWindow(windowId).catch(() => undefined))
     const privateOrigin = await isPrivateOrigin(tab, source).catch(() => true)
+    // The worker may have started while this window was already focused.
+    // Record it through focus history before the standalone view takes focus.
+    if (source?.id != null && !isSelfPopup(source))
+      await rememberWindowFocus(source.id)
     if (manager?.id != null && manager.tabs?.[0]?.id != null) {
       const managerTab = manager.tabs[0]
       const previousOrigin = await isPrivateOrigin(managerTab).catch(() => true)
-      const hadLegacyMarker = hasLegacyPrivateSearchContext(managerTab)
       await rememberOrigin(managerTab.id, privateOrigin)
-      if (hadLegacyMarker) {
+      if (
+        hasLegacyPrivateSearchContext(managerTab) ||
+        hasRegularSearchContext(managerTab) !== !privateOrigin
+      ) {
+        // Navigating clears the previous document's query and changes its
+        // search persistence mode, including for browser-created copies.
         await browser.tabs.update(managerTab.id, {
-          url: popupURL,
+          url: managerURLForOrigin(privateOrigin),
         })
       } else if (previousOrigin !== privateOrigin) {
-        // Clear the previous document's query and apply the new context.
         await browser.tabs.reload(managerTab.id)
       }
       await browser.windows.update(manager.id, { focused: true })
       return
     }
 
-    const created = await openPopup()
+    const created = await openPopup(privateOrigin)
     if (created?.id == null) throw new Error('The manager window has no ID')
     try {
       const managerTab =

@@ -1,4 +1,5 @@
 export const WINDOW_LAST_FOCUSED_STORAGE_KEY = 'windowLastFocusedAt'
+export const WINDOW_LAST_USED_STORAGE_KEY = 'windowLastUsedAt'
 export const PRIVATE_WINDOW_FOCUS_KEY = 'lastFocusedPrivateWindowId'
 export const PRIVATE_WINDOW_LAST_FOCUSED_STORAGE_KEY =
   'privateWindowLastFocusedAt'

@@ -6,6 +6,7 @@ import {
   URLS,
   CLOSE_PAGES,
   closeCurrentWindowTabsExceptActive,
+  getToolbarPopupURL,
   IntegrationFixtureServer,
   initBrowserWithExtension,
   openPages,
@@ -907,7 +908,7 @@ test.describe('The Extension page should', () => {
   test('support search browser history', async () => {
     await expect(page.locator(WINDOW_CARD_QUERY)).toHaveCount(1)
     await expect(page.locator(TAB_QUERY)).toHaveCount(1)
-    await page.goto(extensionURL.replace('not_popup=1', ''))
+    await page.goto(getToolbarPopupURL(extensionURL))
 
     await openPages(browserContext, URLS)
     await page.waitForTimeout(1000)

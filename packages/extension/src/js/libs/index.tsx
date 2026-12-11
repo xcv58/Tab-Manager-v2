@@ -23,14 +23,23 @@ export const NOT_POPUP = 'not_popup'
 // Because the browser_action can only open without any query params.
 export const popupURL = browser.runtime.getURL('popup.html') + `?${NOT_POPUP}=1`
 const managerPageURL = popupURL.split(/[?#]/, 1)[0]
-const hasLegacyPrivateMarker = (url?: string) =>
+const RESTORE_SEARCH = 'restore_search'
+const hasManagerParameter = (parameter: string, url?: string) =>
   typeof url === 'string' &&
   url.split(/[?#]/, 1)[0] === managerPageURL &&
-  new URL(url).searchParams.has('private_search')
+  new URL(url).searchParams.has(parameter)
+const hasLegacyPrivateMarker = (url?: string) =>
+  hasManagerParameter('private_search', url)
 
 export const hasLegacyPrivateSearchContext = (
   tab: Pick<chrome.tabs.Tab, 'url' | 'pendingUrl'>,
 ) => hasLegacyPrivateMarker(tab.url) || hasLegacyPrivateMarker(tab.pendingUrl)
+
+export const hasRegularSearchContext = (
+  tab: Pick<chrome.tabs.Tab, 'url' | 'pendingUrl'>,
+) =>
+  hasManagerParameter(RESTORE_SEARCH, tab.url) ||
+  hasManagerParameter(RESTORE_SEARCH, tab.pendingUrl)
 
 const browserWindowId = async () => {
   try {
@@ -468,7 +477,7 @@ export const MAX_WIDTH = 1024
 export const MAX_HEIGHT = 768
 export const getInt = (number) => Math.floor(number)
 
-export const openPopup = async () => {
+export const openPopup = async (privateOrigin = true) => {
   log.debug('openPopup')
   const display = await browser.storage.local.get([
     'availHeight',
@@ -478,7 +487,7 @@ export const openPopup = async () => {
   ])
   return browser.windows.create({
     ...getPopupWindowBounds(display),
-    url: popupURL,
+    url: managerURLForOrigin(privateOrigin),
     type: 'popup',
   })
 }
@@ -487,11 +496,20 @@ export const openInNewTab = () => openFullTabManager()
 
 export type ManagerPanel = 'settings' | 'shortcuts'
 
-export const newManagerTab = (panel?: ManagerPanel) => {
+export const managerURLForOrigin = (
+  privateOrigin: boolean,
+  panel?: ManagerPanel,
+) => {
   const url = new URL(popupURL)
+  // Only ordinary launches carry a durable marker. A private view and its
+  // browser-created copies have the same URL as an unclassified view.
+  if (!privateOrigin) url.searchParams.set(RESTORE_SEARCH, '1')
   if (panel) url.searchParams.set('panel', panel)
-  return browser.tabs.create({ url: url.href })
+  return url.href
 }
+
+export const newManagerTab = (panel?: ManagerPanel, privateOrigin = true) =>
+  browser.tabs.create({ url: managerURLForOrigin(privateOrigin, panel) })
 
 export const openFullTabManager = async (panel?: ManagerPanel) => {
   if (isSafari) await newManagerTab(panel)

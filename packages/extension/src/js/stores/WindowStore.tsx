@@ -25,6 +25,7 @@ import {
   PRIVATE_WINDOW_LAST_USED_STORAGE_KEY,
   SESSION_TAB_HISTORY_KEY,
   WINDOW_LAST_FOCUSED_STORAGE_KEY,
+  WINDOW_LAST_USED_STORAGE_KEY,
   mergeRecentTabHistory,
   nextWindowTimestamp,
   normalizeWindowTimestamps,
@@ -111,7 +112,6 @@ type MarkWindowLastUsedOptions = {
   markLayoutDirty?: boolean
 }
 
-const WINDOW_LAST_USED_STORAGE_KEY = 'windowLastUsedAt'
 const WINDOW_TAB_HISTORY_STORAGE_KEY = 'tabHistory'
 
 const mergeWindowLastUsedAt = (
@@ -710,7 +710,11 @@ export default class WindowsStore {
     }
   }
 
-  persistWindowLastUsedAt = (windows = this.windows, incognito?: boolean) => {
+  persistWindowLastUsedAt = (
+    windows = this.windows,
+    incognito?: boolean,
+    prune = false,
+  ) => {
     if (!this.isLastUsedWindowOrderEnabled() || !browser.storage?.local) {
       return
     }
@@ -722,18 +726,18 @@ export default class WindowsStore {
       )
       return normalizeWindowTimestamps(this.windowLastUsedAt, windowIds)
     }
-    if (incognito !== true) {
-      browser.storage.local.set({
-        [WINDOW_LAST_USED_STORAGE_KEY]: timestampsFor(false),
-      })
-    }
-    if (incognito !== false) {
-      void browser.storage.session
-        ?.set({
-          [PRIVATE_WINDOW_LAST_USED_STORAGE_KEY]: timestampsFor(true),
+    const browsingModes = incognito === undefined ? [false, true] : [incognito]
+    for (const privateMode of browsingModes) {
+      if (privateMode && !browser.storage.session) continue
+      void browser.runtime
+        .sendMessage({
+          action: actions.saveWindowLastUsed,
+          timestamps: timestampsFor(privateMode),
+          incognito: privateMode,
+          prune,
         })
         .catch((error: unknown) =>
-          log.warn('Could not save private window order', error),
+          log.warn('Could not save window order', error),
         )
     }
   }
@@ -2474,7 +2478,7 @@ export default class WindowsStore {
             Object.keys(storedPrivateLastUsed).length ||
         nextWindows.some((win) => this.pendingAttachWindows.has(win.id))
       )
-        this.persistWindowLastUsedAt(nextWindows)
+        this.persistWindowLastUsedAt(nextWindows, undefined, true)
       // Refresh the fallback for windows without a saved timestamp on each load.
       if (windowLastUsedState) {
         this.windowLastFocusedAt = {
@@ -2509,7 +2513,7 @@ export default class WindowsStore {
     ) {
       this.windows = sortedWindows
     }
-    this.store.hiddenWindowStore?.reconcilePrivateWindows?.(sortedWindows)
+    this.store.hiddenWindowStore?.reconcileWindowVisibility?.(windows)
     for (const tabId of selection?.keys() || []) {
       const current = currentTabs.get(tabId)
       if (!current) selection.delete(tabId)

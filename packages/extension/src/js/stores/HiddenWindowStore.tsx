@@ -1,10 +1,13 @@
 import { makeAutoObservable } from 'mobx'
 import { browser } from 'libs'
 import log from 'libs/log'
+import actions from 'libs/actions'
 import Store from 'stores'
-import type Window from './Window'
-
-const PRIVATE_HIDDEN_WINDOWS_KEY = 'privateHiddenWindows'
+import {
+  PRIVATE_HIDDEN_WINDOWS_KEY,
+  readWindowVisibility,
+  type WindowVisibilityUpdate,
+} from 'background/windowVisibility'
 
 export default class HiddenWindowsStore {
   store: Store
@@ -23,35 +26,49 @@ export default class HiddenWindowsStore {
         ?.get(PRIVATE_HIDDEN_WINDOWS_KEY)
         .catch(() => undefined),
     ])
-    const validEntries = (value: unknown) =>
-      value && typeof value === 'object' && !Array.isArray(value)
-        ? Object.fromEntries(
-            Object.entries(value).filter(
-              ([, hidden]) => typeof hidden === 'boolean',
-            ),
-          )
-        : {}
-    const regularHidden = validEntries(hiddenWindows)
+    this.privateVisibilityLoaded = !browser.storage.session || session !== undefined
+    const regularHidden = readWindowVisibility(hiddenWindows)
     this.hiddenWindows = {
       ...regularHidden,
-      ...validEntries(session?.[PRIVATE_HIDDEN_WINDOWS_KEY]),
+      ...readWindowVisibility(session?.[PRIVATE_HIDDEN_WINDOWS_KEY]),
       ...this.hiddenWindows,
     }
-    this.savedHiddenWindowIds = new Set(Object.keys(regularHidden).map(Number))
-    this.reconcilePrivateWindows(this.store.windowStore.windows)
+    this.importedWindowIds = Object.keys(regularHidden).map(Number)
+    this.migrateSavedVisibility()
   }
 
   hiddenWindows: { [key: number]: boolean } = {}
-  private savedHiddenWindowIds = new Set<number>()
+  private privateVisibilityLoaded = !browser.storage.session
+  private importedWindowIds?: number[] = undefined
+  private liveWindowPrivacy?: Map<number, boolean> = undefined
 
-  reconcilePrivateWindows = (windows: Window[]) => {
-    if (
-      windows.some(
-        (win) => win.incognito && this.savedHiddenWindowIds.has(win.id),
-      )
-    ) {
-      this.saveHiddenWindows()
+  reconcileWindowVisibility = (windows: chrome.windows.Window[]) => {
+    const privacy = new Map<number, boolean>()
+    for (const { id, incognito } of windows) {
+      if (id != null) privacy.set(id, incognito === true)
     }
+    this.liveWindowPrivacy = privacy
+    this.migrateSavedVisibility()
+  }
+
+  private migrateSavedVisibility = () => {
+    const privacy = this.liveWindowPrivacy
+    const importedIds = this.importedWindowIds
+    if (!privacy || !importedIds) return
+    // Migrate once both startup reads are available. Later snapshots must
+    // not rewrite visibility from a manager that has been open in another tab.
+    this.importedWindowIds = undefined
+    if (importedIds.some((id) => privacy.get(id) !== false)) {
+      this.updateVisibility('migrate')
+    }
+  }
+
+  private updateVisibility = (visibility: WindowVisibilityUpdate) => {
+    void browser.runtime
+      .sendMessage({ action: actions.updateWindowVisibility, visibility })
+      .catch((error: unknown) =>
+        log.warn('Could not save window visibility', error),
+      )
   }
 
   updateHideForAllWindows = (hide: boolean) => {
@@ -89,19 +106,18 @@ export default class HiddenWindowsStore {
   saveHiddenWindows = () => {
     const hiddenWindows: typeof this.hiddenWindows = {}
     const privateHiddenWindows: typeof this.hiddenWindows = {}
-    for (const { id, incognito } of this.store.windowStore.windows) {
+    const privacy = new Map(this.liveWindowPrivacy)
+    // Browser events can publish windows between complete snapshots.
+    for (const { id, incognito } of this.store.windowStore.windows)
+      privacy.set(id, incognito)
+    for (const [id, incognito] of privacy) {
       if (!(id in this.hiddenWindows)) continue
       const target = incognito ? privateHiddenWindows : hiddenWindows
       target[id] = this.hiddenWindows[id]
     }
-    this.savedHiddenWindowIds = new Set(Object.keys(hiddenWindows).map(Number))
-    browser.storage.local.set({ hiddenWindows })
-    void browser.storage.session
-      ?.set({
-        [PRIVATE_HIDDEN_WINDOWS_KEY]: privateHiddenWindows,
-      })
-      .catch((error: unknown) =>
-        log.warn('Could not save private window visibility', error),
-      )
+    this.updateVisibility({
+      hiddenWindows,
+      ...(this.privateVisibilityLoaded && { privateHiddenWindows }),
+    })
   }
 }

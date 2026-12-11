@@ -2,6 +2,7 @@ import TabHistory from 'background/TabHistory'
 import TabCountIcon from 'background/TabCountIcon'
 import TreeStyleTabConnection from 'background/TreeStyleTabConnection'
 import { registerWindowLabelActions } from 'background/windowLabels'
+import { updateWindowVisibility } from 'background/windowVisibility'
 import { savePopupGroupRenameOnDisconnect } from 'background/popupGroupRename'
 import {
   createToolbarTabGroup,
@@ -31,7 +32,7 @@ const init = async () => {
     }
 
     browser.omnibox.onInputEntered.addListener(() => {
-      toggleManagerWindow()
+      togglePopup()
     })
   }
 
@@ -41,6 +42,8 @@ const init = async () => {
 init()
 
 const tabHistory = new TabHistory()
+const togglePopup = (tab?: chrome.tabs.Tab, windowId?: number) =>
+  toggleManagerWindow(tabHistory.onFocusChanged, tab, windowId)
 // Instantiation is enough here because the constructor registers listeners.
 new TabCountIcon()
 const saveWindowLabel = registerWindowLabelActions(browser)
@@ -62,6 +65,8 @@ const onMessage = (request, sender, sendResponse) => {
     action === actions.openInNewTab ||
     action === actions.createWindow ||
     action === actions.saveWindowLabel ||
+    action === actions.updateWindowVisibility ||
+    action === actions.saveWindowLastUsed ||
     action === actions.createTabGroup ||
     action === actions.dismissGroupCreationFailure
   ) {
@@ -76,7 +81,7 @@ const onMessage = (request, sender, sendResponse) => {
     if (action === actions.getPrivateSearchContext)
       return getPrivateSearchContext(sender.tab, windowId)
     if (action === actions.togglePopup)
-      return toggleManagerWindow(sender.tab, windowId)
+      return togglePopup(sender.tab, windowId)
     if (action === actions.openInNewTab) {
       const panel =
         request.panel === 'settings' || request.panel === 'shortcuts'
@@ -85,6 +90,14 @@ const onMessage = (request, sender, sendResponse) => {
       return openManagerTab(panel, sender.tab, windowId)
     }
     if (action === actions.createWindow) return createWindow(request.tabs)
+    if (action === actions.updateWindowVisibility)
+      return updateWindowVisibility(browser, request.visibility)
+    if (action === actions.saveWindowLastUsed)
+      return tabHistory.saveWindowLastUsed(
+        request.timestamps,
+        request.incognito === true,
+        request.prune === true,
+      )
     if (action === actions.createTabGroup) return createToolbarTabGroup(request)
     if (action === actions.dismissGroupCreationFailure)
       return dismissToolbarGroupFailure(request)
@@ -99,7 +112,7 @@ const onMessage = (request, sender, sendResponse) => {
 }
 
 const onCommand = (action: string, tab?: chrome.tabs.Tab) => {
-  if (action === actions.togglePopup) return toggleManagerWindow(tab)
+  if (action === actions.togglePopup) return togglePopup(tab)
   if (action === actions.openInNewTab) return openManagerTab(undefined, tab)
   const func = actionMap[action]
   if (func && typeof func === 'function') {
