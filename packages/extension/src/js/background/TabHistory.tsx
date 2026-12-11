@@ -61,12 +61,12 @@ export default class TabHistory {
     this.actionMap = {
       [actions.lastActiveTab]: this.activateTab,
     }
-    this.initialization = this.init()
+    void this.init()
   }
 
   tabHistory: HistoryEntry[] = []
 
-  private initialization: Promise<void>
+  private initialization?: Promise<void>
 
   private activationTail: Promise<unknown> = Promise.resolve()
   private observationTail: Promise<unknown> = Promise.resolve()
@@ -81,7 +81,7 @@ export default class TabHistory {
 
   private observe = (operation: () => Promise<void>) => {
     const observation = this.observationTail.then(async () => {
-      await this.initialization
+      await this.init()
       return operation()
     })
     this.observationTail = observation.catch(() => {})
@@ -131,14 +131,20 @@ export default class TabHistory {
   // Flag to indicate if history has been loaded from storage
   loaded = false
 
-  init = async () => {
-    let refreshStorage = false
+  init = () => {
+    if (!this.initialization && !this.loaded) {
+      this.initialization = this.restore().finally(() => {
+        this.initialization = undefined
+      })
+    }
+    return this.initialization ?? Promise.resolve()
+  }
+
+  private restore = async () => {
     try {
       const [data, session] = await Promise.all([
         browser.storage.local.get({ [STORAGE_KEY]: [] }),
-        browser.storage.session
-          ?.get(SESSION_TAB_HISTORY_KEY)
-          .catch(() => undefined),
+        browser.storage.session?.get(SESSION_TAB_HISTORY_KEY),
       ])
       const stored: HistoryEntry[] = Array.isArray(data[STORAGE_KEY])
         ? data[STORAGE_KEY]
@@ -148,16 +154,19 @@ export default class TabHistory {
       const restore = Array.isArray(sessionHistory)
         ? mergeRecentTabHistory(stored, sessionHistory)
         : stored
-      if (!this.tabHistory.length && (restore.length || stored.length)) {
+      let refreshStorage = this.tabHistory.length > 0
+      if (restore.length || stored.length) {
         const available = getAvailableTabs(
           await browser.windows.getAll({ populate: true }),
         )
-        // Older versions saved unmarked IDs. Trust live browser metadata when
-        // restoring them, and remove stale or private IDs from local storage.
-        this.tabHistory = [...new Set(restore.map((entry) => entry?.tabId))]
+        refreshStorage ||= this.tabHistory.length > 0
+        // Live metadata classifies legacy IDs. Activations observed while
+        // restoration was unavailable belong at the end of the history.
+        const entries = mergeRecentTabHistory(restore, this.tabHistory)
+        this.tabHistory = [...new Set(entries.map((entry) => entry?.tabId))]
           .map((id) => available.get(id))
           .filter((entry): entry is HistoryEntry => Boolean(entry))
-        refreshStorage =
+        refreshStorage ||=
           stored.length !==
             this.tabHistory.filter((entry) => !entry.incognito).length ||
           stored.some(
@@ -167,12 +176,13 @@ export default class TabHistory {
           ) ||
           Array.isArray(sessionHistory)
       }
-    } catch (e) {
-      log.error('Failed to load TabHistory from storage:', e)
-    } finally {
       this.loaded = true
+      if (refreshStorage) await this.save()
+    } catch (error) {
+      // Leave saved history intact. The next observation or shortcut retries
+      // the read before it can write any newly observed tabs.
+      log.error('Failed to load TabHistory from storage:', error)
     }
-    if (refreshStorage) await this.save()
   }
 
   save = () => {
@@ -233,8 +243,8 @@ export default class TabHistory {
   }
 
   private activateNextTab = async (requestedAt: number) => {
-    await this.initialization
     await this.observationTail
+    await this.init()
     const windows = await browser.windows.getAll({ populate: true })
     const available = getAvailableTabs(windows)
     this.tabHistory = this.tabHistory

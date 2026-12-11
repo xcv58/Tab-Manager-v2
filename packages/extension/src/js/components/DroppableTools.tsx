@@ -43,11 +43,12 @@ export default observer(({ showSearchResultMenu }: Props) => {
     collect: (monitor) => {
       return {
         draggingTab: monitor.getItemType() === ItemTypes.TAB,
+        targetId: monitor.getHandlerId(),
         isOver: monitor.isOver({ shallow: true }),
       }
     },
   })
-  const { draggingTab, isOver } = dropProps
+  const { draggingTab, isOver, targetId } = dropProps
   const tintOpacity =
     isOver && !blockedHint
       ? highContrast
@@ -61,6 +62,19 @@ export default observer(({ showSearchResultMenu }: Props) => {
     return (
       <div
         ref={drop}
+        onDragLeave={(event) => {
+          const toolbar = event.currentTarget
+          // A rejected drop can fire dragleave while the pointer is still
+          // over the toolbar. Use the pointer position if no target is named.
+          const next =
+            event.relatedTarget ??
+            toolbar.ownerDocument.elementFromPoint(event.clientX, event.clientY)
+          if (!targetId || (next instanceof Node && toolbar.contains(next))) {
+            return
+          }
+          // React DnD can retain the last hover when the pointer leaves the frame.
+          dragStore.clearDropPreviewTarget(targetId)
+        }}
         data-testid="new-window-drop-target"
         aria-label={label}
         aria-disabled={blockedHint ? true : undefined}

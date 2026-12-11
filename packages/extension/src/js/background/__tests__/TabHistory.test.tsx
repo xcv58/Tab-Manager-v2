@@ -188,6 +188,53 @@ describe('TabHistory.onFocusChanged', () => {
     })
   })
 
+  it('preserves saved history and queued observations across failed startup reads', async () => {
+    const saved = [
+      { tabId: 7, windowId: 42 },
+      { tabId: 8, windowId: 43 },
+    ]
+    jest
+      .mocked(browser.storage.local.get)
+      .mockResolvedValue({ tabHistory: saved })
+    jest
+      .mocked(browser.windows.getAll)
+      .mockRejectedValueOnce(new Error('Window list unavailable at startup'))
+      .mockRejectedValueOnce(new Error('Window list still unavailable'))
+      .mockResolvedValue([
+        { id: 42, tabs: [7, 9, 10].map((id) => ({ id, windowId: 42 })) },
+        { id: 43, incognito: true, tabs: [{ id: 8, windowId: 43 }] },
+      ] as chrome.windows.Window[])
+    jest
+      .mocked(browser.tabs.get)
+      .mockImplementation(
+        async (id) =>
+          ({ id, windowId: 42, incognito: false }) as chrome.tabs.Tab,
+      )
+
+    const history = new TabHistory()
+    await history.init()
+    await history.onActivated({ tabId: 9, windowId: 42 })
+    expect(browser.storage.local.set).not.toHaveBeenCalled()
+
+    await history.onActivated({ tabId: 10, windowId: 42 })
+    await history.save()
+    expect(browser.storage.local.set).toHaveBeenLastCalledWith({
+      tabHistory: [
+        saved[0],
+        { tabId: 9, windowId: 42 },
+        { tabId: 10, windowId: 42 },
+      ],
+    })
+    expect(browser.storage.session.set).toHaveBeenLastCalledWith({
+      recentTabsWithPrivateActivity: [
+        saved[0],
+        { ...saved[1], incognito: true },
+        { tabId: 9, windowId: 42 },
+        { tabId: 10, windowId: 42 },
+      ],
+    })
+  })
+
   it('does not create an invalid entry when cycling an empty history', async () => {
     const history = new TabHistory()
     await history.init()

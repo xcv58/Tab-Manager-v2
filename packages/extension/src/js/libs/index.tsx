@@ -471,7 +471,6 @@ const focusOnLastFocusedWin = async () => {
 
 export const openOrTogglePopup = async (sourceTab?: ManagerOriginTab) => {
   if (isSafari) return browser.runtime.sendMessage({ action: 'TOGGLE-POPUP' })
-  const sourceIsPrivate = hasPrivateSearchContext(sourceTab)
   log.debug('openOrTogglePopup')
   const { _selfPopupActive } = await browser.storage.local.get({
     _selfPopupActive: false,
@@ -484,10 +483,17 @@ export const openOrTogglePopup = async (sourceTab?: ManagerOriginTab) => {
   })
   const origin =
     windows.find((win) => win.focused) ??
-    (await browser.windows.getLastFocused().catch(() => undefined))
+    (await browser.windows
+      .getLastFocused({ populate: true })
+      .catch(() => undefined))
+  // The address-bar shortcut supplies no source tab. A manager tab opened
+  // from Incognito can be in a regular window and still carry private context.
+  const originTab = sourceTab ?? origin?.tabs?.find((tab) => tab.active)
   const privateSearch =
-    sourceIsPrivate ||
-    (sourceTab ? sourceTab.incognito !== false : origin?.incognito !== false)
+    hasPrivateSearchContext(originTab) ||
+    (sourceTab
+      ? sourceTab.incognito !== false
+      : origin?.incognito !== false || !originTab)
   const url = privateSearch ? privatePopupURL : popupURL
   const win = windows.find(isSelfPopup)
   log.debug('openOrTogglePopup win:', { win })

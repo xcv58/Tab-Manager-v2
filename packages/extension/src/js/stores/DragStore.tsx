@@ -1105,7 +1105,7 @@ export default class DragStore {
     try {
       if (await this.store.windowStore.createNewWindow(sources)) {
         this.dropped = true
-        this.clearSelection()
+        this.store.tabStore.unselectAll(sources)
       }
     } finally {
       this.pendingWindowEdgeDrop = false
