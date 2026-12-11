@@ -870,6 +870,31 @@ test.describe('The Extension page should', () => {
     await expect(searchInput).toBeFocused()
   })
 
+  test('keep the bottom of Clear search clickable at the smallest lite popup font', async () => {
+    await page.evaluate(async () => {
+      await chrome.storage.sync.set({ litePopupMode: true, fontSize: 6 })
+    })
+    await page.goto(getToolbarPopupURL(extensionURL))
+    await expect(page.locator('html')).toHaveCSS('font-size', '6px')
+
+    const input = page.getByRole('combobox')
+    await input.fill('no matching tabs')
+    const field = page.getByTestId('toolbar-search-input')
+    const clear = field.getByRole('button', { name: 'Clear search' })
+    const results = page.getByRole('listbox')
+    await expect(results).toBeVisible()
+
+    const fieldBox = await field.boundingBox()
+    const clearBox = await clear.boundingBox()
+    const resultsBox = await results.boundingBox()
+    expect(resultsBox!.y).toBeCloseTo(fieldBox!.y + fieldBox!.height, 0)
+    await page.mouse.click(
+      clearBox!.x + clearBox!.width / 2,
+      clearBox!.y + clearBox!.height - 1,
+    )
+    await expect(input).toHaveValue('')
+  })
+
   test('keep search open during non-option popup interaction', async () => {
     const urls = Array.from(
       { length: 22 },

@@ -28,6 +28,13 @@ body {
   height: calc(100vh - 3rem);
 }
 
+/* Fit the 24px Clear button and its focus ring even at the smallest font.
+   Keep the same height when a drag replaces the search field. */
+.search-header,
+.search-header-drop-target {
+  min-height: 32px;
+}
+
 .search-header {
   gap: 0;
   padding: 0;

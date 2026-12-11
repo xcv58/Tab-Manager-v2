@@ -78,7 +78,7 @@ export default observer(({ showSearchResultMenu }: Props) => {
         data-testid="new-window-drop-target"
         aria-label={label}
         aria-disabled={blockedHint ? true : undefined}
-        className="flex items-center justify-center gap-2 h-12 px-3 text-sm font-medium shrink-0 z-10"
+        className="search-header-drop-target flex items-center justify-center gap-2 h-12 px-3 text-sm font-medium shrink-0 z-10"
         style={{
           backgroundColor: colors.toolbarShellBackground,
           backgroundImage: blockedHint
