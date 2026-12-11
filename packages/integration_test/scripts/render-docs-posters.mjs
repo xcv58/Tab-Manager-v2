@@ -48,6 +48,17 @@ try {
   execFileSync(
     'magick',
     [
+      join(SOURCE_DIR, 'intro-source.png'),
+      '-strip',
+      '-quality',
+      '88',
+      join(OUTPUT_DIR, 'tab-manager-v2-intro-poster.webp'),
+    ],
+    { stdio: 'inherit' },
+  )
+  execFileSync(
+    'magick',
+    [
       join(SOURCE_DIR, 'feature-promo-source.png'),
       '-alpha',
       'remove',
