@@ -180,7 +180,6 @@ export default observer(() => {
         <PopupView />
       ) : (
         <>
-          <DroppableTools showSearchResultMenu={showSearchResultMenu} />
           {!isPopup &&
             searchStore.searchContext === 'unclassified' &&
             userStore.loaded &&
@@ -197,6 +196,7 @@ export default observer(() => {
                 </a>
               </div>
             )}
+          <DroppableTools showSearchResultMenu={showSearchResultMenu} />
           <WinList />
           <Toolbar />
           <DragLayer />
