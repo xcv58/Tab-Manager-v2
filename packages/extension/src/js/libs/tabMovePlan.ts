@@ -18,17 +18,25 @@ export const getNewWindowMoveHint = (
   tabs: readonly { incognito?: boolean }[],
 ) => (tabs.length ? getTabMoveDestinationHint(tabs[0], tabs) : undefined)
 
-export const getTabInsertIndex = (
-  tabs: Array<{ pinned?: boolean }>,
-  tab: { pinned?: boolean },
+// Both gaps are measured before inserting any moving tabs. Processing a
+// loose tab first must not advance a later pin past its requested gap.
+export const getTabInsertIndices = (
+  tabs: readonly { pinned?: boolean }[],
   index: number,
 ) => {
   const pinnedCount = tabs.filter((item) => item.pinned).length
   const requested = index === -1 ? tabs.length : Math.max(0, index)
-  return tab.pinned
-    ? Math.min(requested, pinnedCount)
-    : Math.min(tabs.length, Math.max(requested, pinnedCount))
+  return {
+    pinned: Math.min(requested, pinnedCount),
+    unpinned: Math.min(tabs.length, Math.max(requested, pinnedCount)),
+  }
 }
+
+export const getTabInsertIndex = (
+  tabs: readonly { pinned?: boolean }[],
+  tab: { pinned?: boolean },
+  index: number,
+) => getTabInsertIndices(tabs, index)[tab.pinned ? 'pinned' : 'unpinned']
 
 export const planTabMove = <T extends MoveTab>(
   tabs: T[],
@@ -37,34 +45,13 @@ export const planTabMove = <T extends MoveTab>(
 ): T[] => {
   const movingIds = new Set(tabs.map((tab) => tab.id))
   // Insertion positions count only tabs that will remain in the destination.
-  const planned = destination.filter((tab) => !movingIds.has(tab.id))
-  const movingTabs =
-    from === 0
-      ? [
-          ...tabs.filter((tab) => tab.pinned),
-          ...tabs.filter((tab) => !tab.pinned),
-        ]
-      : tabs
-  const placedIds = new Set<number>()
-  const insertionAnchor = from >= 0 ? planned[from] : undefined
-  let cursor = from
-  for (const tab of movingTabs) {
-    const position = getTabInsertIndex(planned, tab, cursor)
-    planned.splice(position, 0, tab)
-    placedIds.add(tab.id)
-    if (from !== -1) {
-      // A later pin may land before an already placed unpinned tab.
-      // Pins inserted before the requested boundary also shift that boundary.
-      // Keep the original unselected anchor instead of following only pins.
-      const boundary = insertionAnchor
-        ? planned.findIndex((item) => item.id === insertionAnchor.id)
-        : planned.length
-      cursor = planned.reduce(
-        (next, item, index) =>
-          placedIds.has(item.id) ? Math.max(next, index + 1) : next,
-        boundary,
-      )
-    }
-  }
-  return planned
+  const remaining = destination.filter((tab) => !movingIds.has(tab.id))
+  const { pinned, unpinned } = getTabInsertIndices(remaining, from)
+  return [
+    ...remaining.slice(0, pinned),
+    ...tabs.filter((tab) => tab.pinned),
+    ...remaining.slice(pinned, unpinned),
+    ...tabs.filter((tab) => !tab.pinned),
+    ...remaining.slice(unpinned),
+  ]
 }

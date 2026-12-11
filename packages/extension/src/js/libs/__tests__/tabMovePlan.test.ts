@@ -7,6 +7,20 @@ describe('mixed pinned tab insertion boundaries', () => {
     { id: 13, pinned: false },
   ]
 
+  test('keeps both gaps when a loose source precedes a pin dropped between pins', () => {
+    const pin = { id: 1, pinned: true }
+    const loose = { id: 2, pinned: false }
+    const tabs = [{ id: 10, pinned: true }, ...destination]
+    for (const selection of [
+      [loose, pin],
+      [pin, loose],
+    ]) {
+      expect(planTabMove(selection, tabs, 1).map((tab) => tab.id)).toEqual([
+        10, 1, 11, 2, 12, 13,
+      ])
+    }
+  })
+
   test('keeps the unpinned block before the requested destination after inserting a pin', () => {
     const sources = [
       { id: 1, pinned: true },

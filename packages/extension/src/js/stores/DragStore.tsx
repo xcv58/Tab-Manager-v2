@@ -6,6 +6,7 @@ import { browser } from 'libs'
 import {
   getNewWindowMoveHint,
   getTabInsertIndex,
+  getTabInsertIndices,
   getTabMoveDestinationHint,
   planTabMove,
 } from 'libs/tabMovePlan'
@@ -176,7 +177,7 @@ export default class DragStore {
       !target ||
       target.blockedHint ||
       target.windowId == null ||
-      target.groupId != null
+      (target.groupId != null && !this.movingWholeGroups)
     )
       return
     const win = this.store.windowStore.windows.find(
@@ -187,32 +188,34 @@ export default class DragStore {
     if (!this.draggingPins && !win.tabs[0]?.pinned) return
     const remaining = this.getUnselectedTabs(win.tabs)
     let index = target.destination === 'end' ? remaining.length : 0
-    if (target.tabId != null) {
+    if (target.groupId != null) {
+      const bounds = this.getGroupBounds(remaining, target.groupId)
+      if (!bounds) return
+      index = target.destination === 'end' ? bounds.end + 1 : bounds.start
+    } else if (target.tabId != null) {
       const rowIndex = remaining.findIndex((tab) => tab.id === target.tabId)
       if (rowIndex < 0) return
       index = rowIndex + (target.before ? 0 : 1)
     }
-    const pin = sources.find((tab) => tab.pinned)
-    const loose = sources.find((tab) => !tab.pinned)
-    const pinIndex = pin && getTabInsertIndex(remaining, pin, index)
-    const looseIndex = loose && getTabInsertIndex(remaining, loose, index)
-    const clamped =
-      pinIndex != null && pinIndex !== index ? pinIndex : looseIndex
-    if (clamped == null || clamped === index) return
+    const pin = this.draggingPins
+    const loose = sources.some((tab) => !tab.pinned)
+    const gaps = getTabInsertIndices(remaining, index)
+    if ((!pin || gaps.pinned === index) && (!loose || gaps.unpinned === index))
+      return
 
     let afterTabId: number | undefined
     for (const row of win.rows) {
       if (row.kind !== 'tab' || !win.getTabById(row.tabId)?.pinned) break
       if (!selection.has(row.tabId)) afterTabId = row.tabId
     }
-    const split = !!pin && !!loose
+    const split = pin && loose
     return {
       windowId: win.id,
       afterTabId,
       split,
       label: split
         ? 'Pinned and unpinned tabs move separately'
-        : clamped === 0
+        : pin && gaps.pinned === 0
           ? 'Move to beginning'
           : pin
             ? 'End of pinned tabs'
@@ -865,7 +868,7 @@ export default class DragStore {
 
   getGroupMoveHint = (
     groupId: number,
-    allowReorder = false,
+    intent: 'join' | 'reorder' | 'beside' = 'join',
   ): string | undefined => {
     const { tabGroupStore, tabStore, windowStore } = this.store
     if (!tabStore.selection.size) return 'Select tabs first'
@@ -881,10 +884,12 @@ export default class DragStore {
     const sources = tabStore.sources
     const hint = getTabMoveDestinationHint(win, sources)
     if (hint) return hint
-    if (sources.some((tab) => tab.pinned)) {
+    // Whole groups move beside the target. Their companion pins stay in
+    // the pinned section and are never added to the target group.
+    if (intent !== 'beside' && sources.some((tab) => tab.pinned)) {
       return 'Unpin selected tabs before adding them to a group'
     }
-    if (!allowReorder && sources.every((tab) => tab.groupId === groupId)) {
+    if (intent === 'join' && sources.every((tab) => tab.groupId === groupId)) {
       return 'Selected tabs are already in this group'
     }
   }
@@ -899,7 +904,10 @@ export default class DragStore {
 
   getGroupEdgeMoveHint = (groupId: number): string | undefined => {
     if (this.pendingWindowEdgeDrop) return 'A tab move is already in progress'
-    const hint = this.getGroupMoveHint(groupId, true)
+    const hint = this.getGroupMoveHint(
+      groupId,
+      this.movingWholeGroups ? 'beside' : 'reorder',
+    )
     if (hint) return hint
     if (this.movingWholeGroups) {
       if (!this.canMoveGroups())
@@ -960,10 +968,7 @@ export default class DragStore {
     }
   }
 
-  moveSelectedTabsRelativeToTab = async (tab: Tab, before: boolean) => {
-    if (this.pendingWindowEdgeDrop) {
-      return
-    }
+  getRelativeTabMoveHint = (tab: Tab): string | undefined => {
     if (!this.store.tabStore.selection.size) {
       return 'Select tabs to move'
     }
@@ -974,9 +979,15 @@ export default class DragStore {
       tab.win,
       this.store.tabStore.selection.values(),
     )
-    if (hint) {
-      return hint
-    }
+    if (hint) return hint
+    if (!this.isNoGroupId(tab.groupId))
+      return this.getGroupEdgeMoveHint(tab.groupId)
+  }
+
+  moveSelectedTabsRelativeToTab = async (tab: Tab, before: boolean) => {
+    if (this.pendingWindowEdgeDrop) return
+    const hint = this.getRelativeTabMoveHint(tab)
+    if (hint) return hint
     // Serialize keyboard and menu moves with header drops.
     this.pendingWindowEdgeDrop = true
     try {
@@ -1034,7 +1045,7 @@ export default class DragStore {
       ) {
         const groupHint = this.getGroupMoveHint(
           options.targetGroupId,
-          options.source === 'group-edge',
+          options.source === 'group-edge' ? 'reorder' : 'join',
         )
         if (groupHint) return groupHint
       }
@@ -1135,11 +1146,18 @@ export default class DragStore {
         (!!options.forceUngroup || !hasTargetGroup)
       let movedByGroupApi = false
       if (canMoveGroup) {
+        // Chrome rejects a group index inside the pinned section, including
+        // a row-relative move onto the first pin. Keep -1 as the end sentinel.
         const groupIndex =
-          options.windowEdge === 'beginning'
-            ? (await this.getWindowTabsFromBrowser(windowId)).filter(
-                (tab) => tab.pinned,
-              ).length
+          options.windowEdge === 'beginning' ||
+          options.source === 'tab-relative'
+            ? getTabInsertIndex(
+                (await this.getWindowTabsFromBrowser(windowId)).filter(
+                  (tab) => tab.groupId !== sourceGroupId,
+                ),
+                { pinned: false },
+                index,
+              )
             : index
         await this.store.tabGroupStore.moveGroup(sourceGroupId, {
           windowId,

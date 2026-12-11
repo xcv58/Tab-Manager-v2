@@ -143,52 +143,56 @@ export default observer(({ showSearchResultMenu }: Props) => {
       </div>
     )
   }
-  if (failure) {
-    return (
-      <div
-        className="flex min-h-12 shrink-0 items-center gap-2 px-3 text-sm"
-        style={{ backgroundColor: colors.toolbarShellBackground }}
-      >
-        <BlockedDropIcon
-          fontSize={18}
-          className="shrink-0"
-          style={{ color: theme.palette.danger.activeColor }}
-        />
-        <div role="alert" className="min-w-0 flex-1">
-          <span style={{ color: theme.palette.danger.activeColor }}>
-            {t(failure)}
-          </span>
-          <span
-            className="whitespace-nowrap"
-            style={{ color: colors.mutedText }}
-          >
-            <span aria-hidden="true"> · </span>
-            {plural(tabStore.selection.size, {
-              one: '{count} tab selected',
-              other: '{count} tabs selected',
-            })}
-          </span>
+  // A move may fail after the user has started typing. Keep the focused
+  // field mounted so subsequent keystrokes cannot become global shortcuts.
+  return (
+    <>
+      {failure && (
+        <div
+          className="flex min-h-12 shrink-0 items-center gap-2 px-3 text-sm"
+          style={{ backgroundColor: colors.toolbarShellBackground }}
+        >
+          <BlockedDropIcon
+            fontSize={18}
+            className="shrink-0"
+            style={{ color: theme.palette.danger.activeColor }}
+          />
+          <div role="alert" className="min-w-0 flex-1">
+            <span style={{ color: theme.palette.danger.activeColor }}>
+              {t(failure)}
+            </span>
+            <span
+              className="whitespace-nowrap"
+              style={{ color: colors.mutedText }}
+            >
+              <span aria-hidden="true"> · </span>
+              {plural(tabStore.selection.size, {
+                one: '{count} tab selected',
+                other: '{count} tabs selected',
+              })}
+            </span>
+          </div>
+          {failure !== mixedHint && (
+            <button
+              className="shrink-0 font-medium underline"
+              style={{ color: colors.primaryText }}
+              onClick={() => {
+                dragStore.dismissDropFailure()
+                actionStore.openPalette()
+                actionStore.chooseAnotherMoveDestination()
+              }}
+            >
+              {t('Try again')}
+            </button>
+          )}
+          <CloseButton
+            size="compact"
+            aria-label={t('Dismiss')}
+            onClick={dragStore.dismissDropFailure}
+          />
         </div>
-        {failure !== mixedHint && (
-          <button
-            className="shrink-0 font-medium underline"
-            style={{ color: colors.primaryText }}
-            onClick={() => {
-              dragStore.dismissDropFailure()
-              actionStore.openPalette()
-              actionStore.chooseAnotherMoveDestination()
-            }}
-          >
-            {t('Try again')}
-          </button>
-        )}
-        <CloseButton
-          size="compact"
-          aria-label={t('Dismiss')}
-          onClick={dragStore.dismissDropFailure}
-        />
-      </div>
-    )
-  }
-  return <Tools showSearchResultMenu={showSearchResultMenu} />
+      )}
+      <Tools showSearchResultMenu={showSearchResultMenu} />
+    </>
+  )
 })

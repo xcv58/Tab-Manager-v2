@@ -4,20 +4,18 @@ import { withActionStore } from '__testutils__/actionStore'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import * as StoreHook from 'components/hooks/useStore'
 import TabMenu from '../TabMenu'
+import DragStore from 'stores/DragStore'
 
 describe('TabMenu', () => {
   beforeEach(() => {
-    jest.spyOn(StoreHook, 'useStore').mockReturnValue(
-      withActionStore({
-        tabGroupStore: undefined,
-        tabStore: { selection: new Map() },
-        dragStore: {
-          pendingWindowEdgeDrop: false,
-          moveSelectedTabsRelativeToTab: jest.fn(),
-        },
-        focusStore: { focus: jest.fn() },
-      } as any),
-    )
+    const store = withActionStore({
+      tabGroupStore: undefined,
+      tabStore: { selection: new Map() },
+      focusStore: { focus: jest.fn() },
+    } as any)
+    store.dragStore = new DragStore(store)
+    store.dragStore.moveSelectedTabsRelativeToTab = jest.fn()
+    jest.spyOn(StoreHook, 'useStore').mockReturnValue(store)
   })
 
   afterEach(() => {
@@ -92,6 +90,34 @@ describe('TabMenu', () => {
       ).not.toHaveBeenCalled()
     },
   )
+
+  it('disables both relative commands when a pin would be added to a group', () => {
+    const store = StoreHook.useStore()
+    const pin = { id: 1, pinned: true, groupId: -1 }
+    const tab = createTab({ groupId: 7 })
+    Object.assign(store, {
+      tabGroupStore: {
+        hasTabGroupsApi: () => true,
+        canMutateGroups: () => true,
+        getTabGroup: () => ({ id: 7, windowId: 3 }),
+        getTabsForGroup: () => [tab],
+      },
+      windowStore: { windows: [{ id: 3, canDrop: true }] },
+      tabStore: { selection: new Map([[pin.id, pin]]), sources: [pin] },
+    })
+    render(<TabMenu tab={tab} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Tab actions' }))
+    for (const position of ['before', 'after']) {
+      const item = screen.getByTestId(
+        `tab-menu-option-42-move-selected-${position}-this-tab`,
+      )
+      expect(item).toBeDisabled()
+      expect(item).toHaveAttribute(
+        'title',
+        'Unpin selected tabs before adding them to a group',
+      )
+    }
+  })
 
   it('shows the same-domain move action when multiple ungrouped same-domain tabs exist', () => {
     render(<TabMenu tab={createTab()} />)

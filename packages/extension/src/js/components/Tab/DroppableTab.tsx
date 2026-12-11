@@ -25,16 +25,10 @@ export default observer((props: TabProps) => {
     pointerY.current = event.clientY
   }
   const grouped = dragStore.dragging && !dragStore.isNoGroupId(tab.groupId)
-  const groupBlocked = grouped && dragStore.draggingPins
   const blockedHint = () => {
     if (tab.win.dropBlockedHint) return tab.win.dropBlockedHint
     if (dragStore.isNoGroupId(tab.groupId)) return
-    if (dragStore.draggingPins)
-      return 'Unpin selected tabs before adding them to a group'
-    if (!dragStore.canMutateGroups())
-      return 'Group editing is unavailable in this browser'
-    if (dragStore.movingWholeGroups)
-      return dragStore.getGroupEdgeMoveHint(tab.groupId)
+    return dragStore.getGroupEdgeMoveHint(tab.groupId)
   }
 
   const treeDropEnabled = () => {
@@ -192,10 +186,7 @@ export default observer((props: TabProps) => {
           : undefined
       }
       data-drop-muted={
-        (dragStore.dragging &&
-          !tab.isSelected &&
-          !!(tab.win.dropBlockedHint || groupBlocked)) ||
-        undefined
+        (dragStore.dragging && !tab.isSelected && !!blockedHint()) || undefined
       }
       data-blocked-hover={rejected || undefined}
       data-tree-drop-into={previewInto ? 'true' : undefined}

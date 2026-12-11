@@ -169,7 +169,10 @@ export default observer((props: Props) => {
   // It cannot be its own group destination, so keep its original header.
   const isDragOrigin = dragStore.dragOriginGroupId === row.groupId
   const blockedGroup =
-    dragStore.dragging && !win.dropBlockedHint && dragStore.draggingPins
+    dragStore.dragging &&
+    !isDragOrigin &&
+    !win.dropBlockedHint &&
+    !!dragStore.getGroupEdgeMoveHint(row.groupId)
   const edge = dragStore.groupDropEdge
   const showEdge = edge?.groupId === row.groupId
   const beforeGroup =

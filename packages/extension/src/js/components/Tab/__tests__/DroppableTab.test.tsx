@@ -26,24 +26,29 @@ describe('DroppableTab', () => {
   })
 
   it.each([
-    ['Use a regular window', false, 'Use a regular window'],
-    [undefined, true, 'Unpin selected tabs before adding them to a group'],
+    ['Use a regular window', undefined],
+    [undefined, 'Unpin selected tabs before adding them to a group'],
+    [undefined, 'Choose another group to move beside'],
   ])(
-    'blocks invalid member drops and previews the reason (%s, pinned=%s)',
-    (dropBlockedHint, draggingPins, hint) => {
+    'mutes an invalid member before hover and previews the reason (%s, %s)',
+    (dropBlockedHint, groupHint) => {
       const dragStore = {
         dragging: true,
-        draggingPins,
+        getGroupEdgeMoveHint: () => groupHint,
         isNoGroupId: () => false,
         setDropPreviewTarget: jest.fn(),
       }
       const tab = { groupId: 7, win: { canDrop: true, dropBlockedHint } }
-      render(
+      const { container } = render(
         <StoreContext.Provider value={{ dragStore } as any}>
           <DroppableTab tab={tab as any} />
         </StoreContext.Provider>,
       )
       const spec = mockUseDrop.mock.calls[0][0]
+      expect(container.firstElementChild).toHaveAttribute(
+        'data-drop-muted',
+        'true',
+      )
       expect(spec.canDrop()).toBe(false)
       spec.hover(
         {},
@@ -52,7 +57,7 @@ describe('DroppableTab', () => {
       expect(dragStore.setDropPreviewTarget).toHaveBeenCalledWith({
         targetId: 'row',
         destination: 'tab',
-        blockedHint: hint,
+        blockedHint: dropBlockedHint || groupHint,
       })
     },
   )

@@ -23,14 +23,18 @@ export default observer((props: Props) => {
     hover: (_, monitor) => {
       const targetId = monitor.getHandlerId()
       if (!targetId) return
-      const last = win.tabs[win.tabs.length - 1]
+      // Describe the group that will border the insertion, excluding the
+      // tabs being moved, including a whole group already at the end.
+      let index = position === 'bottom' ? win.tabs.length - 1 : -1
+      while (index >= 0 && win.tabs[index].isSelected) index--
+      const last = win.tabs[index]
       dragStore.setDropPreviewTarget({
         targetId,
         windowId: win.id,
         destination: position === 'bottom' ? 'end' : 'tab',
         blockedHint: win.dropBlockedHint,
         label:
-          position === 'bottom' && last && !dragStore.isNoGroupId(last.groupId)
+          last && !dragStore.isNoGroupId(last.groupId)
             ? t('End of window, outside {group}', {
                 group: last.groupTitle || t('Unnamed group'),
               })
@@ -41,14 +45,11 @@ export default observer((props: Props) => {
       if (monitor.didDrop()) {
         return
       }
-      const forceUngroup = dragStore.dragSource !== 'group-header'
       void dragStore.handleDrop(
-        dragStore.dropAt({
-          windowId: win.id,
-          index: position === 'top' ? 0 : win.tabs.length,
-          forceUngroup,
-          source: 'window-zone',
-        }),
+        dragStore.moveSelectedTabsToWindowEdge(
+          win.id,
+          position === 'top' ? 'beginning' : 'end',
+        ),
       )
     },
     collect: (monitor) => {

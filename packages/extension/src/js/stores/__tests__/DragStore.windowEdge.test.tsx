@@ -135,6 +135,63 @@ const setup = (sources: any[], targetTabs: any[] = []) => {
 }
 
 describe('DragStore window edge moves', () => {
+  it('places a whole group after all destination pins when dropped on the first pin', async () => {
+    const pins = [0, 1].map((index) => ({
+      ...tab(7 + index, 7, index),
+      pinned: true,
+    }))
+    const { dragStore, tabGroupStore, destination } = setup(
+      [tab(1, 3, 0, 10), tab(2, 3, 1, 10)],
+      [...pins, tab(9, 7, 2)],
+    )
+    await dragStore.moveSelectedTabsRelativeToTab(
+      { ...pins[0], win: destination } as any,
+      true,
+    )
+    expect(tabGroupStore.moveGroup).toHaveBeenCalledWith(10, {
+      windowId: 7,
+      index: 2,
+    })
+  })
+
+  it('allows pins beside a group with a whole selected group, but never inside it', () => {
+    const members = [tab(3, 7, 1, 20), tab(4, 7, 2, 20)]
+    const pin = { ...tab(1, 3, 0), pinned: true }
+    const group = tab(2, 3, 1, 10)
+    const { dragStore, tabStore, destination } = setup(
+      [pin, group],
+      [tab(9, 7, 0), ...members],
+    )
+    Object.assign(dragStore.store.tabGroupStore, {
+      getTabGroup: () => ({ id: 20, windowId: 7 }),
+      getTabsForGroup: (id: number) => (id === 20 ? members : [group]),
+    })
+    const target = { ...members[0], win: destination } as any
+    expect(dragStore.getGroupMoveHint(20)).toBe(
+      'Unpin selected tabs before adding them to a group',
+    )
+    expect(dragStore.getGroupEdgeMoveHint(20)).toBeUndefined()
+    expect(dragStore.getRelativeTabMoveHint(target)).toBeUndefined()
+    tabStore.unselectAll([group])
+    expect(dragStore.getRelativeTabMoveHint(target)).toBe(
+      'Unpin selected tabs before adding them to a group',
+    )
+  })
+
+  it('moves multiple complete groups across windows using their original IDs at the end', async () => {
+    const { dragStore, tabGroupStore, windowStore, browserWindows } = setup(
+      [tab(1, 3, 0, 10), tab(2, 3, 1, 10), tab(3, 3, 2, 20), tab(4, 3, 3, 20)],
+      [tab(9, 7, 0)],
+    )
+    await dragStore.moveSelectedTabsToWindowEdge(7, 'end')
+    expect(browserWindows.get(7).map((tab) => tab.groupId)).toEqual([
+      -1, 10, 10, 20, 20,
+    ])
+    expect(tabGroupStore.moveGroup).toHaveBeenCalledTimes(2)
+    expect(windowStore.moveTabs).not.toHaveBeenCalled()
+    expect(tabGroupStore.groupTabs).not.toHaveBeenCalled()
+  })
+
   it('shows the pin boundary only when the requested position is clamped', () => {
     const pin = { ...tab(1, 3, 0), pinned: true }
     const loose = tab(2, 3, 1)

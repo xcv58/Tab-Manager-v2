@@ -282,24 +282,13 @@ export default class SearchStore {
     return current.querySelector('input')
   }
 
-  private focusAfterDropFailure = false
-
   setSearchEl = (searchEl: MutableRefObject<HTMLElement | null>) => {
     this.searchEl = searchEl
-    if (this.focusAfterDropFailure && searchEl.current) {
-      this.focusAfterDropFailure = false
-      this.getSearchInputEl()?.focus()
-    }
   }
 
   focus = () => {
-    // Both the shortcut and the palette can ask for search while the drop
-    // error occupies its slot. Focus the replacement input once it mounts.
-    if (this.store.dragStore?.dropFailure) {
-      this.focusAfterDropFailure = true
+    if (this.store.dragStore?.dropFailure)
       this.store.dragStore.dismissDropFailure()
-      return
-    }
     this.getSearchInputEl()?.focus()
   }
 

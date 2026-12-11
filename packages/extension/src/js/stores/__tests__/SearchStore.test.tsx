@@ -6,17 +6,17 @@ import { autorun, observable, runInAction } from 'mobx'
 import TabStore from 'stores/TabStore'
 
 describe('SearchStore', () => {
-  it('focuses the replacement input when search is requested during a drop error', () => {
+  it('dismisses a drop error and focuses the existing search field', () => {
     const dragStore = {
       dropFailure: 'Use a regular window',
       dismissDropFailure: jest.fn(),
     }
     const search = new SearchStore({ dragStore } as any)
-    search.focus()
-    expect(dragStore.dismissDropFailure).toHaveBeenCalledTimes(1)
     const input = document.createElement('input')
     document.body.appendChild(input)
     search.setSearchEl({ current: input })
+    search.focus()
+    expect(dragStore.dismissDropFailure).toHaveBeenCalledTimes(1)
     expect(document.activeElement).toBe(input)
     input.blur()
     search.setSearchEl({ current: input })

@@ -54,6 +54,7 @@ const setup = () => {
     dragStore: {
       dragging: false,
       pendingWindowEdgeDrop: false,
+      getRelativeTabMoveHint: jest.fn(),
       moveSelectedTabsRelativeToTab: jest
         .fn()
         .mockResolvedValue('Couldn’t move these tabs.'),

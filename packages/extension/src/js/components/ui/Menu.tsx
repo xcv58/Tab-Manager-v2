@@ -269,6 +269,7 @@ export default function Menu({
 
 export interface MenuItemProps {
   children: React.ReactNode
+  title?: string
   onClick?: () => void
   disabled?: boolean
   'data-testid'?: string
@@ -280,6 +281,7 @@ export interface MenuItemProps {
 
 export function MenuItem({
   children,
+  title,
   onClick,
   disabled,
   'data-testid': testId,
@@ -292,6 +294,7 @@ export function MenuItem({
   return (
     <button
       role="menuitem"
+      title={title}
       type="button"
       tabIndex={-1}
       data-testid={testId}
