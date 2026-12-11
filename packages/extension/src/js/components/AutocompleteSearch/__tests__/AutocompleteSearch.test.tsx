@@ -39,7 +39,7 @@ jest.mock('react-window', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react')
 
   return {
-    VariableSizeList: ReactActual.forwardRef(
+    FixedSizeList: ReactActual.forwardRef(
       (
         {
           children,
@@ -47,12 +47,14 @@ jest.mock('react-window', () => {
           innerElementType = 'div',
           itemCount,
           itemData,
+          itemSize,
         }: {
           children: (props: any) => React.ReactNode
           height: number
           innerElementType?: keyof JSX.IntrinsicElements
           itemCount: number
           itemData: any
+          itemSize: number
         },
         ref,
       ) => {
@@ -70,7 +72,7 @@ jest.mock('react-window', () => {
                   {children({
                     index,
                     data: itemData,
-                    style: { top: index * 40, height: 40 },
+                    style: { top: index * itemSize, height: itemSize },
                   })}
                 </ReactActual.Fragment>
               ))}
@@ -529,50 +531,41 @@ describe('AutocompleteSearch', () => {
     },
   )
 
-  it('caps the lite popup result list height to the exact available space above the bottom controls', async () => {
-    const originalInnerHeight = window.innerHeight
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      value: 240,
-    })
+  it.each([
+    { view: 'full view', bottomInset: undefined, height: 108 },
+    { view: 'lite popup', bottomInset: 64, height: 44 },
+  ])(
+    'fits the scrollable rows and padding in the $view',
+    ({ bottomInset, height }) => {
+      const bounds = jest
+        .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ bottom: window.innerHeight - 120 } as DOMRect)
+      try {
+        renderAutocompleteSearch({
+          open: true,
+          bottomInset,
+          options: Array.from({ length: 12 }, (_, index) => ({
+            id: index + 1,
+            title: `Tab ${index + 1}`,
+            url: `https://example.com/${index + 1}`,
+            groupId: -1,
+            activate: jest.fn(),
+          })),
+        })
 
-    const originalGetBoundingClientRect =
-      HTMLDivElement.prototype.getBoundingClientRect
-    HTMLDivElement.prototype.getBoundingClientRect = function () {
-      return {
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        bottom: 120,
-        right: 320,
-        width: 320,
-        height: 120,
-        toJSON: () => ({}),
-      } as DOMRect
-    }
+        expect(screen.getByRole('listbox')).toHaveStyle({
+          paddingTop: '4px',
+          paddingBottom: '8px',
+        })
+        const list = screen.getByTestId('virtual-list')
+        expect(list).toHaveStyle({ height: `${height}px` })
 
-    renderAutocompleteSearch({
-      initialQuery: 'tab',
-      open: true,
-      bottomInset: 64,
-      options: new Array(12).fill(null).map((_, index) => ({
-        id: index + 1,
-        title: `Tab ${index + 1}`,
-        url: `https://example.com/${index + 1}`,
-        groupId: -1,
-        activate: jest.fn(),
-      })),
-    })
-
-    const virtualList = await screen.findByTestId('virtual-list')
-    expect(virtualList).toHaveStyle('height: 56px')
-
-    HTMLDivElement.prototype.getBoundingClientRect =
-      originalGetBoundingClientRect
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      value: originalInnerHeight,
-    })
-  })
+        bounds.mockReturnValue({ bottom: window.innerHeight - 600 } as DOMRect)
+        fireEvent(window, new Event('resize'))
+        expect(list).toHaveStyle({ height: '480px' })
+      } finally {
+        bounds.mockRestore()
+      }
+    },
+  )
 })

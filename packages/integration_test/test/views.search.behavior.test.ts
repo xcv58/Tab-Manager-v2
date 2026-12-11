@@ -870,6 +870,45 @@ test.describe('The Extension page should', () => {
     await expect(searchInput).toBeFocused()
   })
 
+  test('scroll to the last full-view result after shrinking the window at 6px', async () => {
+    await page.evaluate(async () => {
+      await chrome.storage.sync.set({
+        fontSize: 6,
+        searchHistory: false,
+        showSearchResultMenu: true,
+      })
+      for (let i = 1; i <= 19; i++) {
+        await chrome.tabs.create({
+          url: `data:text/html,<title>Scroll fixture ${i}</title>`,
+          active: false,
+        })
+      }
+    })
+    await page.reload()
+    await expect(page.locator('html')).toHaveCSS('font-size', '6px')
+    const input = page.getByRole('combobox', { name: 'Search tabs or URLs' })
+    await input.fill('Scroll fixture')
+    const list = page.getByRole('listbox')
+    const rows = list.getByRole('option')
+    await expect(rows).toHaveCount(19)
+    await expect(rows.last()).toBeInViewport({ ratio: 1 })
+
+    const viewport = page.viewportSize()!
+    try {
+      await page.setViewportSize({ ...viewport, height: 590 })
+      await expect(list).toBeInViewport({ ratio: 1 })
+      await expect(rows.last()).not.toBeInViewport({ ratio: 1 })
+      await list.hover()
+      await page.mouse.wheel(0, 300)
+      await expect(rows.last()).toBeInViewport({ ratio: 1 })
+      await expect(rows.first()).not.toBeInViewport({ ratio: 1 })
+    } finally {
+      await page.setViewportSize(viewport)
+    }
+    await expect(rows.first()).toBeInViewport({ ratio: 1 })
+    await expect(rows.last()).toBeInViewport({ ratio: 1 })
+  })
+
   test('keep the bottom of Clear search clickable at the smallest lite popup font', async () => {
     await page.evaluate(async () => {
       await chrome.storage.sync.set({ litePopupMode: true, fontSize: 6 })

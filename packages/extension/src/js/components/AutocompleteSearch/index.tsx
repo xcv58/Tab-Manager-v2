@@ -26,7 +26,7 @@ import { openURL } from 'libs'
 import { getChromeTabGroupColor } from 'libs/chromeTabGroupColors'
 import { filterCommandOptions, type CommandOption } from './filterOptions'
 import { useCombobox } from 'components/ui/Combobox'
-import { VariableSizeList } from 'react-window'
+import { FixedSizeList } from 'react-window'
 import { useAppTheme } from 'libs/appTheme'
 import {
   getSearchMatchMode,
@@ -424,6 +424,7 @@ type Props = {
 
 const LISTBOX_PADDING_TOP = 4
 const LISTBOX_PADDING_BOTTOM = 8
+const LISTBOX_VERTICAL_PADDING = LISTBOX_PADDING_TOP + LISTBOX_PADDING_BOTTOM
 
 export const getAutocompleteListHeight = ({
   itemCount,
@@ -438,16 +439,9 @@ export const getAutocompleteListHeight = ({
     return 0
   }
 
-  const verticalPadding = LISTBOX_PADDING_TOP + LISTBOX_PADDING_BOTTOM
-  const naturalHeight = Math.min(20, itemCount) * tabHeight + verticalPadding
-  const minimumHeight = tabHeight + verticalPadding
-  const cappedHeight = Math.min(naturalHeight, maxHeight)
-
-  if (Number.isFinite(maxHeight)) {
-    return Math.max(0, cappedHeight)
-  }
-
-  return Math.max(minimumHeight, cappedHeight)
+  const naturalHeight =
+    Math.min(20, itemCount) * tabHeight + LISTBOX_VERTICAL_PADDING
+  return Math.max(0, Math.min(naturalHeight, maxHeight))
 }
 
 // Keep the virtual row component stable when its highlight or overlay changes.
@@ -497,7 +491,6 @@ const SearchResultRow = ({
       {...menuProps}
       style={{
         ...style,
-        top: Number(style.top) + LISTBOX_PADDING_TOP,
         margin: 0,
         padding: 0,
         listStyle: 'none',
@@ -750,35 +743,36 @@ const AutocompleteSearch = observer((props: Props) => {
   const rootProps = getRootProps()
   const listboxProps = getListboxProps()
 
-  useEffect(() => {
-    if (!bottomInset) {
-      setAvailableListHeight(Number.POSITIVE_INFINITY)
-      return
-    }
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!isOpen || !root) return
 
     const updateAvailableHeight = () => {
-      if (!rootRef.current) {
-        return
-      }
-
-      const rect = rootRef.current.getBoundingClientRect()
-      const nextHeight = window.innerHeight - rect.bottom - bottomInset
-
-      setAvailableListHeight(Math.max(0, nextHeight))
+      const { bottom } = root.getBoundingClientRect()
+      setAvailableListHeight(
+        Math.floor(window.innerHeight - bottom - bottomInset),
+      )
     }
 
     updateAvailableHeight()
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(updateAvailableHeight)
+    observer?.observe(root)
     window.addEventListener('resize', updateAvailableHeight)
 
     return () => {
+      observer?.disconnect()
       window.removeEventListener('resize', updateAvailableHeight)
     }
-  }, [bottomInset, isOpen, itemCount, query])
+  }, [bottomInset, isOpen])
 
+  const borderWidth = theme.mode === 'dark' ? 1 : 0
   const listHeight = getAutocompleteListHeight({
     itemCount,
     tabHeight,
-    maxHeight: availableListHeight,
+    maxHeight: availableListHeight - 2 * borderWidth,
   })
 
   const handleEscape = () => {
@@ -963,10 +957,12 @@ const AutocompleteSearch = observer((props: Props) => {
             zIndex: 1300,
             backgroundColor: theme.palette.background.paper,
             color: theme.palette.text.primary,
-            border:
-              theme.mode === 'dark'
-                ? `1px solid ${theme.palette.divider}`
-                : undefined,
+            border: borderWidth
+              ? `${borderWidth}px solid ${theme.palette.divider}`
+              : undefined,
+            // Keep react-window's row offsets and scrollToItem aligned.
+            paddingTop: itemCount ? LISTBOX_PADDING_TOP : 0,
+            paddingBottom: itemCount ? LISTBOX_PADDING_BOTTOM : 0,
             borderRadius: '0 0 4px 4px',
             boxShadow:
               '0 5px 5px -3px rgba(0,0,0,0.2), 0 8px 10px 1px rgba(0,0,0,0.14), 0 3px 14px 2px rgba(0,0,0,0.12)',
@@ -985,7 +981,7 @@ const AutocompleteSearch = observer((props: Props) => {
                   : t('No matching tabs')}
             </div>
           ) : (
-            <VariableSizeList
+            <FixedSizeList
               ref={listRef}
               itemData={{
                 options: filteredOptions,
@@ -1006,16 +1002,16 @@ const AutocompleteSearch = observer((props: Props) => {
                   : undefined,
                 searchMatchMode: searchMatchModeRef.current,
               }}
-              height={listHeight}
+              height={Math.max(0, listHeight - LISTBOX_VERTICAL_PADDING)}
               width="100%"
               innerElementType="ul"
-              itemSize={() => tabHeight}
+              itemSize={tabHeight}
               overscanCount={5}
               itemCount={itemCount}
               itemKey={(index, data) => getResultKey(data.options[index])}
             >
               {SearchResultRow}
-            </VariableSizeList>
+            </FixedSizeList>
           )}
         </div>
       )}
