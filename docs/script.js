@@ -86,6 +86,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Overview screenshot in dark theme with grouped tabs across multiple windows':
         '深色主题下跨多个窗口显示标签页组的总览截图',
       'Watch the intro': '观看介绍视频',
+      'Video unavailable. Try again or': '视频无法播放。请重试或',
+      'open the MP4 directly.': '直接打开 MP4 文件。',
       'Tab Manager v2 introduction': 'Tab Manager v2 介绍视频',
       English: '英语',
       Play: '播放',
@@ -284,6 +286,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Overview screenshot in dark theme with grouped tabs across multiple windows':
         '深色主題下跨多個視窗顯示分頁群組的總覽截圖',
       'Watch the intro': '觀看介紹影片',
+      'Video unavailable. Try again or': '影片無法播放。請重試或',
+      'open the MP4 directly.': '直接開啟 MP4 檔案。',
       'Tab Manager v2 introduction': 'Tab Manager v2 介紹影片',
       English: '英文',
       Play: '播放',
@@ -778,12 +782,20 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       title.textContent = frames[current].dataset.title
       counter.textContent = `${current + 1} / ${frames.length}`
+      centerThumbnail()
+    }
+
+    function centerThumbnail() {
       // Only scroll the thumbnail strip, keeping the full image in view.
       const button = thumbnails[current]
       if (rail.scrollWidth > rail.clientWidth) {
         rail.scrollLeft =
           button.offsetLeft + (button.offsetWidth - rail.clientWidth) / 2
       }
+    }
+
+    function focusCurrent() {
+      frames[current].focus({ preventScroll: true })
     }
 
     gallery
@@ -797,6 +809,7 @@ document.addEventListener('DOMContentLoaded', () => {
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
+        body.classList.contains('glightbox-open') ||
         event.target.closest('.screenshot-theme-switch')
       )
         return
@@ -810,8 +823,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       event.preventDefault()
       show(next)
-      if (stage.contains(event.target))
-        frames[current].focus({ preventScroll: true })
+      if (stage.contains(event.target)) focusCurrent()
       if (rail.contains(event.target))
         thumbnails[current].focus({ preventScroll: true })
     })
@@ -839,7 +851,9 @@ document.addEventListener('DOMContentLoaded', () => {
     gallery.querySelector('.gallery-navigation').hidden = false
     gallery.classList.add('gallery-ready')
     show(0)
-    return { show, refresh }
+    if (window.ResizeObserver) new ResizeObserver(centerThumbnail).observe(rail)
+    else window.addEventListener('resize', centerThumbnail)
+    return { show, refresh, focusCurrent }
   }
 
   const gallery = setupGallery()
@@ -859,7 +873,14 @@ document.addEventListener('DOMContentLoaded', () => {
       autoplayVideos: false,
       skin: getLightboxSkin(),
     })
-    viewer.on('slide_changed', ({ current }) => gallery?.show(current.index))
+    viewer.on('open', () => {
+      document.getElementById('glightbox-body')?.focus({ preventScroll: true })
+    })
+    // Escape can close the viewer before the slide animation finishes.
+    viewer.on('slide_before_change', ({ current }) =>
+      gallery?.show(current.index),
+    )
+    viewer.on('close', () => gallery?.focusCurrent())
     return viewer
   }
 
@@ -905,6 +926,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!video || !link) return
 
     const controls = intro.querySelector('.intro-controls')
+    const failure = intro.querySelector('.intro-error')
     const playback = intro.querySelector('.intro-playback')
     const sound = intro.querySelector('.intro-sound')
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -926,24 +948,43 @@ document.addEventListener('DOMContentLoaded', () => {
       sound.lastElementChild.hidden = quiet
     }
 
+    function showPoster(failed) {
+      const restoreFocus =
+        document.activeElement === video ||
+        controls.contains(document.activeElement)
+      mode = 'paused'
+      video.hidden = true
+      controls.hidden = true
+      failure.hidden = !failed
+      link.hidden = false
+      if (restoreFocus) link.focus({ preventScroll: true })
+    }
+
     function play(manual) {
       if (manual) mode = 'playing'
-      if (!video.src) {
+      const focusPlayer =
+        document.activeElement === link || (manual && !link.hidden)
+      if (!video.src || video.error || !failure.hidden) {
         video.poster = link.querySelector('img').src
         video.src = link.href
       }
+      failure.hidden = true
       link.hidden = true
       video.hidden = false
       controls.hidden = false
+      if (focusPlayer) video.focus({ preventScroll: true })
+      if (manual) {
+        const bounds = video.getBoundingClientRect()
+        if (bounds.bottom > window.innerHeight || bounds.top < 0) {
+          video.scrollIntoView({ block: 'center', behavior: 'instant' })
+        }
+      }
       // The native controls remain usable if the browser blocks autoplay.
       video.play().catch((error) => {
         if (error.name === 'AbortError' || !video.paused) return
         mode = 'paused'
-        if (!manual && !video.currentTime) {
-          controls.hidden = true
-          video.hidden = true
-          link.hidden = false
-        }
+        if (error.name !== 'NotAllowedError') showPoster(true)
+        else if (!manual && !video.currentTime) showPoster(false)
       })
     }
 
@@ -972,17 +1013,13 @@ document.addEventListener('DOMContentLoaded', () => {
       mode = 'paused'
     })
     video.addEventListener('volumechange', updateControls)
+    video.addEventListener('error', () => showPoster(true))
 
     link.addEventListener('click', (event) => {
       if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey)
         return
       event.preventDefault()
       play(true)
-      video.focus({ preventScroll: true })
-      const bounds = video.getBoundingClientRect()
-      if (bounds.bottom > window.innerHeight || bounds.top < 0) {
-        video.scrollIntoView({ block: 'center' })
-      }
     })
     playback.addEventListener('click', () => {
       if (video.paused) play(true)

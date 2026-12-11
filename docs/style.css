@@ -1012,6 +1012,7 @@ code {
   padding: var(--screenshot-shell-padding);
   border-radius: 15px;
   background: var(--screenshot-shell-light);
+  color: #1a1e28;
   box-shadow: 0 4px 18px -6px var(--shadow-lg);
 }
 .screenshot-frame[data-screenshot-theme='dark'] {
