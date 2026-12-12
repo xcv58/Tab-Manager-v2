@@ -1131,6 +1131,49 @@ test.describe('The Extension page should', () => {
     await expect(last).toBeFocused()
   })
 
+  test('keep the last keyboard menu action visible after the menu shrinks', async () => {
+    const { resultAt, atHeight } = await openScrollResults()
+    const opener = resultAt(6)
+    await opener.press('Shift+F10')
+    const menu = page.getByRole('menu')
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    await page.keyboard.press('End')
+    const last = menu.locator('[role="menuitem"]:enabled').last()
+    await expect(last).toBeFocused()
+    await atHeight(500, async () => {
+      await expect(opener).toBeInViewport({ ratio: 1 })
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(last).toBeFocused()
+    })
+    await page.keyboard.press('Escape')
+    await expect(opener).toBeFocused()
+  })
+
+  test('dismiss a second menu by wheel without jumping back to the old result', async () => {
+    const { input, list, resultAt, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      const row = resultAt(12)
+      const { y, height } = (await row.boundingBox())!
+      await row.click({ button: 'right', position: { x: 20, y: 12 } })
+      const menu = page.getByRole('menu')
+      await expect(menu).toBeVisible()
+      const box = (await list.boundingBox())!
+      await page.mouse.move(box.x + box.width - 50, y + height / 2)
+      await page.mouse.wheel(0, -height)
+      await expect(menu).toBeHidden()
+      await expect(input).toBeFocused()
+      // The row immediately above the opener should move under the pointer.
+      const previous = resultAt(11)
+      await expect(previous).toHaveAttribute('aria-selected', 'true')
+      await expect
+        .poll(async () => (await previous.boundingBox())?.y)
+        .toBeCloseTo(y, 0)
+      await expect(resultAt(0)).not.toBeInViewport()
+    })
+  })
+
   test('keep the adjacent result focused after closing a scrolled-away tab', async () => {
     const { input, list, resultAt, atHeight } = await openScrollResults()
     const close = resultAt(18).getByRole('button', {

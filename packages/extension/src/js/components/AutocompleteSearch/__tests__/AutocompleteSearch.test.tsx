@@ -50,6 +50,8 @@ jest.mock('react-window', () => {
           itemCount,
           itemData,
           itemSize,
+          outerRef,
+          onScroll,
         }: {
           children: (props: any) => React.ReactNode
           height: number
@@ -57,6 +59,11 @@ jest.mock('react-window', () => {
           itemCount: number
           itemData: any
           itemSize: number
+          outerRef: React.Ref<HTMLDivElement>
+          onScroll: (event: {
+            scrollOffset: number
+            scrollUpdateWasRequested: boolean
+          }) => void
         },
         ref,
       ) => {
@@ -67,7 +74,17 @@ jest.mock('react-window', () => {
         const InnerElement = innerElementType
 
         return (
-          <div data-testid="virtual-list" style={{ height }}>
+          <div
+            data-testid="virtual-list"
+            style={{ height }}
+            ref={outerRef}
+            onScroll={(event) =>
+              onScroll({
+                scrollOffset: event.currentTarget.scrollTop,
+                scrollUpdateWasRequested: false,
+              })
+            }
+          >
             <InnerElement>
               {Array.from({ length: itemCount }, (_, index) => (
                 <ReactActual.Fragment key={index}>
@@ -231,6 +248,29 @@ describe('AutocompleteSearch', () => {
     expect(focusStore.defocus.mock.invocationCallOrder[0]).toBeLessThan(
       stopType.mock.invocationCallOrder[0],
     )
+  })
+
+  it('keeps the keyboard selection when a rounded scroll looks like a pan', () => {
+    renderAutocompleteSearch({
+      open: true,
+      options: [
+        ...defaultOptions,
+        { ...defaultOptions[1], id: 3, title: 'Gamma tab' },
+      ],
+    })
+    const input = screen.getByRole('combobox')
+    act(() => input.focus())
+    const list = screen.getByTestId('virtual-list')
+    Object.defineProperty(list, 'clientHeight', { value: 91 })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    const third = screen.getAllByRole('option')[2]
+    expect(third).toHaveAttribute('aria-selected', 'true')
+    // At 125% scale Chromium can report 28.8px for the requested 29px.
+    // react-window reports that discrepancy as an unrequested scroll.
+    fireEvent.scroll(list, { target: { scrollTop: 28.8 } })
+    expect(third).toHaveAttribute('aria-selected', 'true')
+    expect(input).toHaveAttribute('aria-activedescendant', third.id)
   })
 
   it('moves the highlighted result with arrow keys', async () => {

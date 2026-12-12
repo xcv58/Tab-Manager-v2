@@ -591,7 +591,7 @@ const AutocompleteSearch = observer((props: Props) => {
   const tabHeight = useTabHeight()
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const wheelY = useRef<number | null>(null)
+  const scrollGesture = useRef<'pan' | { wheelY: number } | null>(null)
   const [dismissed, setDismissed] = useState(false)
   // A dialog or the toolbar can borrow focus and return it to a nested
   // control. Keep that row mounted until focus moves within search again.
@@ -802,11 +802,11 @@ const AutocompleteSearch = observer((props: Props) => {
     searchStore,
   ])
 
-  const inputProps = getInputProps()
+  const menuTab = actionStore.menu?.searchTab
+  const inputProps = getInputProps({ revealOnFocus: !menuTab })
   const rootProps = getRootProps()
   const listboxProps = getListboxProps()
 
-  const menuTab = actionStore.menu?.searchTab
   const paletteOpener = actionStore.paletteOpen
     ? actionStore.paletteFocusTarget
     : null
@@ -878,17 +878,25 @@ const AutocompleteSearch = observer((props: Props) => {
   }
 
   useLayoutEffect(() => {
-    wheelY.current = null
+    scrollGesture.current = null
   }, [isOpen, query, rowViewportHeight, tabHeight])
 
   const updateScrollHighlight = (scrollOffset: number) => {
+    // At fractional display scales, a rounded keyboard scroll can come back
+    // from react-window as unrequested. Only follow an actual user gesture.
+    const gesture = scrollGesture.current
     const scroller = scrollRef.current
-    if (!scroller || document.activeElement !== searchInputRef.current) return
+    if (
+      !gesture ||
+      !scroller ||
+      document.activeElement !== searchInputRef.current
+    )
+      return
     const bottom = scrollOffset + scroller.clientHeight
     const first = Math.floor(scrollOffset / tabHeight)
     const end = Math.min(itemCount, Math.ceil(bottom / tabHeight))
 
-    if (wheelY.current === null) {
+    if (gesture === 'pan') {
       // A touch pan (including momentum) has no hover target. Keep a visible
       // selection, otherwise choose the nearest fully visible enabled row.
       if (highlightedIndex < 0) return
@@ -912,7 +920,7 @@ const AutocompleteSearch = observer((props: Props) => {
 
     // react-window disables pointer events while scrolling. Use the actual
     // offset, including partial rows and wheel deltas clamped at either end.
-    const y = wheelY.current - scroller.getBoundingClientRect().top
+    const y = gesture.wheelY - scroller.getBoundingClientRect().top
     if (y < 0 || y >= scroller.clientHeight) return
     const index = Math.floor((scrollOffset + y) / tabHeight)
     if (!filteredOptions[index]) return
@@ -1001,7 +1009,7 @@ const AutocompleteSearch = observer((props: Props) => {
           value={inputProps.value}
           onChange={inputProps.onChange}
           onKeyDown={(event) => {
-            wheelY.current = null
+            scrollGesture.current = null
             if (isImeKey(event.nativeEvent)) return
             const highlighted = filteredOptions[highlightedIndex]
             if (
@@ -1018,9 +1026,10 @@ const AutocompleteSearch = observer((props: Props) => {
             inputProps.onKeyDown(event)
           }}
           onFocus={() => {
-            // A wheel gesture can leave the focused row outside overscan.
-            // Keep the input's active descendant visible when retention ends.
-            if (focusedKey && highlightedIndex >= 0)
+            // Scrolling dismisses a menu by focusing search before closing it.
+            // Stay at the menu's row instead of revealing an older selection.
+            if (menuTab) hoverItem(retainedIndex)
+            else if (focusedKey && highlightedIndex >= 0)
               listRef.current?.scrollToItem(highlightedIndex)
             setFocusedKey(undefined)
             setDismissed(false)
@@ -1028,7 +1037,7 @@ const AutocompleteSearch = observer((props: Props) => {
             inputProps.onFocus()
           }}
           onBlur={(e) => {
-            wheelY.current = null
+            scrollGesture.current = null
             // Firefox can deliver input blur before the result's focus event.
             // Update the model first: ending typing otherwise lets the old
             // workspace row reclaim DOM focus during this transition.
@@ -1113,21 +1122,28 @@ const AutocompleteSearch = observer((props: Props) => {
               scrollRef.current?.contains(event.target as Node) &&
               document.activeElement === searchInputRef.current
             )
-              wheelY.current = event.clientY
+              scrollGesture.current = { wheelY: event.clientY }
           }}
           onMouseLeave={() => {
-            wheelY.current = null
+            // A wheel scroll may finish after the pointer leaves the list.
+            if (scrollGesture.current) scrollGesture.current = 'pan'
           }}
           onMouseMove={(event) => {
-            if (wheelY.current === null) return
-            wheelY.current = event.clientY
+            const gesture = scrollGesture.current
+            if (!gesture || gesture === 'pan') return
+            gesture.wheelY = event.clientY
             // During a wheel gesture the scroller receives moves instead of its rows.
             const scroller = scrollRef.current
             if (scroller && event.target === scroller)
               updateScrollHighlight(scroller.scrollTop)
           }}
+          onPointerDown={(event) => {
+            // Dragging the native scrollbar has no result under the pointer.
+            if (event.target === scrollRef.current)
+              scrollGesture.current = 'pan'
+          }}
           onTouchMove={(event) => {
-            wheelY.current = null
+            scrollGesture.current = 'pan'
             dismissMenuOnScroll(event)
           }}
           style={{

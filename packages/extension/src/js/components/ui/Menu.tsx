@@ -211,15 +211,29 @@ export default function Menu({
 
   useEffect(() => {
     if (!open) return
+    const handleResize = () => {
+      updatePosition()
+      // A shorter keyboard menu can clip the current action without moving
+      // focus. Reveal it on resize only, so users can still scroll the menu.
+      const menu = menuRef.current
+      const active = document.activeElement
+      if (!searchRow || !active || !menu?.contains(active)) return
+      // Keep the focus ring inside the menu without scrolling the host page.
+      const bounds = menu.getBoundingClientRect()
+      const item = active.getBoundingClientRect()
+      if (item.top < bounds.top) menu.scrollTop -= bounds.top - item.top + 8
+      else if (item.bottom > bounds.bottom)
+        menu.scrollTop += item.bottom - bounds.bottom + 8
+    }
     const observer =
       typeof ResizeObserver === 'undefined'
         ? null
-        : new ResizeObserver(updatePosition)
+        : new ResizeObserver(handleResize)
     if (menuRef.current) observer?.observe(menuRef.current)
     if (toolbar) observer?.observe(toolbar)
     if (searchRow) observer?.observe(searchRow)
     document.addEventListener('mousedown', handleClickOutside)
-    window.addEventListener('resize', updatePosition)
+    window.addEventListener('resize', handleResize)
     window.addEventListener('scroll', updatePosition, {
       capture: true,
       passive: true,
@@ -227,7 +241,7 @@ export default function Menu({
     return () => {
       observer?.disconnect()
       document.removeEventListener('mousedown', handleClickOutside)
-      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('resize', handleResize)
       window.removeEventListener('scroll', updatePosition, {
         capture: true,
       })

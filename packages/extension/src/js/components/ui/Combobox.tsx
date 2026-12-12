@@ -229,7 +229,7 @@ export function useCombobox<T>({
     tabIndex: resultNavigation ? -1 : undefined,
   })
 
-  const getInputProps = () => ({
+  const getInputProps = ({ revealOnFocus = true } = {}) => ({
     ref: inputRef,
     value: inputValue,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -288,10 +288,9 @@ export function useCombobox<T>({
       }
     },
     onFocus: () => {
-      if (revealOnInputFocus.current && highlightedIndex >= 0) {
-        revealOnInputFocus.current = false
+      if (revealOnFocus && revealOnInputFocus.current && highlightedIndex >= 0)
         listRef.current?.scrollToItem(highlightedIndex)
-      }
+      revealOnInputFocus.current = false
       if (onOpenChange) onOpenChange(true)
     },
     onBlur: () => {
