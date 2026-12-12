@@ -79,9 +79,17 @@ export default observer(() => {
         />
       )}
       {parts ? (
-        <span className="flex items-center justify-center whitespace-pre-wrap">
+        // Let the action wrap around the name instead of squeezing it to zero.
+        <span className="block text-balance">
           {parts.prefix && <span>{parts.prefix}</span>}
-          <bdi className="min-w-0 flex-1 truncate">{parts.name}</bdi>
+          <span
+            className="inline-flex align-bottom"
+            style={{ maxWidth: 'min(100%, 18rem, 70vw)' }}
+          >
+            {parts.opening}
+            <bdi className="truncate">{parts.name}</bdi>
+            {parts.closing}
+          </span>
           {parts.suffix && <span>{parts.suffix}</span>}
         </span>
       ) : (

@@ -376,6 +376,17 @@ describe('ShortcutStore selected-tab moves', () => {
     },
   )
 
+  it.each(['beginning', 'end'] as const)(
+    'shows the reason when a move to the window %s fails after validation',
+    async (position) => {
+      const { shortcutStore, mocks } = setup()
+      const hint = 'The tabs in this group changed. Check your selection.'
+      mocks.moveSelectedTabsToWindowEdge.mockResolvedValueOnce(hint)
+      await shortcutStore.moveSelectedTabs(position)
+      expect(mocks.showMoveHint).toHaveBeenCalledWith(hint)
+    },
+  )
+
   it.each(['before', 'after'] as const)(
     'moves %s the focused unselected tab',
     async (position) => {

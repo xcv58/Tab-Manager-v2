@@ -4,11 +4,14 @@ import type { DropPreviewTarget } from 'stores/DragStore'
 // Keep the name separate so an ellipsis never removes a translated suffix
 // such as Japanese の前 or の後. Split the template before inserting user text.
 export const namedDragLabel = (template: string, name: string) => {
-  const [prefix, suffix] = template.split(/\{(?:tab|group|window)\}/)
+  // Keep adjacent quotation marks with the name when the action wraps.
+  const [prefix, opening, closing, suffix] = template.split(
+    /(\p{P}?)\{(?:tab|group|window)\}(\p{P}?)/u,
+  )
   if (suffix === undefined) return { label: template }
   return {
-    label: prefix + name + suffix,
-    labelParts: { prefix, name, suffix },
+    label: prefix + opening + name + closing + suffix,
+    labelParts: { prefix, opening, name, closing, suffix },
   }
 }
 

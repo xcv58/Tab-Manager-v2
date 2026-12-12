@@ -1,4 +1,4 @@
-import { getDragPreviewLabel } from '../dragPreview'
+import { getDragPreviewLabel, namedDragLabel } from '../dragPreview'
 
 describe('drag action preview', () => {
   it('restores the count when leaving the target or entering a different nested target', () => {
@@ -8,6 +8,21 @@ describe('drag action preview', () => {
     )
     expect(getDragPreviewLabel(5, null, target)).toBe('5 tabs')
     expect(getDragPreviewLabel(5, 'tab-row', target)).toBe('5 tabs')
+  })
+
+  it('keeps translated quotes with the destination when the action wraps', () => {
+    const preview = namedDragLabel(
+      '1 Tab am Anfang von „{group}“ hinzufügen',
+      'Reading',
+    )
+    expect(preview.label).toBe('1 Tab am Anfang von „Reading“ hinzufügen')
+    expect(preview.labelParts).toEqual({
+      prefix: '1 Tab am Anfang von ',
+      opening: '„',
+      name: 'Reading',
+      closing: '“',
+      suffix: ' hinzufügen',
+    })
   })
 
   it('updates the destination and supports a single tab', () => {

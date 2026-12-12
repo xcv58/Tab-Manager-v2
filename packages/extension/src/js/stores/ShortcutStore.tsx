@@ -906,12 +906,10 @@ export default class ShortcutStore {
         this.showMoveHint('Focus a destination window or tab')
         return
       }
-      const hint = getTabMoveDestinationHint(win, tabStore.selection.values())
-      if (hint) {
-        this.showMoveHint(hint)
-        return
-      }
-      await dragStore.moveSelectedTabsToWindowEdge(win.id, position)
+      const hint =
+        getTabMoveDestinationHint(win, tabStore.selection.values()) ||
+        (await dragStore.moveSelectedTabsToWindowEdge(win.id, position))
+      if (hint) this.showMoveHint(hint)
       return
     }
     const tab = focusStore.focusedTab

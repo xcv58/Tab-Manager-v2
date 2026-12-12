@@ -34,7 +34,13 @@ export type DropPreviewTarget = {
   before?: boolean
   blockedHint?: string
   label?: string
-  labelParts?: { prefix: string; name: string; suffix: string }
+  labelParts?: {
+    prefix: string
+    opening: string
+    name: string
+    closing: string
+    suffix: string
+  }
 }
 
 export type DropAtOptions = {

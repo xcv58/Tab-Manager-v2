@@ -204,7 +204,12 @@ test.describe('The Extension page should', () => {
 
   test('keep drag feedback current and inside the viewport', async () => {
     const sourceUrl = 'data:text/html,drag-feedback-source'
-    await openPages(browserContext, [sourceUrl])
+    const groupUrl = 'data:text/html,drag-feedback-group'
+    await openPages(browserContext, [sourceUrl, groupUrl])
+    const groupId = await groupTabsByUrl(page, {
+      urls: [groupUrl],
+      title: 'Reading',
+    })
     const state = await page.evaluate(async (url) => {
       const source = (await chrome.tabs.query({ currentWindow: true })).find(
         (tab) => tab.url === url,
@@ -310,6 +315,20 @@ test.describe('The Extension page should', () => {
       await expectBadgeInsideViewport()
 
       await page.setViewportSize({ width: 200, height: 260 })
+      await dispatchDrag(
+        'dragover',
+        `group-header-drop-beginning-${groupId}`,
+        true,
+      )
+      await expect(badge).toHaveText('Add 1 tab to beginning of Reading')
+      // Text content alone still matches when the name has shrunk to zero.
+      const name = badge.getByText('Reading', { exact: true })
+      await expect(name).toBeVisible()
+      expect(
+        await name.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
+      await expectBadgeInsideViewport()
+
       await dispatchDrag(
         'dragover',
         `window-header-drop-beginning-${state.blockedWindowId}`,
