@@ -921,7 +921,29 @@ test.describe('The Extension page should', () => {
         await page.setViewportSize(viewport)
       }
     }
-    return { input, list, rows, resultAt, tabIdAt, expectActive, atHeight }
+    const scrollAwayFromFocusedResult = async () => {
+      const first = resultAt(0)
+      const opener = first.getByTestId(/^search-tab-row-/)
+      await opener.click({ button: 'right' })
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(opener).toBeFocused()
+      await list.hover()
+      await page.mouse.wheel(0, 600)
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(first).not.toBeInViewport()
+      await expect(opener).toBeFocused()
+    }
+    return {
+      input,
+      list,
+      rows,
+      resultAt,
+      tabIdAt,
+      expectActive,
+      atHeight,
+      scrollAwayFromFocusedResult,
+    }
   }
 
   test('scroll to the last full-view result after shrinking the window at 6px', async () => {
@@ -969,21 +991,12 @@ test.describe('The Extension page should', () => {
   })
 
   test('activate the highlighted result after scrolling away and back', async () => {
-    const { list, resultAt, expectActive, atHeight } = await openScrollResults()
+    const { resultAt, expectActive, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
     const first = resultAt(0)
     const second = resultAt(1)
-    const last = resultAt(18)
-    const opener = first.getByTestId(/^search-tab-row-/)
     await atHeight(360, async () => {
-      await opener.click({ button: 'right' })
-      await expect(page.getByRole('menu')).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(opener).toBeFocused()
-      await list.hover()
-      await page.mouse.wheel(0, 600)
-      await expect(last).toBeInViewport({ ratio: 1 })
-      await expect(first).not.toBeInViewport()
-      await expect(opener).toBeFocused()
+      await scrollAwayFromFocusedResult()
       await page.mouse.wheel(0, -600)
       await expect(first).toBeInViewport({ ratio: 1 })
       await page.keyboard.press('ArrowDown')
@@ -991,6 +1004,50 @@ test.describe('The Extension page should', () => {
       await expect(second).toHaveAttribute('aria-selected', 'true')
       await page.keyboard.press('Enter')
       await expectActive(1)
+    })
+  })
+
+  test('reveal the active result when returning to the search input after scrolling away', async () => {
+    const {
+      input,
+      resultAt,
+      expectActive,
+      atHeight,
+      scrollAwayFromFocusedResult,
+    } = await openScrollResults()
+    const first = resultAt(0)
+    const firstId = await first.getAttribute('id')
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      await input.click()
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', firstId!)
+      await expect(first).toBeInViewport({ ratio: 1 })
+      await expect(first).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(0)
+    })
+  })
+
+  test('open keyboard details for the focused result after scrolling away', async () => {
+    const { input, resultAt, tabIdAt, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    const title = await page.evaluate(
+      async (id) => (await chrome.tabs.get(id)).title,
+      tabIdAt(0),
+    )
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      // Move off the results without moving focus or triggering a hover card.
+      await input.hover()
+      await page.keyboard.press('Alt+ArrowDown')
+      await expect(resultAt(0)).toBeInViewport({ ratio: 1 })
+      await expect(page.getByTestId('tab-tooltip-title')).toHaveText(title!)
+      await expect(
+        page
+          .getByTestId('tab-details-tooltip')
+          .getByRole('button', { name: 'Copy title' }),
+      ).toBeFocused()
     })
   })
 

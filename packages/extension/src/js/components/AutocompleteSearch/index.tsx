@@ -447,7 +447,7 @@ export const getAutocompleteListHeight = ({
 // Keep the virtual row component stable when its highlight or overlay changes.
 // Remounting it would destroy an open search-result context menu.
 const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
-  const { actionStore } = useStore()
+  const { actionStore, userStore } = useStore()
   const option = data.options[index]
   // A search menu outlives the row only when a rename is about to re-filter it.
   useEffect(
@@ -481,6 +481,19 @@ const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
     <li
       {...itemProps}
       {...menuProps}
+      onKeyDownCapture={(event) => {
+        // Both the row shortcut and its nested title button open details.
+        // Reveal the retained row before the panel measures its anchor.
+        if (
+          event.altKey &&
+          event.key === 'ArrowDown' &&
+          !isImeKey(event.nativeEvent) &&
+          option instanceof Tab &&
+          userStore.showTabTooltip &&
+          event.currentTarget.contains(event.target as Node)
+        )
+          event.currentTarget.scrollIntoView({ block: 'nearest' })
+      }}
       style={{
         ...style,
         margin: 0,
@@ -981,6 +994,10 @@ const AutocompleteSearch = observer((props: Props) => {
             inputProps.onKeyDown(event)
           }}
           onFocus={() => {
+            // A wheel gesture can leave the focused row outside overscan.
+            // Keep the input's active descendant visible when retention ends.
+            if (focusedKey && highlightedIndex >= 0)
+              listRef.current?.scrollToItem(highlightedIndex)
             setFocusedKey(undefined)
             setDismissed(false)
             startType()
