@@ -8,6 +8,7 @@ import { ItemTypes } from 'libs/react-dnd'
 import { useStore } from 'components/hooks/useStore'
 import { WinProps } from 'components/types'
 import { t } from 'libs/translation'
+import { namedDragLabel } from 'libs/dragPreview'
 
 type Props = WinProps & {
   position: 'top' | 'bottom'
@@ -33,12 +34,12 @@ export default observer((props: Props) => {
         windowId: win.id,
         destination: position === 'bottom' ? 'end' : 'tab',
         blockedHint: win.dropBlockedHint,
-        label:
-          last && !dragStore.isNoGroupId(last.groupId)
-            ? t('End of window, outside {group}', {
-                group: last.groupTitle || t('Unnamed group'),
-              })
-            : undefined,
+        ...(last && !dragStore.isNoGroupId(last.groupId)
+          ? namedDragLabel(
+              t('End of window, outside {group}'),
+              last.groupTitle || t('Unnamed group'),
+            )
+          : { label: undefined }),
       })
     },
     drop: (_, monitor) => {

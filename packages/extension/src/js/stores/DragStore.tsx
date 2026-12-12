@@ -34,6 +34,7 @@ export type DropPreviewTarget = {
   before?: boolean
   blockedHint?: string
   label?: string
+  labelParts?: { prefix: string; name: string; suffix: string }
 }
 
 export type DropAtOptions = {
@@ -278,7 +279,8 @@ export default class DragStore {
       previous?.tabId !== target.tabId ||
       previous?.before !== target.before ||
       previous?.blockedHint !== target.blockedHint ||
-      previous?.label !== target.label
+      previous?.label !== target.label ||
+      previous?.labelParts?.name !== target.labelParts?.name
     ) {
       this.dropPreviewTarget = target
     }

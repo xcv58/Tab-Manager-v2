@@ -53,6 +53,10 @@ export default observer(() => {
     boundary && !boundary.split
       ? t(boundary.label)
       : getDragPreviewLabel(count, targetId, target)
+  const parts =
+    target?.targetId === targetId && label === target?.label
+      ? target?.labelParts
+      : undefined
   const { danger } = theme.palette
   return (
     <div
@@ -74,12 +78,15 @@ export default observer(() => {
           className="mr-1 inline-block align-text-bottom"
         />
       )}
-      <span
-        className={target?.label && !blocked ? 'line-clamp-2' : undefined}
-        dir="auto"
-      >
-        {label}
-      </span>
+      {parts ? (
+        <span className="flex items-center justify-center whitespace-pre-wrap">
+          {parts.prefix && <span>{parts.prefix}</span>}
+          <bdi className="min-w-0 flex-1 truncate">{parts.name}</bdi>
+          {parts.suffix && <span>{parts.suffix}</span>}
+        </span>
+      ) : (
+        <span dir="auto">{label}</span>
+      )}
       {boundary && boundary.split && (
         <span className="block text-xs font-normal">{t(boundary.label)}</span>
       )}

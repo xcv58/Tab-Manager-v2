@@ -262,11 +262,11 @@ body {
 
 .drop-notification {
   width: max(100%, 340px);
-  font-size: min(1rem, 6vw);
+  font-size: min(1rem, 6vw, max(16px, 5dvh));
   max-width: calc(100vw - 16px);
-  max-height: 55dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  /* Reserve space for the selection controls and the gap between panels.
+     Only the message scrolls, keeping Retry and Dismiss in reach. */
+  max-height: min(55dvh, calc(100% - min(4rem, 28dvh) - 8px));
   overflow-wrap: anywhere;
   margin: 0 8px 8px 0;
   padding: 12px 8px 12px 12px;
@@ -278,6 +278,17 @@ body {
   line-height: 1.4;
   margin-top: 7px;
   gap: 8px;
+}
+
+@media (max-height: 480px) {
+  .drop-notification {
+    padding-block: 8px;
+  }
+
+  /* The selection count is also shown on the toolbar. */
+  .drop-notification-meta:has(button) > span {
+    display: none;
+  }
 }
 
 .new-window-drop-target {

@@ -10,9 +10,10 @@ import { getUiColorTokens } from 'libs/uiColorTokens'
 
 type Props = {
   showSearchResultMenu: boolean
+  autoFocus?: boolean
 }
 
-export default observer(({ showSearchResultMenu }: Props) => {
+export default observer(({ showSearchResultMenu, autoFocus }: Props) => {
   const { userStore } = useStore()
   const theme = useAppTheme()
   const uiColors = getUiColorTokens(
@@ -38,7 +39,10 @@ export default observer(({ showSearchResultMenu }: Props) => {
       }}
     >
       <Summary />
-      <AutocompleteSearch showResultMenu={showSearchResultMenu} />
+      <AutocompleteSearch
+        showResultMenu={showSearchResultMenu}
+        autoFocus={autoFocus}
+      />
       <HeaderActions />
     </div>
   )

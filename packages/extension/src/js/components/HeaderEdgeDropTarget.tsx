@@ -8,6 +8,7 @@ import { WinProps } from 'components/types'
 import type { WindowEdge } from 'stores/DragStore'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { plural, t } from 'libs/translation'
+import { namedDragLabel } from 'libs/dragPreview'
 
 type Props = WinProps & { position: WindowEdge; groupId?: number }
 
@@ -27,7 +28,7 @@ export default observer(({ win, position, groupId }: Props) => {
         (tab) => !dragStore.wholeSelectedGroupIds.has(tab.groupId),
       ).length
     : 0
-  let label: string
+  let template: string
   if (moveGroups) {
     const groups = plural(groupCount, {
       one: '{count} group',
@@ -42,32 +43,32 @@ export default observer(({ win, position, groupId }: Props) => {
           }),
         })
       : groups
-    label = t(
+    template = t(
       beginning
         ? 'Move {selection} before {group}'
         : 'Move {selection} after {group}',
-      { selection, group: groupTitle },
+      { selection },
     )
   } else if (isGroup) {
-    label = t(
+    template = t(
       beginning
         ? 'Add {tabs} to beginning of {group}'
         : 'Add {tabs} to end of {group}',
       {
         tabs: plural(count, { one: '{count} tab', other: '{count} tabs' }),
-        group: groupTitle,
       },
     )
   } else if (win.label) {
-    label = t(
+    template = t(
       beginning ? 'Move to beginning of {window}' : 'Move to end of {window}',
-      {
-        window: win.label,
-      },
     )
   } else {
-    label = t(beginning ? 'Move to beginning' : 'Move to end')
+    template = t(beginning ? 'Move to beginning' : 'Move to end')
   }
+  const preview =
+    isGroup || win.label
+      ? namedDragLabel(template, isGroup ? groupTitle : win.label)
+      : undefined
   const getBlockedHint = () =>
     win.dropBlockedHint ||
     (isGroup
@@ -87,7 +88,7 @@ export default observer(({ win, position, groupId }: Props) => {
           blockedHint: getBlockedHint(),
           windowId: win.id,
           groupId,
-          label: isGroup || win.label ? label : undefined,
+          ...preview,
         })
       }
     },
@@ -124,7 +125,7 @@ export default observer(({ win, position, groupId }: Props) => {
           ? `group-header-drop-${position}-${groupId}`
           : `window-header-drop-${position}-${win.id}`
       }
-      aria-label={blockedHint ? t(blockedHint) : label}
+      aria-label={blockedHint ? t(blockedHint) : (preview?.label ?? template)}
       aria-disabled={!allowed || undefined}
       data-blocked-hover={(isOver && !allowed) || undefined}
       className="window-header-drop-target relative min-w-0 font-semibold"

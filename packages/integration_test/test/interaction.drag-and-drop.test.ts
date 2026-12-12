@@ -388,8 +388,16 @@ test.describe('The Extension page should', () => {
       })
       await expect.poll(summaryOffset).toBe(0)
 
-      await page.setViewportSize({ width: 390, height: 640 })
+      // Even a short popup must leave room for retry and selection controls.
+      await page.setViewportSize({ width: 800, height: 356 })
       const retry = page.getByRole('button', { name: 'Try again' })
+      await expect(retry).toBeInViewport({ ratio: 0.99 })
+      await expect(page.locator('.selection-palette-search')).toBeInViewport({
+        ratio: 0.99,
+      })
+      await expectAboveToolbar()
+
+      await page.setViewportSize({ width: 390, height: 640 })
       await retry.click({ trial: true })
       await page
         .getByRole('button', { name: 'Dismiss', exact: true })

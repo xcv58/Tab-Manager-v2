@@ -8,6 +8,7 @@ import { useStore } from 'components/hooks/useStore'
 import { useAppTheme } from 'libs/appTheme'
 import { TabProps } from 'components/types'
 import { plural, t } from 'libs/translation'
+import { namedDragLabel } from 'libs/dragPreview'
 import type { DropPreviewTarget } from 'stores/DragStore'
 
 type DropPosition = 'before' | 'after' | 'into'
@@ -70,15 +71,14 @@ export default observer((props: TabProps) => {
         tabId: tab.id,
         ...('blockedHint' in plan
           ? plan
-          : {
-              label:
-                plan.branch.length === 1 && tab.title
-                  ? t('Nest under {tab}', { tab: tab.title })
-                  : plural(plan.branch.length, {
-                      one: 'Nest {count} tab',
-                      other: 'Nest branch · {count} tabs',
-                    }),
-            }),
+          : plan.branch.length === 1 && tab.title
+            ? namedDragLabel(t('Nest under {tab}'), tab.title)
+            : {
+                label: plural(plan.branch.length, {
+                  one: 'Nest {count} tab',
+                  other: 'Nest branch · {count} tabs',
+                }),
+              }),
       }
     }
     const before = position === 'before'
@@ -91,14 +91,17 @@ export default observer((props: TabProps) => {
           destination: before ? 'beginning' : 'end',
           windowId: tab.windowId,
           groupId: tab.groupId,
-          label: t(before ? 'Before {group}' : 'After {group}', { group }),
+          ...namedDragLabel(
+            t(before ? 'Before {group}' : 'After {group}'),
+            group,
+          ),
         }
       }
       if (dragStore.getSingleGroupId(tabStore.sources) !== tab.groupId) {
         return {
           destination: 'tab',
           groupId: tab.groupId,
-          label: t('Add to {group}', { group }),
+          ...namedDragLabel(t('Add to {group}'), group),
         }
       }
     }
@@ -107,9 +110,9 @@ export default observer((props: TabProps) => {
       windowId: tab.windowId,
       tabId: tab.id,
       before,
-      label: tab.title
-        ? t(before ? 'Before {tab}' : 'After {tab}', { tab: tab.title })
-        : t(before ? 'Before this tab' : 'After this tab'),
+      ...(tab.title
+        ? namedDragLabel(t(before ? 'Before {tab}' : 'After {tab}'), tab.title)
+        : { label: t(before ? 'Before this tab' : 'After this tab') }),
     }
   }
 

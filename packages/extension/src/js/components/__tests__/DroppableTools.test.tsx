@@ -9,7 +9,9 @@ import DroppableTools from '../DroppableTools'
 jest.mock('react-dnd', () => ({
   useDrop: () => [{ draggingTab: false }, jest.fn()],
 }))
-jest.mock('../Tools', () => () => <input aria-label="Search" />)
+jest.mock('../Tools', () => ({ autoFocus }: { autoFocus?: boolean }) => (
+  <input aria-label="Search" autoFocus={autoFocus} />
+))
 jest.mock('../CloseButton', () => () => null)
 
 it('keeps the full new-window instruction accessible with a compact group label', () => {
@@ -36,6 +38,36 @@ it('keeps the full new-window instruction accessible with a compact group label'
   expect(screen.getByTestId('drag-selection-count')).toHaveTextContent(
     '1 group · 2 tabs',
   )
+})
+
+it('only focuses search on open, not when it returns after a drag', () => {
+  const dragStore = observable({
+    dragging: false,
+    wholeSelectedGroupIds: new Set<number>(),
+  })
+  const store = withActionStore({
+    dragStore,
+    userStore: { uiPreset: 'modern', autoFocusSearch: true },
+    tabStore: { sources: [{ id: 1 }], selection: new Map([[1, { id: 1 }]]) },
+  })
+  render(
+    <StoreContext.Provider value={store as any}>
+      <DroppableTools showSearchResultMenu />
+    </StoreContext.Provider>,
+  )
+  expect(screen.getByRole('textbox')).toHaveFocus()
+  act(() => {
+    runInAction(() => {
+      dragStore.dragging = true
+    })
+  })
+  expect(screen.getByTestId('new-window-drop-target')).toBeVisible()
+  act(() => {
+    runInAction(() => {
+      dragStore.dragging = false
+    })
+  })
+  expect(screen.getByRole('textbox')).not.toHaveFocus()
 })
 
 it('keeps search focused when a pending drop fails while typing', () => {

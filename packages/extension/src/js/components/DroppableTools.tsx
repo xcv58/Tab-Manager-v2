@@ -54,6 +54,13 @@ export default observer(({ showSearchResultMenu }: Props) => {
     },
   })
   const { draggingTab, isOver, targetId } = dropProps
+  const showDropTarget = canMoveTabs && (draggingTab || dragStore.dragging)
+  // The search field remounts after a drag. Startup focus would reopen
+  // the result list over the drop notification, even for an empty query.
+  const [hasDragged, setHasDragged] = React.useState(false)
+  React.useLayoutEffect(() => {
+    if (showDropTarget) setHasDragged(true)
+  }, [showDropTarget])
   const tintOpacity =
     isOver && !blockedHint
       ? highContrast
@@ -62,7 +69,7 @@ export default observer(({ showSearchResultMenu }: Props) => {
       : highContrast
         ? 0.08
         : 0.03
-  if (canMoveTabs && (draggingTab || dragStore.dragging)) {
+  if (showDropTarget) {
     const label = blockedHint
       ? t(blockedHint)
       : privateLabel || t('Drop to create a new window')
@@ -147,5 +154,10 @@ export default observer(({ showSearchResultMenu }: Props) => {
       </div>
     )
   }
-  return <Tools showSearchResultMenu={showSearchResultMenu} />
+  return (
+    <Tools
+      showSearchResultMenu={showSearchResultMenu}
+      autoFocus={!hasDragged && userStore.autoFocusSearch}
+    />
+  )
 })

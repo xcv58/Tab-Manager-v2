@@ -142,9 +142,13 @@ export default observer(() => {
           right: 0,
           width: '100%',
           maxWidth: '100vw',
-          maxHeight: dragStore.dropFailure
-            ? 'calc(100dvh - 100% - 3rem - 8px)'
-            : 'calc(100dvh - 100%)',
+          maxHeight: 'calc(100dvh - 100%)',
+          // Give the warning a definite height budget without moving the
+          // workspace or intercepting clicks above the dock.
+          height: dragStore.dropFailure
+            ? 'calc(100dvh - 100% - min(3rem, 20dvh) - 8px)'
+            : undefined,
+          justifyContent: 'flex-end',
         }}
       >
         <DropNotification />

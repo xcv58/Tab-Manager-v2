@@ -55,11 +55,14 @@ export default observer(function DropNotification() {
       >
         <BlockedDropIcon fontSize={18} />
       </span>
-      <div className="min-w-0 flex-1">
-        <div role="alert" className="font-medium leading-snug">
+      <div className="flex min-w-0 flex-1 flex-col self-stretch">
+        <div
+          role="alert"
+          className="overflow-y-auto overscroll-contain font-medium leading-snug"
+        >
           {t(failure)}
         </div>
-        <div className="drop-notification-meta flex flex-wrap items-center justify-between">
+        <div className="drop-notification-meta flex shrink-0 flex-wrap items-center justify-between">
           <span style={{ color: colors.mutedText }}>
             {plural(tabStore.selection.size, {
               one: '{count} tab selected',
