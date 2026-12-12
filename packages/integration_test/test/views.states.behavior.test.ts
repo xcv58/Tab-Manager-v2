@@ -489,7 +489,7 @@ test.describe('The Extension page should', () => {
     )
     await searchInput.click()
     await searchInput.fill('typing-state')
-    const summary = page.locator('p.fixed.top-0').first()
+    const summary = page.locator('.search-header > p')
     await expect(summary).toHaveClass(/opacity-50/)
     const typingSummaryShot = await summary.screenshot()
     expect(typingSummaryShot).toMatchSnapshot('summary-typing-state.png', {
