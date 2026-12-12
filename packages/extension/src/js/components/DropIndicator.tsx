@@ -3,21 +3,28 @@ import { useAppTheme } from 'libs/appTheme'
 import classNames from 'classnames'
 
 type Props = {
-  position?: 'before' | 'after'
+  position?: 'before' | 'after' | 'below'
+  betweenRows?: boolean
 }
 
-export default ({ position = 'before' }: Props) => {
+export default ({ position = 'before', betweenRows = false }: Props) => {
   const theme = useAppTheme()
   return (
     <hr
-      className={classNames('relative z-10', {
-        'border-t-0 border-b-2': position === 'before',
-        'border-b-0 border-t-2': position === 'after',
-      })}
+      className={classNames(
+        'pointer-events-none z-40 border-0 border-t-2',
+        betweenRows
+          ? 'relative'
+          : classNames('absolute inset-x-0 m-0', {
+              'top-0': position === 'before',
+              'bottom-0': position === 'after',
+              'top-full': position === 'below',
+            }),
+      )}
       style={{
         borderColor: theme.palette.primary.main,
-        marginTop: position === 'before' ? -2 : 0,
-        marginBottom: position === 'after' ? -2 : 0,
+        marginTop: betweenRows && position === 'before' ? -2 : undefined,
+        marginBottom: betweenRows && position === 'after' ? -2 : undefined,
       }}
     />
   )

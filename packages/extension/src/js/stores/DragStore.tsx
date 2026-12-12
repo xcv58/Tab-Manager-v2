@@ -4,8 +4,12 @@ import Tab from './Tab'
 import log from 'libs/log'
 import { browser } from 'libs'
 import {
+  getNewWindowMoveHint,
   getTabInsertIndex,
+  getTabInsertIndices,
   getTabMoveDestinationHint,
+  GroupMembershipChangedError,
+  mixedDropHint,
   planTabMove,
 } from 'libs/tabMovePlan'
 
@@ -19,11 +23,24 @@ export type DropSource =
 
 export type WindowEdge = 'beginning' | 'end'
 
+const unpinGroupHint = 'Unpin selected tabs before adding them to a group'
+
 export type DropPreviewTarget = {
   targetId: string | symbol
-  destination: WindowEdge | 'new-window' | 'tree'
+  destination: WindowEdge | 'new-window' | 'tree' | 'tab'
+  windowId?: number
+  groupId?: number
+  tabId?: number
+  before?: boolean
   blockedHint?: string
   label?: string
+  labelParts?: {
+    prefix: string
+    opening: string
+    name: string
+    closing: string
+    suffix: string
+  }
 }
 
 export type DropAtOptions = {
@@ -96,13 +113,180 @@ export default class DragStore {
 
   dropPreviewTarget: DropPreviewTarget | null = null
 
+  private previousSelection: Tab[] | null = null
+  private dropError: { hint: string; ids: number[] } | null = null
+
+  get mixedSelection() {
+    return this.dragging && !!getNewWindowMoveHint(this.store.tabStore.sources)
+  }
+
+  get draggingPins() {
+    return (
+      this.dragging && this.store.tabStore.sources.some((tab) => tab.pinned)
+    )
+  }
+
+  private matchesDropSelection(ids: number[]) {
+    const { selection } = this.store.tabStore
+    if (!selection.size || selection.size > ids.length) return false
+    // A failed move can race tab removal. Keep recovery available for the
+    // survivors, but never carry it over to a different selection. Include
+    // collapsed windows when distinguishing a closed tab from a deselection.
+    let selected = 0
+    for (const id of ids) {
+      if (selection.has(id)) selected++
+      else if (this.store.windowStore.windows.some((win) => win.getTabById(id)))
+        return false
+    }
+    return selected === selection.size
+  }
+
+  get dropFailure() {
+    if (!this.dropError) return
+    const { ids, hint } = this.dropError
+    if (!this.matchesDropSelection(ids)) return
+    if (
+      hint === mixedDropHint &&
+      !getNewWindowMoveHint(this.store.tabStore.sources)
+    )
+      return
+    // A tab's own Unpin action preserves the selection.
+    if (
+      hint === unpinGroupHint &&
+      !this.store.tabStore.sources.some((tab) => tab.pinned)
+    )
+      return
+    return hint
+  }
+
+  private restoreSelection = (previous: Tab[] | null) => {
+    if (!previous) return
+    const { selection } = this.store.tabStore
+    selection.clear()
+    for (const tab of previous) {
+      const live = tab.win?.getTabById(tab.id)
+      if (live) selection.set(live.id, live)
+    }
+  }
+
+  dismissDropFailure = () => {
+    this.dropError = null
+  }
+
+  reportDropFailure = (
+    hint: string,
+    ids = Array.from(this.store.tabStore.selection.keys()),
+  ) => {
+    if (this.matchesDropSelection(ids)) this.dropError = { hint, ids }
+  }
+
+  get groupDropEdge() {
+    const target = this.dropPreviewTarget
+    if (
+      target?.groupId == null ||
+      target.blockedHint ||
+      (target.destination !== 'beginning' && target.destination !== 'end')
+    )
+      return
+    // Search may expose children of a collapsed group, or hide the last
+    // browser tab of an expanded group. Anchor the edge to the displayed rows.
+    const win = this.store.windowStore.windows.find(
+      (win) => win.id === target.windowId,
+    )
+    const rows = win?.rows ?? []
+    let lastTabId: number | undefined
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i]
+      if (row.kind === 'tab' && row.groupId === target.groupId) {
+        lastTabId = row.tabId
+        break
+      }
+    }
+    return { ...target, lastTabId }
+  }
+
+  // Like dropAt, measure the requested index among tabs that stay in the
+  // destination. A mixed selection can have two distinct insertion points.
+  get pinDropBoundary() {
+    const target = this.dropPreviewTarget
+    if (
+      !target ||
+      target.blockedHint ||
+      target.windowId == null ||
+      (target.groupId != null && !this.movingWholeGroups)
+    )
+      return
+    const win = this.store.windowStore.windows.find(
+      (win) => win.id === target.windowId,
+    )
+    if (!win) return
+    const { sources, selection } = this.store.tabStore
+    if (!this.draggingPins && !win.tabs[0]?.pinned) return
+    const remaining = this.getUnselectedTabs(win.tabs)
+    let index = target.destination === 'end' ? remaining.length : 0
+    if (target.groupId != null) {
+      const bounds = this.getGroupBounds(remaining, target.groupId)
+      if (!bounds) return
+      index = target.destination === 'end' ? bounds.end + 1 : bounds.start
+    } else if (target.tabId != null) {
+      const rowIndex = remaining.findIndex((tab) => tab.id === target.tabId)
+      if (rowIndex < 0) return
+      index = rowIndex + (target.before ? 0 : 1)
+    }
+    const pin = this.draggingPins
+    const loose = sources.some((tab) => !tab.pinned)
+    const gaps = getTabInsertIndices(remaining, index)
+    if ((!pin || gaps.pinned === index) && (!loose || gaps.unpinned === index))
+      return
+
+    let afterTabId: number | undefined
+    for (const row of win.rows) {
+      if (row.kind !== 'tab' || !win.getTabById(row.tabId)?.pinned) break
+      if (!selection.has(row.tabId)) afterTabId = row.tabId
+    }
+    const split = pin && loose
+    return {
+      windowId: win.id,
+      afterTabId,
+      split,
+      label: split
+        ? 'Pinned and unpinned tabs move separately'
+        : pin && gaps.pinned === 0
+          ? 'Move to beginning'
+          : pin
+            ? 'End of pinned tabs'
+            : 'After pinned tabs',
+    }
+  }
+
+  // Only pointer moves use the inline recovery UI. Keyboard and palette
+  // callers consume the same move methods' return values themselves.
+  handleDrop = async (move: Promise<string | void>) => {
+    // The drop callback ran, so dragend must not restore an earlier selection,
+    // even if validation rejected the move before the first await.
+    this.previousSelection = null
+    const ids = Array.from(this.store.tabStore.selection.keys())
+    try {
+      const hint = await move
+      if (hint) this.reportDropFailure(hint, ids)
+    } catch (error) {
+      log.warn('Could not complete the drop', error)
+      this.reportDropFailure('Could not move tabs. Please try again.', ids)
+    }
+  }
+
   setDropPreviewTarget = (target: DropPreviewTarget) => {
     const previous = this.dropPreviewTarget
     if (
       previous?.targetId !== target.targetId ||
       previous?.destination !== target.destination ||
+      previous?.windowId !== target.windowId ||
+      previous?.groupId !== target.groupId ||
+      previous?.tabId !== target.tabId ||
+      previous?.before !== target.before ||
       previous?.blockedHint !== target.blockedHint ||
-      previous?.label !== target.label
+      previous?.label !== target.label ||
+      previous?.labelParts?.name !== target.labelParts?.name
     ) {
       this.dropPreviewTarget = target
     }
@@ -119,6 +303,8 @@ export default class DragStore {
       return null
     }
     tab.unhover()
+    this.dismissDropFailure()
+    this.previousSelection = null
     this.dropPreviewTarget = null
     this.dropped = false
     this.dragging = true
@@ -128,6 +314,7 @@ export default class DragStore {
     this.dragSource = 'tab-row'
     const { selection, unselectAll } = this.store.tabStore
     if (!selection.has(tab.id)) {
+      this.previousSelection = Array.from(selection.values())
       unselectAll()
     }
     selection.set(tab.id, tab)
@@ -157,6 +344,8 @@ export default class DragStore {
     this.dragOriginWindowId = groupTabs[0].windowId
     this.dragOriginGroupId = groupId
     this.dragSource = 'group-header'
+    this.dismissDropFailure()
+    this.previousSelection = Array.from(selection.values())
     unselectAll()
     groupTabs.forEach((tab) => {
       selection.set(tab.id, tab)
@@ -167,17 +356,53 @@ export default class DragStore {
   dragStart = (tab: Tab) => this.dragStartTab(tab)
 
   dragEnd = () => {
-    const blockedNewWindowDrop =
-      this.dropPreviewTarget?.destination === 'new-window' &&
-      this.dropPreviewTarget.blockedHint
+    const blockedHint = this.dropPreviewTarget?.blockedHint
+    const previous = this.previousSelection
+    this.previousSelection = null
     this.dropPreviewTarget = null
     this.dragging = false
     this.dragOriginWindowId = null
     this.dragOriginTabId = null
     this.dragOriginGroupId = null
     this.dragSource = 'tab-row'
-    if (!this.dropped && !this.pendingWindowEdgeDrop && !blockedNewWindowDrop) {
-      this.clear()
+    if (this.dropped || this.pendingWindowEdgeDrop) return
+    if (blockedHint) {
+      this.reportDropFailure(blockedHint)
+      // Chrome sends the same dragend for Escape and an invalid release.
+      // A native Escape cancellation is followed by keyup without keydown.
+      // Stop listening as soon as the next interaction starts.
+      const controller = new AbortController()
+      const options = { capture: true, signal: controller.signal }
+      const stop = () => controller.abort()
+      window.addEventListener('pointerdown', stop, options)
+      window.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key !== 'Escape' || !event.repeat) stop()
+        },
+        options,
+      )
+      // Search can regain focus when the toolbar remounts. Ignore blur
+      // events from its descendants while waiting for the native Escape.
+      window.addEventListener('blur', stop, { signal: controller.signal })
+      window.addEventListener(
+        'keyup',
+        (event) => {
+          // Modifiers held during the drag can be released before Escape.
+          if (
+            ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(event.key)
+          )
+            return
+          stop()
+          if (event.key === 'Escape' && this.dropFailure === blockedHint) {
+            this.dismissDropFailure()
+            this.restoreSelection(previous)
+          }
+        },
+        options,
+      )
+    } else {
+      this.restoreSelection(previous)
     }
   }
 
@@ -369,13 +594,17 @@ export default class DragStore {
         ? remaining.findIndex((tab) => tab.id === next.id)
         : -1
       if (block.kind === 'group') {
-        await this.store.tabGroupStore.moveGroup(block.groupId, {
-          windowId,
-          index:
-            nextIndex === -1
-              ? -1
-              : getTabInsertIndex(remaining, { pinned: false }, nextIndex),
-        })
+        await this.store.tabGroupStore.moveGroup(
+          block.groupId,
+          {
+            windowId,
+            index:
+              nextIndex === -1
+                ? -1
+                : getTabInsertIndex(remaining, { pinned: false }, nextIndex),
+          },
+          Array.from(blockIds),
+        )
       } else {
         await this.store.windowStore.moveTabs(block.tabs, windowId, nextIndex)
       }
@@ -651,7 +880,7 @@ export default class DragStore {
         return 'Tree Style Tab could not attach the branch'
       }
       this.dropped = true
-      this.clearSelection()
+      for (const id of branchIds) this.store.tabStore.selection.delete(id)
     } catch (error) {
       log.warn('Could not prepare the Tree Style Tab drop', error)
       return 'Could not check the drag destination. Try the drop again'
@@ -693,7 +922,7 @@ export default class DragStore {
 
   getGroupMoveHint = (
     groupId: number,
-    allowReorder = false,
+    intent: 'join' | 'reorder' | 'beside' = 'join',
   ): string | undefined => {
     const { tabGroupStore, tabStore, windowStore } = this.store
     if (!tabStore.selection.size) return 'Select tabs first'
@@ -709,10 +938,12 @@ export default class DragStore {
     const sources = tabStore.sources
     const hint = getTabMoveDestinationHint(win, sources)
     if (hint) return hint
-    if (sources.some((tab) => tab.pinned)) {
-      return 'Unpin selected tabs before adding them to a group'
+    // Whole groups move beside the target. Their companion pins stay in
+    // the pinned section and are never added to the target group.
+    if (intent !== 'beside' && sources.some((tab) => tab.pinned)) {
+      return unpinGroupHint
     }
-    if (!allowReorder && sources.every((tab) => tab.groupId === groupId)) {
+    if (intent === 'join' && sources.every((tab) => tab.groupId === groupId)) {
       return 'Selected tabs are already in this group'
     }
   }
@@ -727,7 +958,10 @@ export default class DragStore {
 
   getGroupEdgeMoveHint = (groupId: number): string | undefined => {
     if (this.pendingWindowEdgeDrop) return 'A tab move is already in progress'
-    const hint = this.getGroupMoveHint(groupId, true)
+    const hint = this.getGroupMoveHint(
+      groupId,
+      this.movingWholeGroups ? 'beside' : 'reorder',
+    )
     if (hint) return hint
     if (this.movingWholeGroups) {
       if (!this.canMoveGroups())
@@ -788,10 +1022,7 @@ export default class DragStore {
     }
   }
 
-  moveSelectedTabsRelativeToTab = async (tab: Tab, before: boolean) => {
-    if (this.pendingWindowEdgeDrop) {
-      return
-    }
+  getRelativeTabMoveHint = (tab: Tab): string | undefined => {
     if (!this.store.tabStore.selection.size) {
       return 'Select tabs to move'
     }
@@ -802,9 +1033,15 @@ export default class DragStore {
       tab.win,
       this.store.tabStore.selection.values(),
     )
-    if (hint) {
-      return hint
-    }
+    if (hint) return hint
+    if (!this.isNoGroupId(tab.groupId))
+      return this.getGroupEdgeMoveHint(tab.groupId)
+  }
+
+  moveSelectedTabsRelativeToTab = async (tab: Tab, before: boolean) => {
+    if (this.pendingWindowEdgeDrop) return
+    const hint = this.getRelativeTabMoveHint(tab)
+    if (hint) return hint
     // Serialize keyboard and menu moves with header drops.
     this.pendingWindowEdgeDrop = true
     try {
@@ -833,6 +1070,9 @@ export default class DragStore {
     const { moveTabs, getTargetWindow, suspend, resume } =
       this.store.windowStore
     let suspended = false
+    // Raw row and bottom-edge moves also outlive the native dragend event.
+    const ownsPendingDrop = this.dragging && !this.pendingWindowEdgeDrop
+    if (ownsPendingDrop) this.pendingWindowEdgeDrop = true
     try {
       const sources = this.store.tabStore.sources
       if (!sources.length) {
@@ -846,12 +1086,20 @@ export default class DragStore {
         return hint
       }
       if (
+        options.source === 'tab-row' &&
+        options.targetGroupId != null &&
+        !this.isNoGroupId(options.targetGroupId) &&
+        sources.some((tab) => tab.pinned)
+      ) {
+        return unpinGroupHint
+      }
+      if (
         options.source === 'group-destination' ||
         options.source === 'group-edge'
       ) {
         const groupHint = this.getGroupMoveHint(
           options.targetGroupId,
-          options.source === 'group-edge',
+          options.source === 'group-edge' ? 'reorder' : 'join',
         )
         if (groupHint) return groupHint
       }
@@ -952,16 +1200,27 @@ export default class DragStore {
         (!!options.forceUngroup || !hasTargetGroup)
       let movedByGroupApi = false
       if (canMoveGroup) {
+        // Chrome rejects a group index inside the pinned section, including
+        // a row-relative move onto the first pin. Keep -1 as the end sentinel.
         const groupIndex =
-          options.windowEdge === 'beginning'
-            ? (await this.getWindowTabsFromBrowser(windowId)).filter(
-                (tab) => tab.pinned,
-              ).length
+          options.windowEdge === 'beginning' ||
+          options.source === 'tab-relative'
+            ? getTabInsertIndex(
+                (await this.getWindowTabsFromBrowser(windowId)).filter(
+                  (tab) => tab.groupId !== sourceGroupId,
+                ),
+                { pinned: false },
+                index,
+              )
             : index
-        await this.store.tabGroupStore.moveGroup(sourceGroupId, {
-          windowId,
-          index: groupIndex,
-        })
+        await this.store.tabGroupStore.moveGroup(
+          sourceGroupId,
+          {
+            windowId,
+            index: groupIndex,
+          },
+          sourceTabIds,
+        )
         movedByGroupApi = true
       }
       if (!movedByGroupApi) {
@@ -1081,31 +1340,41 @@ export default class DragStore {
         }
       }
       this.dropped = true
-      this.clearSelection()
+      for (const source of sources)
+        this.store.tabStore.selection.delete(source.id)
       this.store.windowStore.markLayoutDirtyIfNeeded('drag-drop')
     } catch (error) {
+      if (error instanceof GroupMembershipChangedError) {
+        return 'The tabs in this group changed. Check your selection.'
+      }
       log.error('DragStore.drop failed', {
         error,
       })
       return 'Could not move tabs. Please try again.'
     } finally {
-      if (suspended) {
-        await resume({
-          repackPolicy: 'never',
-          reason: 'drag-drop',
-        })
+      try {
+        if (suspended) {
+          await resume({
+            repackPolicy: 'never',
+            reason: 'drag-drop',
+          })
+        }
+      } finally {
+        if (ownsPendingDrop) this.pendingWindowEdgeDrop = false
       }
     }
   }
 
-  dropToNewWindow = async () => {
+  dropToNewWindow = async (inlineError = false) => {
     const { sources } = this.store.tabStore
     if (this.pendingWindowEdgeDrop || !sources.length) return
     this.pendingWindowEdgeDrop = true
     try {
-      if (await this.store.windowStore.createNewWindow(sources)) {
+      if (await this.store.windowStore.createNewWindow(sources, inlineError)) {
         this.dropped = true
         this.store.tabStore.unselectAll(sources)
+      } else if (inlineError) {
+        return 'Could not move tabs. Please try again.'
       }
     } finally {
       this.pendingWindowEdgeDrop = false

@@ -6,10 +6,11 @@ import { useAppTheme } from 'libs/appTheme'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import { OpenInNewIcon } from 'icons/materialIcons'
 import { ItemTypes } from 'libs/react-dnd'
-import { getNewWindowMoveHint } from 'libs/tabMovePlan'
+import { BlockedDropIcon } from 'icons/actionIcons'
+import { mixedDropHint } from 'libs/tabMovePlan'
 import { useStore } from './hooks/useStore'
 import Tools from './Tools'
-import { t } from 'libs/translation'
+import { plural, t } from 'libs/translation'
 
 type Props = {
   showSearchResultMenu: boolean
@@ -22,21 +23,25 @@ export default observer(({ showSearchResultMenu }: Props) => {
   const highContrast = userStore.increaseContrast
   const colors = getUiColorTokens(dark, userStore.uiPreset, highContrast)
   const accent = dark ? '129, 140, 248' : '79, 70, 229'
-  const getBlockedHint = () => getNewWindowMoveHint(tabStore.sources)
-  const blockedHint = getBlockedHint()
+  const blockedHint = dragStore.mixedSelection ? mixedDropHint : undefined
+  const privateLabel =
+    dragStore.dragging && tabStore.sources[0]?.incognito
+      ? t('Create a new private window')
+      : undefined
   const [dropProps, drop] = useDrop({
     accept: ItemTypes.TAB,
     drop: () => {
-      dragStore.dropToNewWindow()
+      void dragStore.handleDrop(dragStore.dropToNewWindow(true))
     },
-    canDrop: () => canMoveTabs && !getBlockedHint(),
+    canDrop: () => canMoveTabs && !dragStore.mixedSelection,
     hover: (_, monitor) => {
       const targetId = monitor.getHandlerId()
       if (targetId) {
         dragStore.setDropPreviewTarget({
           targetId,
           destination: 'new-window',
-          blockedHint: getBlockedHint(),
+          blockedHint,
+          label: privateLabel,
         })
       }
     },
@@ -49,6 +54,13 @@ export default observer(({ showSearchResultMenu }: Props) => {
     },
   })
   const { draggingTab, isOver, targetId } = dropProps
+  const showDropTarget = canMoveTabs && (draggingTab || dragStore.dragging)
+  // The search field remounts after a drag. Startup focus would reopen
+  // the result list over the drop notification, even for an empty query.
+  const [hasDragged, setHasDragged] = React.useState(false)
+  React.useLayoutEffect(() => {
+    if (showDropTarget) setHasDragged(true)
+  }, [showDropTarget])
   const tintOpacity =
     isOver && !blockedHint
       ? highContrast
@@ -57,8 +69,12 @@ export default observer(({ showSearchResultMenu }: Props) => {
       : highContrast
         ? 0.08
         : 0.03
-  if (canMoveTabs && draggingTab) {
-    const label = t(blockedHint || 'Drop to create a new window')
+  if (showDropTarget) {
+    const label = blockedHint
+      ? t(blockedHint)
+      : privateLabel || t('Drop to create a new window')
+    const count = tabStore.selection.size
+    const groups = dragStore.wholeSelectedGroupIds.size
     return (
       <div
         ref={drop}
@@ -76,9 +92,10 @@ export default observer(({ showSearchResultMenu }: Props) => {
           dragStore.clearDropPreviewTarget(targetId)
         }}
         data-testid="new-window-drop-target"
+        role="region"
         aria-label={label}
         aria-disabled={blockedHint ? true : undefined}
-        className="search-header-drop-target flex items-center justify-center gap-2 h-12 px-3 text-sm font-medium shrink-0 z-10"
+        className="new-window-drop-target search-header-drop-target flex items-center justify-center gap-2 h-12 px-3 text-sm font-medium shrink-0 z-10"
         style={{
           backgroundColor: colors.toolbarShellBackground,
           backgroundImage: blockedHint
@@ -88,17 +105,59 @@ export default observer(({ showSearchResultMenu }: Props) => {
             ? undefined
             : `inset 0 0 0 ${isOver ? 2 : 1}px rgba(${accent}, ${isOver ? 1 : highContrast ? 0.6 : 0.35})`,
           color: blockedHint
-            ? theme.palette.text.secondary
+            ? theme.palette.danger.activeColor
             : colors.primaryText,
           transition: 'box-shadow 140ms ease',
         }}
       >
-        {!blockedHint && (
+        {blockedHint ? (
+          <BlockedDropIcon fontSize={18} className="shrink-0" />
+        ) : (
           <OpenInNewIcon style={{ fontSize: 18, color: `rgb(${accent})` }} />
         )}
-        <span>{label}</span>
+        <span className="drop-target-label min-w-0">{label}</span>
+        <span
+          className="drop-target-compact min-w-0 text-center"
+          aria-hidden="true"
+        >
+          {blockedHint
+            ? t(blockedHint)
+            : privateLabel
+              ? t('New private window')
+              : t('New window')}
+        </span>
+        {!blockedHint && (count > 1 || groups > 0) && (
+          <span
+            className="drop-target-count border-l pl-2 text-xs"
+            data-testid="drag-selection-count"
+            style={{
+              color: colors.mutedText,
+              borderColor: colors.toolbarShellBorderColor,
+            }}
+          >
+            {groups > 0 ? (
+              <>
+                {plural(groups, {
+                  one: '{count} group',
+                  other: '{count} groups',
+                })}{' '}
+                · {plural(count, { one: '{count} tab', other: '{count} tabs' })}
+              </>
+            ) : (
+              plural(count, {
+                one: '{count} tab selected',
+                other: '{count} tabs selected',
+              })
+            )}
+          </span>
+        )}
       </div>
     )
   }
-  return <Tools showSearchResultMenu={showSearchResultMenu} />
+  return (
+    <Tools
+      showSearchResultMenu={showSearchResultMenu}
+      autoFocus={!hasDragged && userStore.autoFocusSearch}
+    />
+  )
 })

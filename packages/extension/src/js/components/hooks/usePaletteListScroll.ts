@@ -18,13 +18,22 @@ export function usePaletteListScroll(
     if (!list || !item) return
 
     // Reveal the highlighted row after a reset, even when its index is unchanged.
-    const itemRect = item.getBoundingClientRect()
-    const listRect = list.getBoundingClientRect()
-    if (itemRect.top < listRect.top || itemRect.height > listRect.height) {
-      list.scrollTop += itemRect.top - listRect.top
-    } else if (itemRect.bottom > listRect.bottom) {
-      list.scrollTop += itemRect.bottom - listRect.bottom
+    const revealItem = () => {
+      const itemRect = item.getBoundingClientRect()
+      const listRect = list.getBoundingClientRect()
+      if (itemRect.top < listRect.top || itemRect.height > listRect.height) {
+        list.scrollTop += itemRect.top - listRect.top
+      } else if (itemRect.bottom > listRect.bottom) {
+        list.scrollTop += itemRect.bottom - listRect.bottom
+      }
     }
+    revealItem()
+
+    // Resizing can change the picker layout without changing the selection.
+    if (step !== 'destinations' || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(revealItem)
+    observer.observe(list)
+    return () => observer.disconnect()
   }, [highlightedIndex, query, step, resultKey])
 
   return listRef

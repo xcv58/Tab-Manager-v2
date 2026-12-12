@@ -204,7 +204,12 @@ test.describe('The Extension page should', () => {
 
   test('keep drag feedback current and inside the viewport', async () => {
     const sourceUrl = 'data:text/html,drag-feedback-source'
-    await openPages(browserContext, [sourceUrl])
+    const groupUrl = 'data:text/html,drag-feedback-group'
+    await openPages(browserContext, [sourceUrl, groupUrl])
+    const groupId = await groupTabsByUrl(page, {
+      urls: [groupUrl],
+      title: 'Reading',
+    })
     const state = await page.evaluate(async (url) => {
       const source = (await chrome.tabs.query({ currentWindow: true })).find(
         (tab) => tab.url === url,
@@ -230,16 +235,19 @@ test.describe('The Extension page should', () => {
 
     const badge = page.getByTestId('drag-action-preview')
     const originalViewport = page.viewportSize()
+    const originalFontSize = await page.evaluate(
+      () => document.documentElement.style.fontSize,
+    )
     const dispatchDrag = async (
       type: 'dragstart' | 'dragover' | 'dragend',
       testId?: string,
-      atViewportEdge = false,
+      viewportPosition?: 'edge' | 'center',
     ) => {
       if (testId) {
         await expect(page.getByTestId(testId)).toBeAttached()
       }
       await page.evaluate(
-        async ({ type, testId, atViewportEdge }) => {
+        async ({ type, testId, viewportPosition }) => {
           const node = testId
             ? document.querySelector(`[data-testid="${testId}"]`)
             : document.body
@@ -251,14 +259,15 @@ test.describe('The Extension page should', () => {
               ? node.closest('[draggable="true"]') || node
               : node
           const rect = target.getBoundingClientRect()
+          const offset = viewportPosition === 'edge' ? 1 : 0.5
           const eventOptions = {
             bubbles: true,
             cancelable: true,
-            clientX: atViewportEdge
-              ? window.innerWidth - 1
+            clientX: viewportPosition
+              ? (window.innerWidth - 1) * offset
               : rect.left + rect.width / 2,
-            clientY: atViewportEdge
-              ? window.innerHeight - 1
+            clientY: viewportPosition
+              ? (window.innerHeight - 1) * offset
               : rect.top + rect.height / 2,
             dataTransfer: new DataTransfer(),
           }
@@ -271,7 +280,7 @@ test.describe('The Extension page should', () => {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           )
         },
-        { type, testId, atViewportEdge },
+        { type, testId, viewportPosition },
       )
     }
     const expectBadgeInsideViewport = async () => {
@@ -302,15 +311,29 @@ test.describe('The Extension page should', () => {
       await expect(badge).toHaveText('Move 1 tab to end')
       await dispatchDrag('dragover', 'new-window-drop-target')
       await expect(badge).toHaveText('Move 1 tab to new window')
-      await dispatchDrag('dragover', undefined, true)
+      await dispatchDrag('dragover', undefined, 'edge')
       await expect(badge).toHaveText('1 tab')
       await expectBadgeInsideViewport()
 
       await page.setViewportSize({ width: 200, height: 260 })
       await dispatchDrag(
         'dragover',
+        `group-header-drop-beginning-${groupId}`,
+        'edge',
+      )
+      await expect(badge).toHaveText('Add 1 tab to beginning of Reading')
+      // Text content alone still matches when the name has shrunk to zero.
+      const name = badge.getByText('Reading', { exact: true })
+      await expect(name).toBeVisible()
+      expect(
+        await name.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
+      await expectBadgeInsideViewport()
+
+      await dispatchDrag(
+        'dragover',
         `window-header-drop-beginning-${state.blockedWindowId}`,
-        true,
+        'edge',
       )
       await expect(badge).toHaveText('Cannot move tabs to this window')
       const lineCount = await badge.evaluate((node) => {
@@ -323,19 +346,158 @@ test.describe('The Extension page should', () => {
       await dispatchDrag(
         'dragover',
         `window-header-drop-beginning-${state.windowId}`,
-        true,
+        'edge',
       )
       await expect(badge).toHaveText('Move 1 tab to beginning')
       await expectBadgeInsideViewport()
-      await dispatchDrag('dragover', undefined, true)
+      await dispatchDrag('dragover', undefined, 'edge')
       await expect(badge).toHaveText('1 tab')
       await expectBadgeInsideViewport()
       await dispatchDrag('dragend', sourceTestId)
       await expect(badge).toHaveCount(0)
       await dispatchDrag('dragstart', sourceTestId)
       await expect(badge).toHaveText('1 tab')
+
+      await page.setViewportSize({ width: 800, height: 600 })
+      const list = page.getByTestId('window-list-scroll-container')
+      const listBefore = await list.boundingBox()
+      await dispatchDrag(
+        'dragover',
+        `window-header-drop-beginning-${state.blockedWindowId}`,
+      )
+      await expect(badge).toHaveText('Cannot move tabs to this window')
+      await dispatchDrag('dragend', sourceTestId)
+      const alert = page.getByRole('alert')
+      await expect(alert).toContainText('Cannot move tabs to this window')
+      await expect.poll(() => list.boundingBox()).toEqual(listBefore)
+      const notification = page.getByTestId('drop-notification')
+      const toolbar = page.locator('.selection-toolbar')
+      const expectAboveToolbar = async () => {
+        const box = await notification.boundingBox()
+        expect(box.y).toBeGreaterThanOrEqual(0)
+        expect(box.y + box.height).toBeLessThan((await toolbar.boundingBox()).y)
+      }
+      await expectAboveToolbar()
+      // Like the font setting, change the root size without a viewport resize.
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '32px'
+      })
+      await expect(page.locator('.selection-palette-list')).toBeVisible()
+      await page
+        .getByRole('button', { name: 'Try again' })
+        .click({ trial: true })
+      await page
+        .getByRole('button', { name: 'Dismiss', exact: true })
+        .click({ trial: true })
+      await expectAboveToolbar()
+      // The search summary stays attached to the header when a notice appears.
+      const search = page.locator('.search-header')
+      const summaryOffset = () =>
+        search.evaluate(
+          (node) =>
+            node.querySelector('p').getBoundingClientRect().top -
+            node.getBoundingClientRect().top,
+        )
+      await expect.poll(summaryOffset).toBe(0)
+      await search.evaluate((node) => {
+        node.parentElement.style.paddingTop = '35px'
+      })
+      await expect.poll(summaryOffset).toBe(0)
+      await search.evaluate((node) => {
+        node.parentElement.style.removeProperty('padding-top')
+      })
+      await expect.poll(summaryOffset).toBe(0)
+
+      // Even a short popup must leave room for retry and selection controls.
+      await page.setViewportSize({ width: 800, height: 356 })
+      const retry = page.getByRole('button', { name: 'Try again' })
+      await expect(retry).toBeInViewport({ ratio: 0.99 })
+      await expect(page.locator('.selection-palette-search')).toBeInViewport({
+        ratio: 0.99,
+      })
+      await expectAboveToolbar()
+
+      // In a short manager window, visible buttons alone aren't enough.
+      // The message used to shrink to zero height while retaining its text.
+      await page.setViewportSize({ width: 800, height: 200 })
+      await expect(alert).toBeInViewport({ ratio: 0.99 })
+      expect(
+        await alert.evaluate((node) => node.clientHeight >= node.scrollHeight),
+      ).toBe(true)
+      await retry.click({ trial: true })
+      await page
+        .getByRole('button', { name: 'Dismiss', exact: true })
+        .click({ trial: true })
+      await expectAboveToolbar()
+
+      await page.setViewportSize({ width: 390, height: 640 })
+      await retry.click({ trial: true })
+      await page
+        .getByRole('button', { name: 'Dismiss', exact: true })
+        .click({ trial: true })
+      await expectAboveToolbar()
+      const warning = await alert.boundingBox()
+      expect((await retry.boundingBox()).y).toBeGreaterThanOrEqual(
+        warning.y + warning.height,
+      )
+      expect(
+        await alert.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true)
+      await expect.poll(summaryOffset).toBe(0)
+      const header = await search.boundingBox()
+
+      await dispatchDrag('dragstart', sourceTestId)
+      await expect(notification).toBeHidden()
+      const target = await page
+        .getByTestId('new-window-drop-target')
+        .boundingBox()
+      expect(target.y + target.height).toBeCloseTo(header.y + header.height, 0)
+
+      // A warning near the center can run out of space on every side.
+      await page.setViewportSize({ width: 390, height: 200 })
+      await dispatchDrag(
+        'dragover',
+        `window-header-drop-beginning-${state.blockedWindowId}`,
+        'center',
+      )
+      await expect(badge).toHaveText('Cannot move tabs to this window')
+      await expectBadgeInsideViewport()
+      await dispatchDrag('dragend', sourceTestId)
+
+      // Verify the actual highlighted row, not just a visible retry button.
+      await page.setViewportSize({ width: 800, height: 200 })
+      await retry.click()
+      const palette = page.getByTestId('command-palette')
+      const input = palette.getByRole('combobox', {
+        name: 'Search destinations',
+      })
+      await input.press('ArrowDown')
+      const active = palette.getByRole('option', { selected: true })
+      await expect(active).toContainText('Reading')
+      await expect(active).toBeInViewport({ ratio: 0.99 })
+      await page.setViewportSize({ width: 800, height: 356 })
+      await input.press('ArrowDown')
+      await expect(active).toContainText('Current window')
+      await page.setViewportSize({ width: 800, height: 200 })
+      await expect(active).toBeInViewport({ ratio: 0.99 })
+      await input.press('ArrowUp')
+      await expect(active).toContainText('Reading')
+      await expect(active).toBeInViewport({ ratio: 0.99 })
+      await input.press('Enter')
+      await expect(palette).toBeHidden()
+      await expect
+        .poll(() =>
+          page.evaluate(
+            async (id) => (await chrome.tabs.get(id)).groupId,
+            state.sourceId,
+          ),
+        )
+        .toBe(groupId)
     } finally {
       await dispatchDrag('dragend')
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size
+      }, originalFontSize)
       if (originalViewport) {
         await page.setViewportSize(originalViewport)
       }
@@ -381,7 +543,9 @@ test.describe('The Extension page should', () => {
     expect(screenshot).toMatchSnapshot(matchImageSnapshotOptions)
     const droppableTool = page.getByTestId('new-window-drop-target')
     await expect(droppableTool).toBeVisible()
-    await expect(droppableTool).toHaveText('Drop to create a new window')
+    await expect(droppableTool).toHaveAccessibleName(
+      'Drop to create a new window',
+    )
     expect(await droppableTool.screenshot()).toMatchSnapshot(
       matchImageSnapshotOptions,
     )

@@ -73,6 +73,15 @@ export const PrivateWindowIcon = (props: BaseSvgIconProps) => (
   </BaseSvgIcon>
 )
 
+export const BlockedDropIcon = (props: BaseSvgIconProps) => (
+  <BaseSvgIcon {...props}>
+    <g stroke="currentColor" strokeWidth="2" fill="none">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m5.6 5.6 12.8 12.8" />
+    </g>
+  </BaseSvgIcon>
+)
+
 export const MoveTabsIcon = (props: BaseSvgIconProps) => (
   <BaseSvgIcon {...props}>
     <g

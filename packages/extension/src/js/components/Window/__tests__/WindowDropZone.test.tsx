@@ -22,10 +22,13 @@ describe('WindowDropZone', () => {
     })
   })
 
-  it('preserves group-header drags but keeps tab-row drags ungrouped', () => {
+  it.each([
+    ['top', 'beginning'],
+    ['bottom', 'end'],
+  ] as const)('uses the header move for the %s strip', (position, edge) => {
     const dragStore = {
-      dragSource: 'group-header',
-      dropAt: jest.fn(),
+      handleDrop: jest.fn(),
+      moveSelectedTabsToWindowEdge: jest.fn(),
     }
     const win = {
       id: 7,
@@ -36,37 +39,48 @@ describe('WindowDropZone', () => {
       dragStore,
     } as any
 
-    const { rerender } = render(
+    render(
       <StoreContext.Provider value={store}>
-        <WindowDropZone win={win} position="bottom" />
+        <WindowDropZone win={win} position={position} />
       </StoreContext.Provider>,
     )
 
     expect(lastDropSpec).not.toBeNull()
     lastDropSpec.drop({}, { didDrop: () => false })
-    expect(dragStore.dropAt).toHaveBeenCalledWith({
-      windowId: 7,
-      index: 2,
-      forceUngroup: false,
-      source: 'window-zone',
-    })
+    expect(dragStore.moveSelectedTabsToWindowEdge).toHaveBeenCalledWith(7, edge)
+    lastDropSpec.drop({}, { didDrop: () => true })
+    expect(dragStore.moveSelectedTabsToWindowEdge).toHaveBeenCalledTimes(1)
+    win.dropBlockedHint = 'Use a regular window'
+    expect(lastDropSpec.canDrop()).toBe(false)
+  })
 
-    dragStore.dropAt.mockClear()
-    dragStore.dragSource = 'tab-row'
-
-    rerender(
-      <StoreContext.Provider value={store}>
-        <WindowDropZone win={win} position="bottom" />
+  it('names only a group that stays at the end of the window', () => {
+    const dragStore = {
+      setDropPreviewTarget: jest.fn(),
+      isNoGroupId: (id: number) => id === -1,
+    }
+    const tabs = [
+      { groupId: 8, groupTitle: 'Fruit', isSelected: false },
+      { groupId: 9, groupTitle: 'Reading', isSelected: true },
+      { groupId: 9, groupTitle: 'Reading', isSelected: true },
+    ]
+    render(
+      <StoreContext.Provider value={{ dragStore } as any}>
+        <WindowDropZone
+          win={{ id: 7, tabs, canDrop: true } as any}
+          position="bottom"
+        />
       </StoreContext.Provider>,
     )
-
-    expect(lastDropSpec).not.toBeNull()
-    lastDropSpec.drop({}, { didDrop: () => false })
-    expect(dragStore.dropAt).toHaveBeenCalledWith({
-      windowId: 7,
-      index: 2,
-      forceUngroup: true,
-      source: 'window-zone',
-    })
+    const hover = () => lastDropSpec.hover({}, { getHandlerId: () => 'bottom' })
+    hover()
+    expect(dragStore.setDropPreviewTarget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ label: 'End of window, outside Fruit' }),
+    )
+    tabs[0].isSelected = true
+    hover()
+    expect(dragStore.setDropPreviewTarget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ label: undefined }),
+    )
   })
 })

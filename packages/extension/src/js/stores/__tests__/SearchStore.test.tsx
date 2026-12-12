@@ -6,6 +6,23 @@ import { autorun, observable, runInAction } from 'mobx'
 import TabStore from 'stores/TabStore'
 
 describe('SearchStore', () => {
+  it('dismisses a drop error and focuses the existing search field', () => {
+    const dragStore = {
+      dropFailure: 'Use a regular window',
+      dismissDropFailure: jest.fn(),
+    }
+    const search = new SearchStore({ dragStore } as any)
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    search.setSearchEl({ current: input })
+    search.focus()
+    expect(dragStore.dismissDropFailure).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(input)
+    input.blur()
+    search.setSearchEl({ current: input })
+    expect(document.activeElement).not.toBe(input)
+  })
+
   it('toggles only matching tabs while Clear removes hidden selections too', () => {
     const tabs = [
       { id: 1, title: 'Alpha', url: '', isVisible: true },

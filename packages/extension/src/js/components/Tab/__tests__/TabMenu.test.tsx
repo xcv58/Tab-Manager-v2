@@ -4,20 +4,17 @@ import { withActionStore } from '__testutils__/actionStore'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import * as StoreHook from 'components/hooks/useStore'
 import TabMenu from '../TabMenu'
+import DragStore from 'stores/DragStore'
 
 describe('TabMenu', () => {
   beforeEach(() => {
-    jest.spyOn(StoreHook, 'useStore').mockReturnValue(
-      withActionStore({
-        tabGroupStore: undefined,
-        tabStore: { selection: new Map() },
-        dragStore: {
-          pendingWindowEdgeDrop: false,
-          moveSelectedTabsRelativeToTab: jest.fn(),
-        },
-        focusStore: { focus: jest.fn() },
-      } as any),
-    )
+    const store = withActionStore({
+      tabGroupStore: undefined,
+      tabStore: { selection: new Map() },
+      focusStore: { focus: jest.fn() },
+    } as any)
+    store.dragStore = new DragStore(store)
+    jest.spyOn(StoreHook, 'useStore').mockReturnValue(store)
   })
 
   afterEach(() => {
@@ -69,6 +66,9 @@ describe('TabMenu', () => {
     'allows relative moves only when a private selection matches the destination (%s)',
     (incognito) => {
       const store = StoreHook.useStore()
+      // Assert on the original mock before MobX wraps the assigned function.
+      const move = jest.fn()
+      store.dragStore.moveSelectedTabsRelativeToTab = move
       store.tabStore.selection.set(1, { id: 1, incognito: true } as any)
       render(
         <TabMenu
@@ -87,11 +87,36 @@ describe('TabMenu', () => {
           fireEvent.click(item)
         }
       }
-      expect(
-        store.dragStore.moveSelectedTabsRelativeToTab,
-      ).not.toHaveBeenCalled()
+      expect(move).not.toHaveBeenCalled()
     },
   )
+
+  it('disables both relative commands when a pin would be added to a group', () => {
+    const store = StoreHook.useStore()
+    const pin = { id: 1, pinned: true, groupId: -1 }
+    const tab = createTab({ groupId: 7 })
+    Object.assign(store, {
+      tabGroupStore: {
+        hasTabGroupsApi: () => true,
+        canMutateGroups: () => true,
+        getTabGroup: () => ({ id: 7, windowId: 3 }),
+        getTabsForGroup: () => [tab],
+      },
+      windowStore: { windows: [{ id: 3, canDrop: true }] },
+      tabStore: { selection: new Map([[pin.id, pin]]), sources: [pin] },
+    })
+    render(<TabMenu tab={tab} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Tab actions' }))
+    const reason = 'Unpin selected tabs before adding them to a group'
+    expect(screen.getByText(reason)).toBeVisible()
+    for (const position of ['before', 'after']) {
+      const item = screen.getByTestId(
+        `tab-menu-option-42-move-selected-${position}-this-tab`,
+      )
+      expect(item).toBeDisabled()
+      expect(item).toHaveAccessibleDescription(reason)
+    }
+  })
 
   it('shows the same-domain move action when multiple ungrouped same-domain tabs exist', () => {
     render(<TabMenu tab={createTab()} />)

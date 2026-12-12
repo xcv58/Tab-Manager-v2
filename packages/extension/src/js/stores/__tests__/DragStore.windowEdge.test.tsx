@@ -1,3 +1,4 @@
+import { GroupMembershipChangedError, mixedDropHint } from 'libs/tabMovePlan'
 import DragStore from 'stores/DragStore'
 import TabStore from 'stores/TabStore'
 
@@ -65,8 +66,15 @@ const setup = (sources: any[], targetTabs: any[] = []) => {
     canDrop: true,
     incognito: false,
     tabs: targetTabs,
+    rows: targetTabs.map(({ id, groupId }) => ({
+      kind: 'tab',
+      tabId: id,
+      groupId,
+    })),
+    getTabById: (id: number) => targetTabs.find((item) => item.id === id),
   }
   const windowStore = {
+    windows: [destination],
     getTargetWindow: jest.fn(() => destination),
     moveTabs: jest.fn(async (tabs, windowId, index) =>
       moveBlock(tabs, windowId, index),
@@ -128,6 +136,153 @@ const setup = (sources: any[], targetTabs: any[] = []) => {
 }
 
 describe('DragStore window edge moves', () => {
+  it('keeps the selection when a group changes during the move', async () => {
+    const { dragStore, tabStore, tabGroupStore, windowStore } = setup(
+      [tab(1, 1, 0, 10), tab(2, 1, 1, 10)],
+      [tab(9, 7, 0)],
+    )
+    tabGroupStore.moveGroup.mockRejectedValueOnce(
+      new GroupMembershipChangedError(),
+    )
+    await dragStore.handleDrop(
+      dragStore.moveSelectedTabsToWindowEdge(7, 'beginning'),
+    )
+    expect(dragStore.dropFailure).toBe(
+      'The tabs in this group changed. Check your selection.',
+    )
+    expect(Array.from(tabStore.selection.keys())).toEqual([1, 2])
+    expect(windowStore.resume).toHaveBeenCalled()
+  })
+
+  it('clears the privacy warning when the only private tab closes', () => {
+    const tabs = [tab(1, 7, 0), { ...tab(2, 8, 0), incognito: true }]
+    const { dragStore, tabStore } = setup(tabs, [tabs[0]])
+    dragStore.reportDropFailure(mixedDropHint)
+    expect(dragStore.dropFailure).toBe(mixedDropHint)
+    tabStore.selection.delete(2)
+    expect(dragStore.dropFailure).toBeUndefined()
+    expect(tabStore.selection.has(1)).toBe(true)
+  })
+
+  it('places a whole group after all destination pins when dropped on the first pin', async () => {
+    const pins = [0, 1].map((index) => ({
+      ...tab(7 + index, 7, index),
+      pinned: true,
+    }))
+    const { dragStore, tabGroupStore, destination } = setup(
+      [tab(1, 3, 0, 10), tab(2, 3, 1, 10)],
+      [...pins, tab(9, 7, 2)],
+    )
+    await dragStore.moveSelectedTabsRelativeToTab(
+      { ...pins[0], win: destination } as any,
+      true,
+    )
+    expect(tabGroupStore.moveGroup).toHaveBeenCalledWith(
+      10,
+      {
+        windowId: 7,
+        index: 2,
+      },
+      [1, 2],
+    )
+  })
+
+  it('allows pins beside a group with a whole selected group, but never inside it', () => {
+    const members = [tab(3, 7, 1, 20), tab(4, 7, 2, 20)]
+    const pin = { ...tab(1, 3, 0), pinned: true }
+    const group = tab(2, 3, 1, 10)
+    const { dragStore, tabStore, destination } = setup(
+      [pin, group],
+      [tab(9, 7, 0), ...members],
+    )
+    Object.assign(dragStore.store.tabGroupStore, {
+      getTabGroup: () => ({ id: 20, windowId: 7 }),
+      getTabsForGroup: (id: number) => (id === 20 ? members : [group]),
+    })
+    const target = { ...members[0], win: destination } as any
+    expect(dragStore.getGroupMoveHint(20)).toBe(
+      'Unpin selected tabs before adding them to a group',
+    )
+    expect(dragStore.getGroupEdgeMoveHint(20)).toBeUndefined()
+    expect(dragStore.getRelativeTabMoveHint(target)).toBeUndefined()
+    tabStore.unselectAll([group])
+    expect(dragStore.getRelativeTabMoveHint(target)).toBe(
+      'Unpin selected tabs before adding them to a group',
+    )
+  })
+
+  it('moves multiple complete groups across windows using their original IDs at the end', async () => {
+    const { dragStore, tabGroupStore, windowStore, browserWindows } = setup(
+      [tab(1, 3, 0, 10), tab(2, 3, 1, 10), tab(3, 3, 2, 20), tab(4, 3, 3, 20)],
+      [tab(9, 7, 0)],
+    )
+    await dragStore.moveSelectedTabsToWindowEdge(7, 'end')
+    expect(browserWindows.get(7).map((tab) => tab.groupId)).toEqual([
+      -1, 10, 10, 20, 20,
+    ])
+    expect(tabGroupStore.moveGroup).toHaveBeenCalledTimes(2)
+    expect(windowStore.moveTabs).not.toHaveBeenCalled()
+    expect(tabGroupStore.groupTabs).not.toHaveBeenCalled()
+  })
+
+  it('shows the pin boundary only when the requested position is clamped', () => {
+    const pin = { ...tab(1, 3, 0), pinned: true }
+    const loose = tab(2, 3, 1)
+    const tabs = [{ ...tab(3, 7, 0), pinned: true }, tab(4, 7, 1)]
+    const { dragStore, tabStore } = setup([pin], tabs)
+    dragStore.dragging = true
+    const target = {
+      targetId: 'row',
+      destination: 'tab' as const,
+      windowId: 7,
+      tabId: 4,
+    }
+    dragStore.setDropPreviewTarget({ ...target, before: true })
+    expect(dragStore.pinDropBoundary).toBeUndefined()
+    dragStore.setDropPreviewTarget({ ...target, before: false })
+    expect(dragStore.pinDropBoundary).toMatchObject({
+      afterTabId: 3,
+      split: false,
+      label: 'End of pinned tabs',
+    })
+    tabStore.selectAll([pin, loose] as any)
+    expect(dragStore.pinDropBoundary).toMatchObject({
+      afterTabId: 3,
+      split: true,
+    })
+    dragStore.clearSelection()
+    tabStore.selectAll([loose] as any)
+    dragStore.setDropPreviewTarget({
+      targetId: 'header',
+      destination: 'beginning',
+      windowId: 7,
+    })
+    expect(dragStore.pinDropBoundary).toMatchObject({
+      afterTabId: 3,
+      split: false,
+      label: 'After pinned tabs',
+    })
+  })
+
+  it('places the group end at its last displayed member or the header when none are shown', () => {
+    const { dragStore } = setup(
+      [tab(1, 3, 0)],
+      [tab(2, 7, 0, 10), tab(3, 7, 1, 10), tab(4, 7, 2, 11)],
+    )
+    dragStore.setDropPreviewTarget({
+      targetId: 'group',
+      destination: 'end',
+      windowId: 7,
+      groupId: 10,
+    })
+    const rows = dragStore.store.windowStore.windows[0].rows
+    expect(dragStore.groupDropEdge?.lastTabId).toBe(3)
+    rows.splice(1, 1)
+    expect(dragStore.groupDropEdge?.lastTabId).toBe(2)
+    rows.splice(0, 1)
+    expect(dragStore.groupDropEdge?.lastTabId).toBeUndefined()
+  })
+
   it.each([-1, 4])(
     'propagates relative-move failure for group %s and retains selection',
     async (groupId) => {
@@ -363,14 +518,142 @@ describe('DragStore window edge moves', () => {
     expect(dragStore.dropped).toBe(true)
   })
 
-  it('still clears selection when a drag is cancelled without a drop', () => {
+  it('preserves preselected tabs when a drag is cancelled', () => {
     const selected = { ...tab(1, 1, 0), unhover: jest.fn() }
     const { dragStore, tabStore } = setup([selected])
     dragStore.dragStartTab(selected as any)
     dragStore.dragEnd()
 
     expect(dragStore.dragging).toBe(false)
-    expect(tabStore.selection.size).toBe(0)
+    expect(tabStore.selection.has(1)).toBe(true)
+  })
+
+  it('restores the original selection when a temporary drag is cancelled', () => {
+    const selected = { ...tab(1, 1, 0), win: { getTabById: () => selected } }
+    const { dragStore, tabStore } = setup([selected])
+    dragStore.dragStartTab({ ...tab(2, 1, 1), unhover: jest.fn() } as any)
+    dragStore.dragEnd()
+    expect(Array.from(tabStore.selection.keys())).toEqual([1])
+  })
+
+  it('retains the dragged tab and explains a rejected row drop', () => {
+    const { dragStore, tabStore, windowStore } = setup([])
+    dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
+    dragStore.setDropPreviewTarget({
+      targetId: 'row',
+      destination: 'tab',
+      blockedHint: 'Use a regular window',
+    })
+    dragStore.dragEnd()
+    expect(dragStore.dropFailure).toBe('Use a regular window')
+    expect(tabStore.selection.has(1)).toBe(true)
+    expect(windowStore.moveTabs).not.toHaveBeenCalled()
+    dragStore.dismissDropFailure()
+    expect(dragStore.dropFailure).toBeUndefined()
+  })
+
+  it('restores selection on Escape across focus changes and modifier releases', () => {
+    const selected = { ...tab(2, 1, 1), win: { getTabById: () => selected } }
+    const { dragStore, tabStore } = setup([selected])
+    dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
+    dragStore.setDropPreviewTarget({
+      targetId: 'row',
+      destination: 'tab',
+      blockedHint: 'Use a regular window',
+    })
+    dragStore.dragEnd()
+    document.body.dispatchEvent(new FocusEvent('blur'))
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', repeat: true }),
+    )
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
+    expect(dragStore.dropFailure).toBeUndefined()
+    expect(Array.from(tabStore.selection.keys())).toEqual([2])
+  })
+
+  it('does not treat a later Escape press as cancellation of a rejected drop', () => {
+    const { dragStore, tabStore } = setup([])
+    dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
+    dragStore.setDropPreviewTarget({
+      targetId: 'row',
+      destination: 'tab',
+      blockedHint: 'Use a regular window',
+    })
+    dragStore.dragEnd()
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
+    expect(dragStore.dropFailure).toBe('Use a regular window')
+    expect(Array.from(tabStore.selection.keys())).toEqual([1])
+  })
+
+  it('clears the pin warning once the last selected pin is unpinned', () => {
+    const { dragStore, tabStore } = setup([
+      { ...tab(1, 1, 0), pinned: true },
+      { ...tab(2, 1, 1), pinned: true },
+    ])
+    const hint = 'Unpin selected tabs before adding them to a group'
+    dragStore.reportDropFailure(hint)
+    tabStore.selection.get(1).pinned = false
+    expect(dragStore.dropFailure).toBe(hint)
+    tabStore.selection.get(2).pinned = false
+    expect(dragStore.dropFailure).toBeUndefined()
+    expect(tabStore.selection.size).toBe(2)
+  })
+
+  it.each([true, false])(
+    'keeps recovery for surviving tabs when removal precedes rejection: %s',
+    async (removeFirst) => {
+      const tabs = [tab(1, 7, 0), tab(2, 7, 1)]
+      const { dragStore, tabStore } = setup([...tabs], tabs)
+      const hint = 'Could not move tabs. Please try again.'
+      const move = dragStore.handleDrop(Promise.resolve(hint))
+      if (!removeFirst) await move
+      tabs.pop()
+      tabStore.selection.delete(2)
+      await move
+      expect(dragStore.dropFailure).toBe(hint)
+      expect(Array.from(tabStore.selection.keys())).toEqual([1])
+      tabStore.selection.clear()
+      expect(dragStore.dropFailure).toBeUndefined()
+    },
+  )
+
+  it('ignores a late failure after deselecting a still open tab', async () => {
+    const tabs = [tab(1, 7, 0), tab(2, 7, 1)]
+    const { dragStore, tabStore } = setup([...tabs], tabs)
+    const move = dragStore.handleDrop(
+      Promise.resolve('Could not move tabs. Please try again.'),
+    )
+    const deselected = tabStore.selection.get(2)
+    tabStore.selection.delete(2)
+    await move
+    expect(dragStore.dropFailure).toBeUndefined()
+    tabStore.selection.set(2, deselected)
+    expect(dragStore.dropFailure).toBeUndefined()
+  })
+
+  it('keeps selection until a tab-row move finishes and reports a browser rejection', async () => {
+    const { dragStore, tabStore, windowStore } = setup([], [tab(2, 2, 0)])
+    dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
+    windowStore.moveTabs.mockRejectedValueOnce(new Error('locked'))
+    const move = dragStore.handleDrop(dragStore.drop(tab(2, 2, 0) as any))
+    dragStore.dragEnd()
+    expect(tabStore.selection.has(1)).toBe(true)
+    await move
+    expect(dragStore.dropFailure).toBe('Could not move tabs. Please try again.')
+    expect(tabStore.selection.has(1)).toBe(true)
+  })
+
+  it('rejects a pinned tab before mutating a group via a member row', async () => {
+    const { dragStore, windowStore } = setup([
+      { ...tab(1, 1, 0), pinned: true },
+    ])
+    expect(await dragStore.drop(tab(2, 2, 0, 3) as any)).toBe(
+      'Unpin selected tabs before adding them to a group',
+    )
+    expect(windowStore.suspend).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -387,10 +670,14 @@ describe('DragStore window edge moves', () => {
 
       await dragStore.moveSelectedTabsToWindowEdge(7, position)
 
-      expect(tabGroupStore.moveGroup).toHaveBeenCalledWith(10, {
-        windowId: 7,
-        index,
-      })
+      expect(tabGroupStore.moveGroup).toHaveBeenCalledWith(
+        10,
+        {
+          windowId: 7,
+          index,
+        },
+        [1, 2],
+      )
       expect(tabGroupStore.ungroupTabs).not.toHaveBeenCalled()
       expect(windowStore.moveTabs).not.toHaveBeenCalled()
     },

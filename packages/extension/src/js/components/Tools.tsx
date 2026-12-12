@@ -1,4 +1,3 @@
-import { isSafari } from 'libs/browserCapabilities'
 import React from 'react'
 import { observer } from 'mobx-react-lite'
 import { useAppTheme } from 'libs/appTheme'
@@ -11,9 +10,10 @@ import { getUiColorTokens } from 'libs/uiColorTokens'
 
 type Props = {
   showSearchResultMenu: boolean
+  autoFocus?: boolean
 }
 
-export default observer(({ showSearchResultMenu }: Props) => {
+export default observer(({ showSearchResultMenu, autoFocus }: Props) => {
   const { userStore } = useStore()
   const theme = useAppTheme()
   const uiColors = getUiColorTokens(
@@ -31,16 +31,18 @@ export default observer(({ showSearchResultMenu }: Props) => {
   }
   return (
     <div
-      className="search-header flex items-center justify-center h-12 shrink-0 border-b"
+      className="search-header relative flex items-center justify-center h-12 shrink-0 border-b"
       style={{
-        position: isSafari ? 'relative' : undefined,
         backgroundColor: uiColors.popupHeaderSurface,
         borderBottomColor: uiColors.popupHeaderBorderColor,
         borderBottom: isClassicUi ? 'none' : undefined,
       }}
     >
       <Summary />
-      <AutocompleteSearch showResultMenu={showSearchResultMenu} />
+      <AutocompleteSearch
+        showResultMenu={showSearchResultMenu}
+        autoFocus={autoFocus}
+      />
       <HeaderActions />
     </div>
   )

@@ -803,9 +803,10 @@ export default class ActionStore {
       return !!this.store.tabGroupStore.getTabGroup(target.id)
     if (target.kind === 'window')
       return this.store.windowStore.windows.some((win) => win.id === target.id)
-    return this.store.windowStore.tabs.some(
+    const tab = this.store.windowStore.tabs.find(
       (tab) => tab.id === target.id && !tab.removing,
     )
+    return !!tab && !this.store.dragStore.getRelativeTabMoveHint(tab)
   }
 
   get failedMoveMatchesSelection() {
@@ -1953,8 +1954,8 @@ export default class ActionStore {
           ? relative
             ? t('Focus a destination tab')
             : t('Focus a destination window')
-          : relative && tabStore.selection.has(tab.id)
-            ? t('Choose an unselected destination tab')
+          : relative
+            ? dragStore.getRelativeTabMoveHint(tab)
             : getTabMoveDestinationHint(
                 destination,
                 tabStore.selection.values(),

@@ -287,6 +287,8 @@ export default class SearchStore {
   }
 
   focus = () => {
+    if (this.store.dragStore?.dropFailure)
+      this.store.dragStore.dismissDropFailure()
     this.getSearchInputEl()?.focus()
   }
 

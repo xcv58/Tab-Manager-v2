@@ -267,6 +267,102 @@ body {
   opacity: 1;
 }
 
+.drop-notification {
+  width: max(100%, 340px);
+  font-size: min(1rem, 6vw, max(16px, 5dvh));
+  max-width: calc(100vw - 16px);
+  /* Reserve space for the selection controls and the gap between panels.
+     Only the message scrolls, keeping Retry and Dismiss in reach. */
+  max-height: min(55dvh, calc(100% - min(4rem, 28dvh) - 8px));
+  overflow-wrap: anywhere;
+  margin: 0 8px 8px 0;
+  padding: 12px 8px 12px 12px;
+  gap: 10px;
+}
+
+.drop-notification-meta {
+  font-size: 0.875em;
+  line-height: 1.4;
+  margin-top: 7px;
+  gap: 8px;
+}
+
+@media (max-height: 480px) {
+  .drop-notification {
+    padding-block: 8px;
+  }
+
+  /* The selection count is also shown on the toolbar. */
+  .drop-notification-meta:has(button) > span {
+    display: none;
+  }
+}
+
+/* In very short windows the action row can consume the entire alert.
+   Share one row and let longer messages scroll beside the controls. */
+@media (max-height: 280px) {
+  .drop-notification {
+    width: max(100%, 600px);
+    /* Two lines at the capped 16px font size, plus padding and borders. */
+    min-height: 54px;
+    padding-block: 4px;
+    align-items: center;
+  }
+
+  .drop-notification-body {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .drop-notification [role='alert'] {
+    flex: 1;
+    align-content: safe center;
+  }
+
+  .drop-notification-meta {
+    margin-top: 0;
+    max-width: 60%;
+  }
+}
+
+@media (max-height: 280px) and (max-width: 320px) {
+  .drop-notification {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+
+  .drop-notification > span {
+    display: none;
+  }
+}
+
+.new-window-drop-target {
+  container-type: inline-size;
+}
+
+.drop-target-compact {
+  display: none;
+}
+
+/* Keep the target at the same height as the search bar during a drag. */
+@container (max-width: 40rem) {
+  .drop-target-label,
+  .drop-target-count {
+    display: none;
+  }
+
+  .drop-target-compact {
+    display: block;
+    font-size: min(0.875rem, 8cqw);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .new-window-drop-target[aria-disabled] .drop-target-compact {
+    font-size: min(0.875rem, 5cqw);
+  }
+}
+
 .selection-toolbar-content {
   display: flex;
   flex-direction: column;
@@ -449,6 +545,18 @@ body {
 
 .window-header-drop-targets {
   --window-header-count-width: var(--window-header-full-count-width);
+}
+
+.drop-window-blocked .window-header-drop-count,
+[data-drop-muted] > .window-header-drop-count,
+[data-drop-muted] > .group\/tab-row {
+  opacity: 0.58;
+  filter: grayscale(0.75);
+}
+
+.window-header-drop-targets:has([data-blocked-hover]) {
+  background: rgba(239, 68, 68, 0.12);
+  box-shadow: inset 0 0 0 2px #ef4444;
 }
 
 .window-header-drop-target {
@@ -1241,6 +1349,75 @@ html:lang(ko)
     overflow: hidden;
     text-overflow: ellipsis;
     -webkit-line-clamp: unset;
+  }
+}
+
+/* Keep a selectable destination in view even in a short manager window. */
+@media (max-height: 575px) {
+  .command-palette-layout[data-destination-picker] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    --palette-input-size: min(1rem, max(16px, 5dvh));
+  }
+  [data-destination-picker] > * {
+    grid-column: 1 / -1;
+  }
+  [data-destination-picker] .command-palette-heading {
+    grid-area: 1 / 3;
+    padding: 4px 8px;
+  }
+  [data-destination-picker] .command-palette-heading h2,
+  [data-destination-picker] .command-palette-heading kbd,
+  [data-destination-picker] .command-palette-context,
+  [data-destination-picker] .command-palette-hints {
+    display: none;
+  }
+  [data-destination-picker] .command-palette-back {
+    grid-area: 1 / 1;
+    padding: 4px 8px;
+  }
+  [data-destination-picker] .command-palette-search {
+    grid-area: 1 / 2;
+    margin: 6px 0;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  [data-destination-picker] .command-palette-position {
+    gap: 6px;
+    padding: 0 12px 4px;
+  }
+  [data-destination-picker] .command-palette-position button {
+    padding: 3px 8px;
+  }
+  [data-destination-picker] [role='presentation'] {
+    padding: 4px 12px;
+  }
+  [data-destination-picker] .text-xs {
+    font-size: min(0.75rem, max(12px, 4dvh));
+    line-height: 1.35;
+  }
+  [data-destination-picker] .text-sm {
+    font-size: min(0.875rem, max(14px, 5dvh));
+    line-height: 1.35;
+  }
+}
+@media (max-height: 575px) and (max-width: 480px) {
+  [data-destination-picker] .command-palette-back span {
+    display: none;
+  }
+}
+
+/* Leave room for the pointer and the full warning at large text sizes. */
+@media (max-height: 480px) {
+  .drag-action-preview {
+    font-size: min(0.875rem, max(14px, 6dvh), max(12px, 6vw));
+    line-height: 1.4;
+    padding: min(0.5rem, 2dvh) min(0.75rem, 3vw);
+  }
+  .drag-action-preview .text-xs {
+    font-size: min(0.75rem, 0.9em);
+    line-height: 1.35;
   }
 }
 

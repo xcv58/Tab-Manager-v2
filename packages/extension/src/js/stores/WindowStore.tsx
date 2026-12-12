@@ -1653,11 +1653,14 @@ export default class WindowsStore {
     }
   }
 
-  createNewWindow = async (tabs: Tab[]): Promise<boolean> => {
+  createNewWindow = async (
+    tabs: Tab[],
+    inlineError = false,
+  ): Promise<boolean> => {
     if (!tabs.length) return false
     const hint = getNewWindowMoveHint(tabs)
     if (hint) {
-      this.store.shortcutStore.showMoveHint(hint)
+      if (!inlineError) this.store.shortcutStore.showMoveHint(hint)
       return false
     }
     try {
@@ -1668,9 +1671,10 @@ export default class WindowsStore {
       return true
     } catch (error) {
       log.warn('Could not move tabs to a new window', error)
-      this.store.shortcutStore.showMoveHint(
-        'Could not move tabs. Please try again.',
-      )
+      if (!inlineError)
+        this.store.shortcutStore.showMoveHint(
+          'Could not move tabs. Please try again.',
+        )
       return false
     }
   }

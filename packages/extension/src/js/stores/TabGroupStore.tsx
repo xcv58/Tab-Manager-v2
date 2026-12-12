@@ -2,6 +2,7 @@ import { makeAutoObservable } from 'mobx'
 import Store from 'stores'
 import { browser } from 'libs'
 import log from 'libs/log'
+import { GroupMembershipChangedError } from 'libs/tabMovePlan'
 import {
   groupTabsInBrowser,
   tabGroupsApi,
@@ -427,6 +428,7 @@ export default class GroupStore {
   moveGroup = async (
     groupId: number,
     moveProperties: chrome.tabGroups.MoveProperties,
+    expectedTabIds?: readonly number[],
   ): Promise<TabGroup | null> => {
     if (!this.canMoveGroups()) {
       return null
@@ -436,14 +438,27 @@ export default class GroupStore {
     }
     const previous = (await this.getGroup(groupId)) || this.getTabGroup(groupId)
     const collapsed = previous?.collapsed
-    const members =
-      process.env.TARGET_BROWSER === 'firefox'
-        ? (await browser.tabs.query({ groupId })).sort(
-            (a, b) => a.index - b.index,
-          )
-        : []
+    // A native move transfers the entire live group, including any tabs that
+    // joined while earlier blocks were moving. Verify the dragged set last.
+    const readMembers = async () => {
+      const tabs = await browser.tabs.query({ groupId })
+      if (expectedTabIds) {
+        const ids = new Set(tabs.map((tab) => tab.id))
+        if (
+          ids.size !== expectedTabIds.length ||
+          expectedTabIds.some((id) => !ids.has(id))
+        ) {
+          throw new GroupMembershipChangedError()
+        }
+      }
+      return tabs
+    }
+    const firefox = process.env.TARGET_BROWSER === 'firefox'
+    const members = firefox || expectedTabIds ? await readMembers() : []
+    if (firefox) members.sort((a, b) => a.index - b.index)
     const activeIndex = members.findIndex((tab) => tab.active)
     const deferActive =
+      firefox &&
       activeIndex >= 0 &&
       moveProperties.windowId != null &&
       moveProperties.windowId !== members[activeIndex].windowId &&
@@ -457,6 +472,7 @@ export default class GroupStore {
     }
     let updated: TabGroup | null = null
     try {
+      if (deferActive && expectedTabIds) await readMembers()
       updated = await tabGroupsApi.move(groupId, moveProperties)
     } finally {
       if (deferActive) {

@@ -105,6 +105,7 @@ const renderGroupRow = (
       dragging,
       dragSource,
       dropAt,
+      handleDrop: jest.fn(),
       movingWholeGroups: dragSource === 'group-header',
       wholeSelectedGroupIds: new Set([200]),
       getGroupEdgeMoveHint: jest.fn(),

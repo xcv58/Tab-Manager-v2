@@ -12,7 +12,7 @@ import { getUiColorTokens } from 'libs/uiColorTokens'
 
 export default observer((props: WinProps & { width: string }) => {
   const theme = useAppTheme()
-  const { userStore } = useStore()
+  const { userStore, dragStore } = useStore()
   const uiColors = getUiColorTokens(
     theme.mode === 'dark',
     userStore.uiPreset,
@@ -22,6 +22,7 @@ export default observer((props: WinProps & { width: string }) => {
   const { win, width } = props
   const { showTabs, visibleLength, lastFocused } = win
   const isClassicUi = userStore.uiPreset === 'classic'
+  const blocked = dragStore.dragging && Boolean(win.dropBlockedHint)
   const style: CSSProperties = {
     minWidth: `${userStore.tabWidth}rem`,
     width,
@@ -37,7 +38,9 @@ export default observer((props: WinProps & { width: string }) => {
       <div
         className={classNames('relative overflow-hidden border', {
           'rounded-t-lg': !isClassicUi,
+          'drop-window-blocked': blocked,
         })}
+        aria-disabled={blocked || undefined}
         style={{
           backgroundColor: uiColors.windowCardSurface,
           borderColor: isClassicUi

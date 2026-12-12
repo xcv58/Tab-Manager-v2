@@ -341,9 +341,9 @@ describe('ShortcutStore.stopCallback', () => {
 
 describe('ShortcutStore selected-tab moves', () => {
   const setup = () => {
-    const source = { id: 1, incognito: false }
+    const source = { id: 1, incognito: false, groupId: -1 }
     const win = { id: 7, canDrop: true, incognito: false }
-    const target = { id: 9, win }
+    const target = { id: 9, win, groupId: -1 }
     const store = {
       tabStore: { selection: new Map([[source.id, source]]) },
       focusStore: { focusedWindow: win, focusedTab: target },
@@ -373,6 +373,17 @@ describe('ShortcutStore selected-tab moves', () => {
         position,
       )
       expect(mocks.showMoveHint).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['beginning', 'end'] as const)(
+    'shows the reason when a move to the window %s fails after validation',
+    async (position) => {
+      const { shortcutStore, mocks } = setup()
+      const hint = 'The tabs in this group changed. Check your selection.'
+      mocks.moveSelectedTabsToWindowEdge.mockResolvedValueOnce(hint)
+      await shortcutStore.moveSelectedTabs(position)
+      expect(mocks.showMoveHint).toHaveBeenCalledWith(hint)
     },
   )
 

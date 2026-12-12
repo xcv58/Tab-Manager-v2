@@ -7,6 +7,7 @@ import ToolbarIndicator from './ToolbarIndicator'
 import { useStore } from 'components/hooks/useStore'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import SelectionToolbar from './SelectionToolbar'
+import DropNotification from './DropNotification'
 
 export default observer(() => {
   const theme = useAppTheme()
@@ -132,26 +133,40 @@ export default observer(() => {
       }}
     >
       <div
-        className="selection-toolbar corner-dock"
+        className="pointer-events-none"
         style={{
-          display: selectionVisible ? undefined : 'none',
+          display: selectionVisible ? 'flex' : 'none',
+          flexDirection: 'column',
           position: 'absolute',
           bottom: '100%',
           right: 0,
           width: '100%',
           maxWidth: '100vw',
           maxHeight: 'calc(100dvh - 100%)',
-          overflowY: 'auto',
-          boxSizing: 'border-box',
-          backgroundColor: uiColors.toolbarShellBackground,
-          borderTop: `1px solid ${uiColors.toolbarShellBorderColor}`,
-          borderLeft: `1px solid ${uiColors.toolbarShellBorderColor}`,
-          borderRight: 'none',
-          borderBottom: 'none',
-          borderTopLeftRadius: uiColors.toolbarShellBorderRadius,
+          // Give the warning a definite height budget without moving the
+          // workspace or intercepting clicks above the dock.
+          height: dragStore.dropFailure
+            ? 'calc(100dvh - 100% - min(3rem, 20dvh) - 8px)'
+            : undefined,
+          justifyContent: 'flex-end',
         }}
       >
-        <SelectionToolbar />
+        <DropNotification />
+        <div
+          className="selection-toolbar corner-dock pointer-events-auto flex min-h-0 flex-col"
+          style={{
+            overflowY: 'auto',
+            boxSizing: 'border-box',
+            backgroundColor: uiColors.toolbarShellBackground,
+            borderTop: `1px solid ${uiColors.toolbarShellBorderColor}`,
+            borderLeft: `1px solid ${uiColors.toolbarShellBorderColor}`,
+            borderRight: 'none',
+            borderBottom: 'none',
+            borderTopLeftRadius: uiColors.toolbarShellBorderRadius,
+          }}
+        >
+          <SelectionToolbar />
+        </div>
       </div>
       <div
         className="corner-dock flex items-stretch"

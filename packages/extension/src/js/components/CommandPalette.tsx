@@ -142,13 +142,8 @@ const PaletteDialog = observer(function PaletteDialog() {
       }}
     >
       <div
-        className="command-palette-layout"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          overflow: 'hidden',
-        }}
+        className="command-palette-layout flex min-h-0 flex-col overflow-hidden"
+        data-destination-picker={actionStore.choosingDestination || undefined}
         onKeyDown={(event) => {
           if (isImeKey(event.nativeEvent)) {
             escapeStartedHere.current = false
@@ -172,7 +167,7 @@ const PaletteDialog = observer(function PaletteDialog() {
           else actionStore.closePalette()
         }}
       >
-        <div className="flex items-center gap-2 px-4 pt-3 pb-2">
+        <div className="command-palette-heading flex items-center gap-2 px-4 pt-3 pb-2">
           <h2 id={titleId} className="flex-1 text-sm font-semibold">
             {title}
           </h2>
@@ -189,7 +184,7 @@ const PaletteDialog = observer(function PaletteDialog() {
           </ControlIconButton>
         </div>
         <div
-          className="flex items-center gap-2 mx-4 rounded-lg px-3 py-2"
+          className="command-palette-search flex items-center gap-2 mx-4 rounded-lg px-3 py-2"
           style={{ backgroundColor: theme.palette.action.hover }}
         >
           <SearchIcon fontSize={18} />
@@ -225,7 +220,7 @@ const PaletteDialog = observer(function PaletteDialog() {
               color: 'inherit',
               width: '100%',
               minWidth: 0,
-              fontSize: '1rem',
+              fontSize: 'var(--palette-input-size, 1rem)',
             }}
           />
         </div>
@@ -240,15 +235,17 @@ const PaletteDialog = observer(function PaletteDialog() {
         {choosingStep && (
           <button
             type="button"
-            className="flex items-center px-4 py-2 text-xs text-left"
+            className="command-palette-back flex items-center px-4 py-2 text-xs text-left"
+            aria-label={t('Back to commands')}
             onClick={actionStore.back}
             disabled={actionStore.busy}
           >
-            <KeyboardArrowLeftIcon fontSize={16} /> {t('Back to commands')}
+            <KeyboardArrowLeftIcon fontSize={16} />
+            <span>{t('Back to commands')}</span>
           </button>
         )}
         {actionStore.choosingDestination && (
-          <div className="flex items-center gap-2 px-4 pb-2 text-xs">
+          <div className="command-palette-position flex items-center gap-2 px-4 pb-2 text-xs">
             <span>{t('Window position')}</span>
             {(['beginning', 'end'] as const).map((edge) => (
               <button
@@ -423,7 +420,7 @@ const PaletteDialog = observer(function PaletteDialog() {
           </div>
         )}
         <div
-          className="flex items-center justify-between gap-2 border-t px-4 py-2 text-xs"
+          className="command-palette-hints flex items-center justify-between gap-2 border-t px-4 py-2 text-xs"
           style={{
             borderColor: theme.palette.divider,
             color: theme.palette.text.secondary,
