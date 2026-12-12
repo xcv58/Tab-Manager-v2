@@ -14,7 +14,7 @@ type DropPosition = 'before' | 'after' | 'into'
 
 export default observer((props: TabProps) => {
   const { tab } = props
-  const { dragStore } = useStore()
+  const { dragStore, tabStore } = useStore()
   const theme = useAppTheme()
   const dropRef = React.useRef<HTMLDivElement | null>(null)
   const [dropPosition, setDropPosition] = React.useState<DropPosition>('before')
@@ -43,7 +43,10 @@ export default observer((props: TabProps) => {
 
   const getDropPosition = (y: number | undefined): DropPosition | undefined => {
     if (y == null || !dropRef.current) return
-    const { top, height } = dropRef.current.getBoundingClientRect()
+    // An insertion line can change the wrapper's midpoint. Measure the same
+    // tab surface on hover and release, even as the indicator switches sides.
+    const { top, height } =
+      tab.getBoundingClientRect() ?? dropRef.current.getBoundingClientRect()
     const offset = y - top
     if (treeDropEnabled()) {
       if (offset < height / 4) return 'before'
@@ -91,10 +94,12 @@ export default observer((props: TabProps) => {
           label: t(before ? 'Before {group}' : 'After {group}', { group }),
         }
       }
-      return {
-        destination: 'tab',
-        groupId: tab.groupId,
-        label: t('Add to {group}', { group }),
+      if (dragStore.getSingleGroupId(tabStore.sources) !== tab.groupId) {
+        return {
+          destination: 'tab',
+          groupId: tab.groupId,
+          label: t('Add to {group}', { group }),
+        }
       }
     }
     return {

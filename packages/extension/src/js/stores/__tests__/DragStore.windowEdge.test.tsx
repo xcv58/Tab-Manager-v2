@@ -519,8 +519,9 @@ describe('DragStore window edge moves', () => {
     expect(dragStore.dropFailure).toBeUndefined()
   })
 
-  it('treats native Escape over a blocked destination as a cancellation', () => {
-    const { dragStore, tabStore } = setup([])
+  it('restores selection on Escape even if the search field regains focus after dragend', () => {
+    const selected = { ...tab(2, 1, 1), win: { getTabById: () => selected } }
+    const { dragStore, tabStore } = setup([selected])
     dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
     dragStore.setDropPreviewTarget({
       targetId: 'row',
@@ -528,9 +529,24 @@ describe('DragStore window edge moves', () => {
       blockedHint: 'Use a regular window',
     })
     dragStore.dragEnd()
+    document.body.dispatchEvent(new FocusEvent('blur'))
     window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
     expect(dragStore.dropFailure).toBeUndefined()
-    expect(tabStore.selection.size).toBe(0)
+    expect(Array.from(tabStore.selection.keys())).toEqual([2])
+  })
+
+  it('clears the pin warning once the last selected pin is unpinned', () => {
+    const { dragStore, tabStore } = setup([
+      { ...tab(1, 1, 0), pinned: true },
+      { ...tab(2, 1, 1), pinned: true },
+    ])
+    const hint = 'Unpin selected tabs before adding them to a group'
+    dragStore.reportDropFailure(hint)
+    tabStore.selection.get(1).pinned = false
+    expect(dragStore.dropFailure).toBe(hint)
+    tabStore.selection.get(2).pinned = false
+    expect(dragStore.dropFailure).toBeUndefined()
+    expect(tabStore.selection.size).toBe(2)
   })
 
   it('keeps selection until a tab-row move finishes and reports a browser rejection', async () => {

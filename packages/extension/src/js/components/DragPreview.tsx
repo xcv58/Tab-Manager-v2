@@ -49,9 +49,10 @@ export default observer(() => {
   }, [dragStore])
   const blocked = target?.targetId === targetId && !!target?.blockedHint
   const boundary = target?.targetId === targetId && dragStore.pinDropBoundary
-  const label = boundary
-    ? t(boundary.label)
-    : getDragPreviewLabel(count, targetId, target)
+  const label =
+    boundary && !boundary.split
+      ? t(boundary.label)
+      : getDragPreviewLabel(count, targetId, target)
   const { danger } = theme.palette
   return (
     <div
@@ -79,6 +80,9 @@ export default observer(() => {
       >
         {label}
       </span>
+      {boundary && boundary.split && (
+        <span className="block text-xs font-normal">{t(boundary.label)}</span>
+      )}
     </div>
   )
 })

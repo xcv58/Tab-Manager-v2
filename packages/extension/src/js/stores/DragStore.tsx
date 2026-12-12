@@ -21,6 +21,8 @@ export type DropSource =
 
 export type WindowEdge = 'beginning' | 'end'
 
+const unpinGroupHint = 'Unpin selected tabs before adding them to a group'
+
 export type DropPreviewTarget = {
   targetId: string | symbol
   destination: WindowEdge | 'new-window' | 'tree' | 'tab'
@@ -119,8 +121,15 @@ export default class DragStore {
     if (!this.dropError) return
     const { ids, hint } = this.dropError
     const { selection } = this.store.tabStore
-    if (selection.size === ids.length && ids.every((id) => selection.has(id)))
-      return hint
+    if (selection.size !== ids.length || !ids.every((id) => selection.has(id)))
+      return
+    // A tab's own Unpin action preserves the selection.
+    if (
+      hint === unpinGroupHint &&
+      !this.store.tabStore.sources.some((tab) => tab.pinned)
+    )
+      return
+    return hint
   }
 
   private restoreSelection = (previous: Tab[] | null) => {
@@ -339,7 +348,9 @@ export default class DragStore {
       const stop = () => controller.abort()
       window.addEventListener('pointerdown', stop, options)
       window.addEventListener('keydown', stop, options)
-      window.addEventListener('blur', stop, options)
+      // Search can regain focus when the toolbar remounts. Ignore blur
+      // events from its descendants while waiting for the native Escape.
+      window.addEventListener('blur', stop, { signal: controller.signal })
       window.addEventListener(
         'keyup',
         (event) => {
@@ -887,7 +898,7 @@ export default class DragStore {
     // Whole groups move beside the target. Their companion pins stay in
     // the pinned section and are never added to the target group.
     if (intent !== 'beside' && sources.some((tab) => tab.pinned)) {
-      return 'Unpin selected tabs before adding them to a group'
+      return unpinGroupHint
     }
     if (intent === 'join' && sources.every((tab) => tab.groupId === groupId)) {
       return 'Selected tabs are already in this group'
@@ -1037,7 +1048,7 @@ export default class DragStore {
         !this.isNoGroupId(options.targetGroupId) &&
         sources.some((tab) => tab.pinned)
       ) {
-        return 'Unpin selected tabs before adding them to a group'
+        return unpinGroupHint
       }
       if (
         options.source === 'group-destination' ||

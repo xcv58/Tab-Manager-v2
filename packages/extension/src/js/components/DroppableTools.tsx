@@ -61,6 +61,24 @@ export default observer(({ showSearchResultMenu }: Props) => {
     },
   })
   const { draggingTab, isOver, targetId } = dropProps
+  // Removing the alert during dragstart shifts the source out from under the
+  // pointer and Chrome cancels the drag. Give its space to the drop target
+  // until dragend, including any extra lines in a narrow popup.
+  const alertRef = React.useRef<HTMLDivElement>(null)
+  const [alertHeight, setAlertHeight] = React.useState(0)
+  const dragging = draggingTab || dragStore.dragging
+  React.useLayoutEffect(() => {
+    if (dragging) return
+    const alert = alertRef.current
+    if (!alert) {
+      setAlertHeight(0)
+      return
+    }
+    const measure = () => setAlertHeight(alert.getBoundingClientRect().height)
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [dragging, failure])
   const tintOpacity =
     isOver && !blockedHint
       ? highContrast
@@ -69,7 +87,7 @@ export default observer(({ showSearchResultMenu }: Props) => {
       : highContrast
         ? 0.08
         : 0.03
-  if (canMoveTabs && draggingTab) {
+  if (canMoveTabs && dragging) {
     const label = blockedHint
       ? t(blockedHint)
       : privateLabel || t('Drop to create a new window')
@@ -96,6 +114,7 @@ export default observer(({ showSearchResultMenu }: Props) => {
         aria-disabled={blockedHint ? true : undefined}
         className="flex items-center justify-center gap-2 h-12 px-3 text-sm font-medium shrink-0 z-10"
         style={{
+          height: alertHeight ? `calc(3rem + ${alertHeight}px)` : undefined,
           backgroundColor: colors.toolbarShellBackground,
           backgroundImage: blockedHint
             ? undefined
@@ -149,6 +168,7 @@ export default observer(({ showSearchResultMenu }: Props) => {
     <>
       {failure && (
         <div
+          ref={alertRef}
           className="flex min-h-12 shrink-0 items-center gap-2 px-3 text-sm"
           style={{ backgroundColor: colors.toolbarShellBackground }}
         >

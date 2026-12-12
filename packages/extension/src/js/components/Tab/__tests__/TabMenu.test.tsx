@@ -107,15 +107,14 @@ describe('TabMenu', () => {
     })
     render(<TabMenu tab={tab} />)
     fireEvent.click(screen.getByRole('button', { name: 'Tab actions' }))
+    const reason = 'Unpin selected tabs before adding them to a group'
+    expect(screen.getByText(reason)).toBeVisible()
     for (const position of ['before', 'after']) {
       const item = screen.getByTestId(
         `tab-menu-option-42-move-selected-${position}-this-tab`,
       )
       expect(item).toBeDisabled()
-      expect(item).toHaveAttribute(
-        'title',
-        'Unpin selected tabs before adding them to a group',
-      )
+      expect(item).toHaveAccessibleDescription(reason)
     }
   })
 

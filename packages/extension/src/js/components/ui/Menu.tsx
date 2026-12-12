@@ -269,7 +269,7 @@ export default function Menu({
 
 export interface MenuItemProps {
   children: React.ReactNode
-  title?: string
+  'aria-describedby'?: string
   onClick?: () => void
   disabled?: boolean
   'data-testid'?: string
@@ -281,7 +281,7 @@ export interface MenuItemProps {
 
 export function MenuItem({
   children,
-  title,
+  'aria-describedby': ariaDescribedBy,
   onClick,
   disabled,
   'data-testid': testId,
@@ -294,7 +294,7 @@ export function MenuItem({
   return (
     <button
       role="menuitem"
-      title={title}
+      aria-describedby={ariaDescribedBy}
       type="button"
       tabIndex={-1}
       data-testid={testId}

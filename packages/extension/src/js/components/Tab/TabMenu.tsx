@@ -40,6 +40,7 @@ export default observer(
     const { tab } = props
     const menu = useActionMenu(props.menuKey || `tab-${tab.id}`, tab)
     const { win, pinned } = tab
+    const moveHintId = React.useId()
     const duplicatedTabCount = menu.open ? tab.duplicatedTabCount : 0
     const sameDomainTabs = menu.open ? tab.sameDomainTabs : null
     const selectedCount = menu.open ? tabStore.selection.size : 0
@@ -198,9 +199,17 @@ export default observer(
                   <MenuSection>
                     {t('Move {scope} here', { scope: moveScope })}
                   </MenuSection>
+                  {moveHint && (
+                    <div
+                      id={moveHintId}
+                      className="max-w-xs px-4 pb-1 text-xs whitespace-normal"
+                    >
+                      {t(moveHint)}
+                    </div>
+                  )}
                   <MenuItem
                     disabled={moveDisabled}
-                    title={moveHint ? t(moveHint) : undefined}
+                    aria-describedby={moveHint ? moveHintId : undefined}
                     onClick={() => void actionStore.moveToTab(tab, true)}
                     aria-label={t('Move {scope} before this tab', {
                       scope: moveScope,
@@ -214,7 +223,7 @@ export default observer(
                   </MenuItem>
                   <MenuItem
                     disabled={moveDisabled}
-                    title={moveHint ? t(moveHint) : undefined}
+                    aria-describedby={moveHint ? moveHintId : undefined}
                     onClick={() => void actionStore.moveToTab(tab, false)}
                     aria-label={t('Move {scope} after this tab', {
                       scope: moveScope,
