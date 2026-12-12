@@ -70,7 +70,7 @@ it('waits for the private tab ID before classifying the manager and its toolbar 
   await expect(getManagerSearchContext(undefined, 10)).resolves.toBe('regular')
 })
 
-it('allows an unclassified regular tab to offer explicit recovery', async () => {
+it('requires a regular launch marker before restoring searches in a manager tab', async () => {
   const manager = {
     id: 9,
     url: mockManagerURL,

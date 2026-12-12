@@ -90,7 +90,7 @@ export const getManagerSearchContext = async (
         undefined,
         await getSourceWindow(windowId),
       )
-      // A toolbar popup is not the legacy tab, so only that tab offers to reopen.
+      // A toolbar popup can restore searches only from a known regular window.
       if (origin === 'regular') return 'regular'
     }
   } catch {
