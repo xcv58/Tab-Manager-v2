@@ -519,7 +519,7 @@ describe('DragStore window edge moves', () => {
     expect(dragStore.dropFailure).toBeUndefined()
   })
 
-  it('restores selection on Escape even if the search field regains focus after dragend', () => {
+  it('restores selection on Escape across focus changes and modifier releases', () => {
     const selected = { ...tab(2, 1, 1), win: { getTabById: () => selected } }
     const { dragStore, tabStore } = setup([selected])
     dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
@@ -530,9 +530,29 @@ describe('DragStore window edge moves', () => {
     })
     dragStore.dragEnd()
     document.body.dispatchEvent(new FocusEvent('blur'))
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', repeat: true }),
+    )
     window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
     expect(dragStore.dropFailure).toBeUndefined()
     expect(Array.from(tabStore.selection.keys())).toEqual([2])
+  })
+
+  it('does not treat a later Escape press as cancellation of a rejected drop', () => {
+    const { dragStore, tabStore } = setup([])
+    dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)
+    dragStore.setDropPreviewTarget({
+      targetId: 'row',
+      destination: 'tab',
+      blockedHint: 'Use a regular window',
+    })
+    dragStore.dragEnd()
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape' }))
+    expect(dragStore.dropFailure).toBe('Use a regular window')
+    expect(Array.from(tabStore.selection.keys())).toEqual([1])
   })
 
   it('clears the pin warning once the last selected pin is unpinned', () => {

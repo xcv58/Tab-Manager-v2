@@ -230,6 +230,9 @@ test.describe('The Extension page should', () => {
 
     const badge = page.getByTestId('drag-action-preview')
     const originalViewport = page.viewportSize()
+    const originalFontSize = await page.evaluate(
+      () => document.documentElement.style.fontSize,
+    )
     const dispatchDrag = async (
       type: 'dragstart' | 'dragover' | 'dragend',
       testId?: string,
@@ -334,8 +337,42 @@ test.describe('The Extension page should', () => {
       await expect(badge).toHaveCount(0)
       await dispatchDrag('dragstart', sourceTestId)
       await expect(badge).toHaveText('1 tab')
+
+      await page.setViewportSize({ width: 800, height: 600 })
+      await dispatchDrag(
+        'dragover',
+        `window-header-drop-beginning-${state.blockedWindowId}`,
+      )
+      await expect(badge).toHaveText('Cannot move tabs to this window')
+      await dispatchDrag('dragend', sourceTestId)
+      const alert = page.getByRole('alert')
+      await expect(alert).toContainText('Cannot move tabs to this window')
+      // Like the font setting, change the root size without a viewport resize.
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '32px'
+      })
+      await expect(page.locator('.selection-palette-list')).toBeVisible()
+      await page
+        .getByRole('button', { name: 'Try again' })
+        .click({ trial: true })
+      await page
+        .getByRole('button', { name: 'Dismiss', exact: true })
+        .click({ trial: true })
+      const header = await page.locator('.search-header').boundingBox()
+      const warning = await alert.boundingBox()
+      const summary = await page.locator('.search-header p').boundingBox()
+      expect(summary.y).toBeGreaterThanOrEqual(warning.y + warning.height)
+
+      await dispatchDrag('dragstart', sourceTestId)
+      const target = await page
+        .getByTestId('new-window-drop-target')
+        .boundingBox()
+      expect(target.y + target.height).toBeCloseTo(header.y + header.height, 0)
     } finally {
       await dispatchDrag('dragend')
+      await page.evaluate((size) => {
+        document.documentElement.style.fontSize = size
+      }, originalFontSize)
       if (originalViewport) {
         await page.setViewportSize(originalViewport)
       }

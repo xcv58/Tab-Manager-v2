@@ -134,13 +134,16 @@ export default observer(() => {
       <div
         className="selection-toolbar corner-dock"
         style={{
-          display: selectionVisible ? undefined : 'none',
+          display: selectionVisible ? 'flex' : 'none',
+          flexDirection: 'column',
           position: 'absolute',
           bottom: '100%',
           right: 0,
           width: '100%',
           maxWidth: '100vw',
-          maxHeight: 'calc(100dvh - 100%)',
+          maxHeight: dragStore.dropFailure
+            ? 'calc(100vh - 100% - var(--drop-alert-bottom, 0px) - 3rem)'
+            : 'calc(100dvh - 100%)',
           overflowY: 'auto',
           boxSizing: 'border-box',
           backgroundColor: uiColors.toolbarShellBackground,

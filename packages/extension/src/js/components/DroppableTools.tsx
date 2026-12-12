@@ -74,10 +74,24 @@ export default observer(({ showSearchResultMenu }: Props) => {
       setAlertHeight(0)
       return
     }
-    const measure = () => setAlertHeight(alert.getBoundingClientRect().height)
+    // The fixed summary and selection panel also need to clear any notice
+    // above the alert. The drag target replaces only the alert itself.
+    const workspace = alert.closest('main')
+    const measure = () => {
+      const { height, bottom } = alert.getBoundingClientRect()
+      setAlertHeight(height)
+      workspace?.style.setProperty('--drop-alert-bottom', `${bottom}px`)
+    }
     measure()
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(alert)
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+      workspace?.style.removeProperty('--drop-alert-bottom')
+    }
   }, [dragging, failure])
   const tintOpacity =
     isOver && !blockedHint
@@ -194,12 +208,17 @@ export default observer(({ showSearchResultMenu }: Props) => {
           </div>
           {failure !== mixedHint && (
             <button
-              className="shrink-0 font-medium underline"
-              style={{ color: colors.primaryText }}
+              className="shrink-0 font-medium underline disabled:cursor-not-allowed"
+              disabled={actionStore.busy}
+              style={{
+                color: actionStore.busy ? colors.mutedText : colors.primaryText,
+              }}
               onClick={() => {
-                dragStore.dismissDropFailure()
                 actionStore.openPalette()
+                if (!actionStore.paletteOpen) return
                 actionStore.chooseAnotherMoveDestination()
+                if (actionStore.choosingDestination)
+                  dragStore.dismissDropFailure()
               }}
             >
               {t('Try again')}

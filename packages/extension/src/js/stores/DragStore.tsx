@@ -347,13 +347,24 @@ export default class DragStore {
       const options = { capture: true, signal: controller.signal }
       const stop = () => controller.abort()
       window.addEventListener('pointerdown', stop, options)
-      window.addEventListener('keydown', stop, options)
+      window.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key !== 'Escape' || !event.repeat) stop()
+        },
+        options,
+      )
       // Search can regain focus when the toolbar remounts. Ignore blur
       // events from its descendants while waiting for the native Escape.
       window.addEventListener('blur', stop, { signal: controller.signal })
       window.addEventListener(
         'keyup',
         (event) => {
+          // Modifiers held during the drag can be released before Escape.
+          if (
+            ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(event.key)
+          )
+            return
           stop()
           if (event.key === 'Escape' && this.dropFailure === blockedHint) {
             this.dismissDropFailure()

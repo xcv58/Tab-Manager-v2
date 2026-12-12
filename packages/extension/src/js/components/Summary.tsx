@@ -47,6 +47,7 @@ export default observer(() => {
       style={{
         color: uiColors.mutedText,
         position: isSafari ? 'absolute' : undefined,
+        top: isSafari ? undefined : 'var(--drop-alert-bottom, 0px)',
       }}
     >
       <Title {...{ title }} />
