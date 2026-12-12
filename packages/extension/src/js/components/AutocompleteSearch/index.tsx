@@ -26,7 +26,7 @@ import { openURL } from 'libs'
 import { getChromeTabGroupColor } from 'libs/chromeTabGroupColors'
 import { filterCommandOptions, type CommandOption } from './filterOptions'
 import { useCombobox } from 'components/ui/Combobox'
-import { FixedSizeList } from 'react-window'
+import { FixedSizeList, type ListChildComponentProps } from 'react-window'
 import { useAppTheme } from 'libs/appTheme'
 import {
   getSearchMatchMode,
@@ -446,15 +446,7 @@ export const getAutocompleteListHeight = ({
 
 // Keep the virtual row component stable when its highlight or overlay changes.
 // Remounting it would destroy an open search-result context menu.
-const SearchResultRow = ({
-  index,
-  style,
-  data,
-}: {
-  index: number
-  style: React.CSSProperties
-  data: any
-}) => {
+const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
   const { actionStore } = useStore()
   const option = data.options[index]
   // A search menu outlives the row only when a rename is about to re-filter it.
@@ -514,6 +506,61 @@ const SearchResultRow = ({
     </li>
   )
 }
+
+type SearchRowElement = React.ReactElement<
+  ListChildComponentProps<{
+    options: SearchOption[]
+    menuIndex: number
+    tabHeight: number
+  }>
+>
+
+// react-window normally unmounts everything outside its overscan range.
+// Keep one extra row in the same keyed array so the browser retains the
+// actual focused control or menu anchor as the visible range changes.
+const SearchResultList = React.forwardRef<
+  HTMLUListElement,
+  { children: SearchRowElement[] }
+>(function SearchResultList({ children, ...props }, ref) {
+  const [focusedKey, setFocusedKey] = useState<string>()
+  const first = children[0]
+  const data = first?.props.data
+  const options = data?.options
+  const focusedIndex = useMemo(
+    () =>
+      focusedKey && options
+        ? options.findIndex((item) => getResultKey(item) === focusedKey)
+        : -1,
+    [focusedKey, options],
+  )
+  const index = data && data.menuIndex >= 0 ? data.menuIndex : focusedIndex
+  let rows = children
+  if (first && data && index >= 0) {
+    const before = index < first.props.index
+    if (before || index > children[children.length - 1].props.index) {
+      const { style } = first.props
+      const retained = React.cloneElement(first, {
+        key: getResultKey(data.options[index]),
+        index,
+        style: { ...style, top: index * data.tabHeight },
+      })
+      rows = before ? [retained, ...children] : [...children, retained]
+    }
+  }
+  return (
+    <ul
+      {...props}
+      ref={ref}
+      onFocus={(event) => {
+        const row = event.target.closest<HTMLElement>('[data-result-key]')
+        setFocusedKey(row?.dataset.resultKey)
+      }}
+      onBlur={() => setFocusedKey(undefined)}
+    >
+      {rows}
+    </ul>
+  )
+})
 
 const AutocompleteSearch = observer((props: Props) => {
   const {
@@ -751,6 +798,13 @@ const AutocompleteSearch = observer((props: Props) => {
   const rootProps = getRootProps()
   const listboxProps = getListboxProps()
 
+  const menuTab = actionStore.menu?.searchTab
+  const menuIndex = menuTab ? filteredOptions.indexOf(menuTab) : -1
+  useLayoutEffect(() => {
+    // The menu owns focus, so the combobox cannot reveal its opener for us.
+    if (menuIndex >= 0) listRef.current?.scrollToItem(menuIndex)
+  }, [listRef, menuIndex, rowViewportHeight])
+
   // The Safari alert moves the search field without resizing it.
   const safariError = isSafari && safariState.error
   useLayoutEffect(() => {
@@ -955,8 +1009,11 @@ const AutocompleteSearch = observer((props: Props) => {
             if (
               actionStore.menu?.searchTab &&
               event.currentTarget.contains(event.target as Node)
-            )
+            ) {
+              // Dismissing by scrolling should let the opener scroll away.
+              searchInputRef.current?.focus({ preventScroll: true })
               actionStore.closeMenu()
+            }
           }}
           style={{
             position: 'absolute',
@@ -994,6 +1051,8 @@ const AutocompleteSearch = observer((props: Props) => {
               ref={listRef}
               itemData={{
                 options: filteredOptions,
+                menuIndex,
+                tabHeight,
                 highlightedIndex,
                 getItemProps,
                 isCommand,
@@ -1013,7 +1072,7 @@ const AutocompleteSearch = observer((props: Props) => {
               }}
               height={rowViewportHeight}
               width="100%"
-              innerElementType="ul"
+              innerElementType={SearchResultList}
               itemSize={tabHeight}
               overscanCount={5}
               itemCount={itemCount}

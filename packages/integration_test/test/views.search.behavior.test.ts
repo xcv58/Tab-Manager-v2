@@ -892,7 +892,12 @@ test.describe('The Extension page should', () => {
     const rows = list.getByRole('option')
     await expect(rows).toHaveCount(19)
     await expect(rows.last()).toBeInViewport({ ratio: 1 })
-    return { input, list, rows }
+    // Positional locators change identity as the virtual list scrolls.
+    const resultAt = async (index: number) => {
+      const key = await rows.nth(index).getAttribute('data-result-key')
+      return list.locator(`[data-result-key="${key}"]`)
+    }
+    return { input, list, rows, resultAt }
   }
 
   test('scroll to the last full-view result after shrinking the window at 6px', async () => {
@@ -936,11 +941,9 @@ test.describe('The Extension page should', () => {
   })
 
   test('keep keyboard focus on a result when the window shrinks', async () => {
-    const { list, rows } = await openScrollResults()
-    const lastKey = await rows.last().getAttribute('data-result-key')
-    const last = list.locator(`[data-result-key="${lastKey}"]`)
-    const previous = rows.nth(17)
-    const previousKey = await previous.getAttribute('data-result-key')
+    const { list, resultAt } = await openScrollResults()
+    const last = await resultAt(18)
+    const previous = await resultAt(17)
     await previous.focus()
     await page.keyboard.press('ArrowDown')
     await expect(last).toBeFocused()
@@ -951,12 +954,94 @@ test.describe('The Extension page should', () => {
       await expect(last).toBeInViewport({ ratio: 1 })
       await expect(last).toBeFocused()
       await page.keyboard.press('ArrowUp')
-      await expect(
-        list.locator(`[data-result-key="${previousKey}"]`),
-      ).toBeFocused()
+      await expect(previous).toBeFocused()
     } finally {
       await page.setViewportSize(viewport)
     }
+  })
+
+  test('activate the highlighted result after scrolling away and back', async () => {
+    const { list, resultAt } = await openScrollResults()
+    const first = await resultAt(0)
+    const second = await resultAt(1)
+    const last = await resultAt(18)
+    const tabId = Number(
+      (await second.getAttribute('data-result-key'))!.slice('tab-'.length),
+    )
+    const opener = first.getByTestId(/^search-tab-row-/)
+    const viewport = page.viewportSize()!
+    try {
+      await page.setViewportSize({ ...viewport, height: 360 })
+      await opener.click({ button: 'right' })
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(opener).toBeFocused()
+      await list.hover()
+      await page.mouse.wheel(0, 600)
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(first).not.toBeInViewport()
+      await expect(opener).toBeFocused()
+      await page.mouse.wheel(0, -600)
+      await expect(first).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('ArrowDown')
+      await expect(second).toBeFocused()
+      await expect(second).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expect
+        .poll(() =>
+          page.evaluate(
+            async (id) => (await chrome.tabs.get(id)).active,
+            tabId,
+          ),
+        )
+        .toBe(true)
+    } finally {
+      await page.setViewportSize(viewport)
+    }
+  })
+
+  test('keep Close focused and close the intended tab after resizing', async () => {
+    const { rows, resultAt } = await openScrollResults()
+    const last = await resultAt(18)
+    const close = last.getByRole('button', { name: 'Close', exact: true })
+    await close.focus()
+    await expect(close).toBeFocused()
+    const viewport = page.viewportSize()!
+    try {
+      await page.setViewportSize({ ...viewport, height: 360 })
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(close).toBeFocused()
+    } finally {
+      await page.setViewportSize(viewport)
+    }
+    await expect(close).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(last).not.toBeAttached()
+    await expect(rows).toHaveCount(18)
+  })
+
+  test('keep the selected search menu action and its opener when resizing', async () => {
+    const { resultAt } = await openScrollResults()
+    const last = await resultAt(18)
+    await last.press('Shift+F10')
+    const menu = page.getByRole('menu')
+    const copy = menu.getByRole('menuitem', { name: 'Copy URL', exact: true })
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(copy).toBeFocused()
+    const viewport = page.viewportSize()!
+    try {
+      await page.setViewportSize({ ...viewport, height: 360 })
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(copy).toBeInViewport({ ratio: 1 })
+      await expect(copy).toBeFocused()
+    } finally {
+      await page.setViewportSize(viewport)
+    }
+    await expect(copy).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(last).toBeFocused()
   })
 
   test('keep the bottom of Clear search clickable at the smallest lite popup font', async () => {
