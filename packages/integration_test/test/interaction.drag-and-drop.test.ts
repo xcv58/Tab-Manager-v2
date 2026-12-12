@@ -372,6 +372,12 @@ test.describe('The Extension page should', () => {
       await expect.poll(() => list.boundingBox()).toEqual(listBefore)
       const notification = page.getByTestId('drop-notification')
       const toolbar = page.locator('.selection-toolbar')
+      const search = page.locator('.search-header')
+      await expect(notification).not.toContainText('1 tab selected')
+      await expect(toolbar.locator('.selection-toolbar-count')).toHaveText(
+        '1 selected',
+      )
+      await expect(search).toContainText('1 tab selected')
       const expectAboveToolbar = async () => {
         const box = await notification.boundingBox()
         expect(box.y).toBeGreaterThanOrEqual(0)
@@ -391,7 +397,6 @@ test.describe('The Extension page should', () => {
         .click({ trial: true })
       await expectAboveToolbar()
       // The search summary stays attached to the header when a notice appears.
-      const search = page.locator('.search-header')
       const summaryOffset = () =>
         search.evaluate(
           (node) =>

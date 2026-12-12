@@ -280,21 +280,16 @@ body {
   gap: 10px;
 }
 
-.drop-notification-meta {
+.drop-notification-retry {
+  align-self: flex-end;
   font-size: 0.875em;
   line-height: 1.4;
   margin-top: 7px;
-  gap: 8px;
 }
 
 @media (max-height: 480px) {
   .drop-notification {
     padding-block: 8px;
-  }
-
-  /* The selection count is also shown on the toolbar. */
-  .drop-notification-meta:has(button) > span {
-    display: none;
   }
 }
 
@@ -319,7 +314,8 @@ body {
     align-content: safe center;
   }
 
-  .drop-notification-meta {
+  .drop-notification-retry {
+    align-self: center;
     margin-top: 0;
     max-width: 60%;
   }
