@@ -96,8 +96,6 @@ describe('WinList', () => {
     const computedStyleSpy = jest
       .spyOn(window, 'getComputedStyle')
       .mockReturnValue({
-        getPropertyValue: (key: string) =>
-          key === '--drop-alert-height' ? '42px' : '',
         paddingLeft: '0',
         paddingRight: '0',
         paddingTop: '0',
@@ -150,7 +148,7 @@ describe('WinList', () => {
     )
 
     expect(updateViewport).toHaveBeenCalledTimes(1)
-    expect(updateViewport).toHaveBeenLastCalledWith(420, 0, 42)
+    expect(updateViewport).toHaveBeenLastCalledWith(420, 0)
     expect(updateScroll).toHaveBeenCalledTimes(1)
     expect(updateScroll).toHaveBeenLastCalledWith(0, 0)
 
@@ -161,7 +159,7 @@ describe('WinList', () => {
     )
 
     expect(updateViewport).toHaveBeenCalledTimes(2)
-    expect(updateViewport).toHaveBeenLastCalledWith(420, 0, 42)
+    expect(updateViewport).toHaveBeenLastCalledWith(420, 0)
     expect(updateScroll).toHaveBeenCalledTimes(2)
     expect(updateScroll).toHaveBeenLastCalledWith(0, 0)
 
@@ -172,7 +170,7 @@ describe('WinList', () => {
     )
 
     expect(updateViewport).toHaveBeenCalledTimes(3)
-    expect(updateViewport).toHaveBeenLastCalledWith(420, 0, 42)
+    expect(updateViewport).toHaveBeenLastCalledWith(420, 0)
     expect(updateScroll).toHaveBeenCalledTimes(3)
     expect(updateScroll).toHaveBeenLastCalledWith(0, 0)
 
@@ -189,7 +187,6 @@ describe('WinList', () => {
     const computedStyleSpy = jest
       .spyOn(window, 'getComputedStyle')
       .mockReturnValue({
-        getPropertyValue: () => '',
         paddingLeft: '0',
         paddingRight: '0',
         paddingTop: '0',
@@ -355,7 +352,6 @@ describe('WinList', () => {
     const computedStyleSpy = jest
       .spyOn(window, 'getComputedStyle')
       .mockReturnValue({
-        getPropertyValue: () => '',
         paddingLeft: '0',
         paddingRight: '0',
         paddingTop: '0',

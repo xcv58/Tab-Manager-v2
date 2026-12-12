@@ -1,4 +1,3 @@
-import { isSafari } from 'libs/browserCapabilities'
 import React, { useEffect } from 'react'
 import classNames from 'classnames'
 import { observer } from 'mobx-react-lite'
@@ -39,15 +38,13 @@ export default observer(() => {
   return (
     <p
       className={classNames(
-        'fixed top-0 left-0 z-10 flex items-center justify-center w-full p-0 text-sm leading-none whitespace-nowrap border-none pointer-events-none select-none',
+        'absolute top-0 left-0 z-10 flex items-center justify-center w-full p-0 text-sm leading-none whitespace-nowrap border-none pointer-events-none select-none',
         {
           'opacity-50': typing,
         },
       )}
       style={{
         color: uiColors.mutedText,
-        position: isSafari ? 'absolute' : undefined,
-        top: isSafari ? undefined : 'var(--drop-alert-bottom, 0px)',
       }}
     >
       <span className="truncate">

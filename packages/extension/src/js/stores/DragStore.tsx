@@ -8,6 +8,8 @@ import {
   getTabInsertIndex,
   getTabInsertIndices,
   getTabMoveDestinationHint,
+  GroupMembershipChangedError,
+  mixedDropHint,
   planTabMove,
 } from 'libs/tabMovePlan'
 
@@ -136,6 +138,11 @@ export default class DragStore {
     if (!this.dropError) return
     const { ids, hint } = this.dropError
     if (!this.matchesDropSelection(ids)) return
+    if (
+      hint === mixedDropHint &&
+      !getNewWindowMoveHint(this.store.tabStore.sources)
+    )
+      return
     // A tab's own Unpin action preserves the selection.
     if (
       hint === unpinGroupHint &&
@@ -579,13 +586,17 @@ export default class DragStore {
         ? remaining.findIndex((tab) => tab.id === next.id)
         : -1
       if (block.kind === 'group') {
-        await this.store.tabGroupStore.moveGroup(block.groupId, {
-          windowId,
-          index:
-            nextIndex === -1
-              ? -1
-              : getTabInsertIndex(remaining, { pinned: false }, nextIndex),
-        })
+        await this.store.tabGroupStore.moveGroup(
+          block.groupId,
+          {
+            windowId,
+            index:
+              nextIndex === -1
+                ? -1
+                : getTabInsertIndex(remaining, { pinned: false }, nextIndex),
+          },
+          Array.from(blockIds),
+        )
       } else {
         await this.store.windowStore.moveTabs(block.tabs, windowId, nextIndex)
       }
@@ -1194,10 +1205,14 @@ export default class DragStore {
                 index,
               )
             : index
-        await this.store.tabGroupStore.moveGroup(sourceGroupId, {
-          windowId,
-          index: groupIndex,
-        })
+        await this.store.tabGroupStore.moveGroup(
+          sourceGroupId,
+          {
+            windowId,
+            index: groupIndex,
+          },
+          sourceTabIds,
+        )
         movedByGroupApi = true
       }
       if (!movedByGroupApi) {
@@ -1321,6 +1336,9 @@ export default class DragStore {
         this.store.tabStore.selection.delete(source.id)
       this.store.windowStore.markLayoutDirtyIfNeeded('drag-drop')
     } catch (error) {
+      if (error instanceof GroupMembershipChangedError) {
+        return 'The tabs in this group changed. Check your selection.'
+      }
       log.error('DragStore.drop failed', {
         error,
       })

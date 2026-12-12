@@ -1,3 +1,4 @@
+import { GroupMembershipChangedError, mixedDropHint } from 'libs/tabMovePlan'
 import DragStore from 'stores/DragStore'
 import TabStore from 'stores/TabStore'
 
@@ -135,6 +136,34 @@ const setup = (sources: any[], targetTabs: any[] = []) => {
 }
 
 describe('DragStore window edge moves', () => {
+  it('keeps the selection when a group changes during the move', async () => {
+    const { dragStore, tabStore, tabGroupStore, windowStore } = setup(
+      [tab(1, 1, 0, 10), tab(2, 1, 1, 10)],
+      [tab(9, 7, 0)],
+    )
+    tabGroupStore.moveGroup.mockRejectedValueOnce(
+      new GroupMembershipChangedError(),
+    )
+    await dragStore.handleDrop(
+      dragStore.moveSelectedTabsToWindowEdge(7, 'beginning'),
+    )
+    expect(dragStore.dropFailure).toBe(
+      'The tabs in this group changed. Check your selection.',
+    )
+    expect(Array.from(tabStore.selection.keys())).toEqual([1, 2])
+    expect(windowStore.resume).toHaveBeenCalled()
+  })
+
+  it('clears the privacy warning when the only private tab closes', () => {
+    const tabs = [tab(1, 7, 0), { ...tab(2, 8, 0), incognito: true }]
+    const { dragStore, tabStore } = setup(tabs, [tabs[0]])
+    dragStore.reportDropFailure(mixedDropHint)
+    expect(dragStore.dropFailure).toBe(mixedDropHint)
+    tabStore.selection.delete(2)
+    expect(dragStore.dropFailure).toBeUndefined()
+    expect(tabStore.selection.has(1)).toBe(true)
+  })
+
   it('places a whole group after all destination pins when dropped on the first pin', async () => {
     const pins = [0, 1].map((index) => ({
       ...tab(7 + index, 7, index),
@@ -148,10 +177,14 @@ describe('DragStore window edge moves', () => {
       { ...pins[0], win: destination } as any,
       true,
     )
-    expect(tabGroupStore.moveGroup).toHaveBeenCalledWith(10, {
-      windowId: 7,
-      index: 2,
-    })
+    expect(tabGroupStore.moveGroup).toHaveBeenCalledWith(
+      10,
+      {
+        windowId: 7,
+        index: 2,
+      },
+      [1, 2],
+    )
   })
 
   it('allows pins beside a group with a whole selected group, but never inside it', () => {
@@ -637,10 +670,14 @@ describe('DragStore window edge moves', () => {
 
       await dragStore.moveSelectedTabsToWindowEdge(7, position)
 
-      expect(tabGroupStore.moveGroup).toHaveBeenCalledWith(10, {
-        windowId: 7,
-        index,
-      })
+      expect(tabGroupStore.moveGroup).toHaveBeenCalledWith(
+        10,
+        {
+          windowId: 7,
+          index,
+        },
+        [1, 2],
+      )
       expect(tabGroupStore.ungroupTabs).not.toHaveBeenCalled()
       expect(windowStore.moveTabs).not.toHaveBeenCalled()
     },

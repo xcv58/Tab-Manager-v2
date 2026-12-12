@@ -225,26 +225,6 @@ describe('WindowStore layout policy', () => {
     expect(windowStore.rawVisibleColumn).toBe(1)
   })
 
-  it('resizes the scroll area without spending a pending relayout on a drop warning', () => {
-    const windowStore = createWindowStore()
-    windowStore.updateViewport(600, 800)
-    setVisibleLengths(windowStore, [10, 10])
-    windowStore.repackLayout('manual')
-    setVisibleLengths(windowStore, [3, 3])
-    windowStore.markLayoutDirtyIfNeeded('group-toggle', 1)
-
-    for (const inset of [42, 84, 0]) {
-      windowStore.updateViewport(600 - inset, 800, inset)
-      expect(windowStore.height).toBe(600 - inset)
-      expect(windowStore.layoutDirty).toBe(true)
-      expect(windowStore.columnLayout).toEqual([[1], [2]])
-    }
-
-    windowStore.updateViewport(650 - 42, 800, 42)
-    expect(windowStore.layoutDirty).toBe(false)
-    expect(windowStore.columnLayout).toEqual([[1, 2]])
-  })
-
   it('repackLayout runs immediately on resize and clears dirty state', () => {
     const windowStore = createWindowStore()
     windowStore.height = 600

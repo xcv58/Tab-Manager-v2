@@ -180,25 +180,23 @@ export default observer(() => {
         <PopupView />
       ) : (
         <>
-          <div className="shrink-0">
-            {!isPopup &&
-              searchStore.searchContext === 'unclassified' &&
-              userStore.loaded &&
-              userStore.preserveSearch && (
-                <div className="flex shrink-0 flex-wrap items-baseline gap-x-2 px-3 pb-1 pt-4 text-sm">
-                  <span role="status">
-                    {t('Saved searches are off in this view.')}
-                  </span>
-                  <a
-                    className="font-semibold underline"
-                    href={managerURLForOrigin(false)}
-                  >
-                    {t('Reopen with saved searches')}
-                  </a>
-                </div>
-              )}
-            <DroppableTools showSearchResultMenu={showSearchResultMenu} />
-          </div>
+          {!isPopup &&
+            searchStore.searchContext === 'unclassified' &&
+            userStore.loaded &&
+            userStore.preserveSearch && (
+              <div className="flex shrink-0 flex-wrap items-baseline gap-x-2 px-3 pb-1 pt-4 text-sm">
+                <span role="status">
+                  {t('Saved searches are off in this view.')}
+                </span>
+                <a
+                  className="font-semibold underline"
+                  href={managerURLForOrigin(false)}
+                >
+                  {t('Reopen with saved searches')}
+                </a>
+              </div>
+            )}
+          <DroppableTools showSearchResultMenu={showSearchResultMenu} />
           <WinList />
           <Toolbar />
           <DragLayer />

@@ -137,9 +137,7 @@ export default observer(() => {
       parseFloat(styles.paddingBottom || '0')
     const width = Math.max(scrollbarRef.current.clientWidth - paddingX, 0)
     const height = Math.max(scrollbarRef.current.clientHeight - paddingY, 0)
-    const alertHeight =
-      parseFloat(styles.getPropertyValue('--drop-alert-height')) || 0
-    windowStore.updateViewport(height, width, alertHeight)
+    windowStore.updateViewport(height, width)
     windowStore.updateScroll(
       scrollbarRef.current.scrollTop,
       scrollbarRef.current.scrollLeft,

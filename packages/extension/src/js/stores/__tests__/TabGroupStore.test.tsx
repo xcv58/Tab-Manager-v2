@@ -1,3 +1,4 @@
+import { GroupMembershipChangedError } from 'libs/tabMovePlan'
 import TabGroupStore from 'stores/TabGroupStore'
 import { browser } from 'libs'
 
@@ -573,6 +574,36 @@ describe('TabGroupStore', () => {
       index: 1,
     })
     expect(result?.id).toBe(42)
+  })
+
+  it.each([
+    { change: 'added', members: [10, 11, 12] },
+    { change: 'removed', members: [10] },
+    { change: 'replaced', members: [10, 12] },
+  ])(
+    'blocks a whole-group drag when a member is $change',
+    async ({ members }) => {
+      ;(browser as any).tabs.query = jest
+        .fn()
+        .mockResolvedValue(members.map((id) => ({ id })))
+      await expect(
+        groupStore().moveGroup(42, { windowId: 2, index: 1 }, [10, 11]),
+      ).rejects.toBeInstanceOf(GroupMembershipChangedError)
+      expect((browser as any).tabs.query).toHaveBeenCalledWith({ groupId: 42 })
+      expect((browser as any).tabGroups.move).not.toHaveBeenCalled()
+    },
+  )
+
+  it('allows a whole-group drag after its members are reordered', async () => {
+    ;(browser as any).tabs.query = jest
+      .fn()
+      .mockResolvedValue([{ id: 11 }, { id: 10 }])
+    const destination = { windowId: 2, index: 1 }
+    await groupStore().moveGroup(42, destination, [10, 11])
+    expect((browser as any).tabGroups.move).toHaveBeenCalledWith(
+      42,
+      destination,
+    )
   })
 
   it('moves a Firefox group active member last and restores the original member order', async () => {

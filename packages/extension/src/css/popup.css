@@ -260,6 +260,53 @@ body {
   opacity: 1;
 }
 
+.drop-notification {
+  width: max(100%, 340px);
+  font-size: min(1rem, 6vw);
+  max-width: calc(100vw - 16px);
+  max-height: 55dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  margin: 0 8px 8px 0;
+  padding: 12px 8px 12px 12px;
+  gap: 10px;
+}
+
+.drop-notification-meta {
+  font-size: 0.875em;
+  line-height: 1.4;
+  margin-top: 7px;
+  gap: 8px;
+}
+
+.new-window-drop-target {
+  container-type: inline-size;
+}
+
+.drop-target-compact {
+  display: none;
+}
+
+/* Keep the target at the same height as the search bar during a drag. */
+@container (max-width: 40rem) {
+  .drop-target-label,
+  .drop-target-count {
+    display: none;
+  }
+
+  .drop-target-compact {
+    display: block;
+    font-size: min(0.875rem, 8cqw);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .new-window-drop-target[aria-disabled] .drop-target-compact {
+    font-size: min(0.875rem, 5cqw);
+  }
+}
+
 .selection-toolbar-content {
   display: flex;
   flex-direction: column;

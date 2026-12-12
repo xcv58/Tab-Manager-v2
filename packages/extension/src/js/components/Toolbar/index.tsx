@@ -7,6 +7,7 @@ import ToolbarIndicator from './ToolbarIndicator'
 import { useStore } from 'components/hooks/useStore'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import SelectionToolbar from './SelectionToolbar'
+import DropNotification from './DropNotification'
 
 export default observer(() => {
   const theme = useAppTheme()
@@ -132,7 +133,7 @@ export default observer(() => {
       }}
     >
       <div
-        className="selection-toolbar corner-dock"
+        className="pointer-events-none"
         style={{
           display: selectionVisible ? 'flex' : 'none',
           flexDirection: 'column',
@@ -142,19 +143,26 @@ export default observer(() => {
           width: '100%',
           maxWidth: '100vw',
           maxHeight: dragStore.dropFailure
-            ? 'calc(100vh - 100% - var(--drop-alert-bottom, 0px) - 3rem)'
+            ? 'calc(100dvh - 100% - 3rem - 8px)'
             : 'calc(100dvh - 100%)',
-          overflowY: 'auto',
-          boxSizing: 'border-box',
-          backgroundColor: uiColors.toolbarShellBackground,
-          borderTop: `1px solid ${uiColors.toolbarShellBorderColor}`,
-          borderLeft: `1px solid ${uiColors.toolbarShellBorderColor}`,
-          borderRight: 'none',
-          borderBottom: 'none',
-          borderTopLeftRadius: uiColors.toolbarShellBorderRadius,
         }}
       >
-        <SelectionToolbar />
+        <DropNotification />
+        <div
+          className="selection-toolbar corner-dock pointer-events-auto flex min-h-0 flex-col"
+          style={{
+            overflowY: 'auto',
+            boxSizing: 'border-box',
+            backgroundColor: uiColors.toolbarShellBackground,
+            borderTop: `1px solid ${uiColors.toolbarShellBorderColor}`,
+            borderLeft: `1px solid ${uiColors.toolbarShellBorderColor}`,
+            borderRight: 'none',
+            borderBottom: 'none',
+            borderTopLeftRadius: uiColors.toolbarShellBorderRadius,
+          }}
+        >
+          <SelectionToolbar />
+        </div>
       </div>
       <div
         className="corner-dock flex items-stretch"

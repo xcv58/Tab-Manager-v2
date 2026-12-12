@@ -339,6 +339,8 @@ test.describe('The Extension page should', () => {
       await expect(badge).toHaveText('1 tab')
 
       await page.setViewportSize({ width: 800, height: 600 })
+      const list = page.getByTestId('window-list-scroll-container')
+      const listBefore = await list.boundingBox()
       await dispatchDrag(
         'dragover',
         `window-header-drop-beginning-${state.blockedWindowId}`,
@@ -347,6 +349,15 @@ test.describe('The Extension page should', () => {
       await dispatchDrag('dragend', sourceTestId)
       const alert = page.getByRole('alert')
       await expect(alert).toContainText('Cannot move tabs to this window')
+      await expect.poll(() => list.boundingBox()).toEqual(listBefore)
+      const notification = page.getByTestId('drop-notification')
+      const toolbar = page.locator('.selection-toolbar')
+      const expectAboveToolbar = async () => {
+        const box = await notification.boundingBox()
+        expect(box.y).toBeGreaterThanOrEqual(0)
+        expect(box.y + box.height).toBeLessThan((await toolbar.boundingBox()).y)
+      }
+      await expectAboveToolbar()
       // Like the font setting, change the root size without a viewport resize.
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '32px'
@@ -358,7 +369,8 @@ test.describe('The Extension page should', () => {
       await page
         .getByRole('button', { name: 'Dismiss', exact: true })
         .click({ trial: true })
-      // A notice above the alert can change its position without resizing it.
+      await expectAboveToolbar()
+      // The search summary stays attached to the header when a notice appears.
       const search = page.locator('.search-header')
       const summaryOffset = () =>
         search.evaluate(
@@ -382,6 +394,7 @@ test.describe('The Extension page should', () => {
       await page
         .getByRole('button', { name: 'Dismiss', exact: true })
         .click({ trial: true })
+      await expectAboveToolbar()
       const warning = await alert.boundingBox()
       expect((await retry.boundingBox()).y).toBeGreaterThanOrEqual(
         warning.y + warning.height,
@@ -393,6 +406,7 @@ test.describe('The Extension page should', () => {
       const header = await search.boundingBox()
 
       await dispatchDrag('dragstart', sourceTestId)
+      await expect(notification).toBeHidden()
       const target = await page
         .getByTestId('new-window-drop-target')
         .boundingBox()
@@ -447,7 +461,9 @@ test.describe('The Extension page should', () => {
     expect(screenshot).toMatchSnapshot(matchImageSnapshotOptions)
     const droppableTool = page.getByTestId('new-window-drop-target')
     await expect(droppableTool).toBeVisible()
-    await expect(droppableTool).toHaveText('Drop to create a new window')
+    await expect(droppableTool).toHaveAccessibleName(
+      'Drop to create a new window',
+    )
     expect(await droppableTool.screenshot()).toMatchSnapshot(
       matchImageSnapshotOptions,
     )

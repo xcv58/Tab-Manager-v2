@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { observable, runInAction } from 'mobx'
 import { withActionStore } from '__testutils__/actionStore'
 import { StoreContext } from 'components/hooks/useStore'
+import DropNotification from '../Toolbar/DropNotification'
 import DroppableTools from '../DroppableTools'
 
 jest.mock('react-dnd', () => ({
@@ -11,60 +12,30 @@ jest.mock('react-dnd', () => ({
 jest.mock('../Tools', () => () => <input aria-label="Search" />)
 jest.mock('../CloseButton', () => () => null)
 
-it('reserves the wrapped alert height through an immediate retry drag', () => {
-  const dragStore = observable({
-    dragging: false,
-    dropFailure: 'Unpin selected tabs before adding them to a group',
-    dismissDropFailure: jest.fn(),
-    wholeSelectedGroupIds: new Set(),
-  })
+it('keeps the full new-window instruction accessible with a compact group label', () => {
   const store = withActionStore({
-    dragStore,
+    dragStore: { dragging: true, wholeSelectedGroupIds: new Set([42]) },
     userStore: { uiPreset: 'modern' },
     tabStore: {
-      sources: [{ pinned: true }],
-      selection: new Map([[1, { id: 1 }]]),
+      sources: [{ id: 1 }, { id: 2 }],
+      selection: new Map([
+        [1, { id: 1 }],
+        [2, { id: 2 }],
+      ]),
     },
   })
   render(
     <StoreContext.Provider value={store as any}>
-      <main>
-        <DroppableTools showSearchResultMenu />
-      </main>
+      <DroppableTools showSearchResultMenu />
     </StoreContext.Provider>,
   )
-  jest
-    .spyOn(screen.getByRole('alert').parentElement!, 'getBoundingClientRect')
-    .mockReturnValue({ height: 64, bottom: 100 } as DOMRect)
-  act(() => {
-    window.dispatchEvent(new Event('resize'))
-  })
-  const workspace = screen.getByRole('main')
-  expect(workspace.style.getPropertyValue('--drop-alert-bottom')).toBe('100px')
-  act(() => {
-    runInAction(() => {
-      dragStore.dragging = true
-      dragStore.dropFailure = ''
-    })
-  })
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  expect(workspace.style.getPropertyValue('--drop-alert-bottom')).toBe('')
-  expect(workspace.style.getPropertyValue('--drop-alert-height')).toBe('64px')
-  expect(screen.getByTestId('new-window-drop-target').style.height).toContain(
-    '64px',
+  expect(screen.getByTestId('new-window-drop-target')).toHaveAccessibleName(
+    'Drop to create a new window',
   )
-  act(() => {
-    runInAction(() => {
-      dragStore.dragging = false
-    })
-  })
-  act(() => {
-    runInAction(() => {
-      dragStore.dragging = true
-    })
-  })
-  expect(screen.getByTestId('new-window-drop-target').style.height).toBe('')
-  expect(workspace.style.getPropertyValue('--drop-alert-height')).toBe('')
+  expect(screen.getByText('New window')).toBeInTheDocument()
+  expect(screen.getByTestId('drag-selection-count')).toHaveTextContent(
+    '1 group · 2 tabs',
+  )
 })
 
 it('keeps search focused when a pending drop fails while typing', () => {
@@ -80,6 +51,7 @@ it('keeps search focused when a pending drop fails while typing', () => {
   render(
     <StoreContext.Provider value={store as any}>
       <DroppableTools showSearchResultMenu />
+      <DropNotification />
     </StoreContext.Provider>,
   )
   const search = screen.getByRole('textbox')
@@ -110,6 +82,7 @@ it('keeps the warning until retry can open the destination picker', () => {
   render(
     <StoreContext.Provider value={store}>
       <DroppableTools showSearchResultMenu />
+      <DropNotification />
     </StoreContext.Provider>,
   )
   const retry = screen.getByRole('button', { name: 'Try again' })

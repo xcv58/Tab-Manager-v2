@@ -1,5 +1,9 @@
 type MoveTab = { id: number; pinned?: boolean }
 
+export class GroupMembershipChangedError extends Error {}
+
+export const mixedDropHint = 'Move regular and private tabs separately.'
+
 export const getTabMoveDestinationHint = (
   destination: { canDrop?: boolean; incognito?: boolean },
   sources: Iterable<{ incognito?: boolean }>,
