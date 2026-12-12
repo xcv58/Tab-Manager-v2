@@ -238,9 +238,12 @@ for (const malformed of [
   'missing chapter seek',
   'early chapter seek',
   'late chapter seek',
-  'homepage',
-])
-  test(`invalid ${malformed} metadata leaves all existing public assets untouched`, (t) => {
+  null,
+]) {
+  const description = malformed
+    ? `invalid ${malformed} metadata leaves all existing public assets untouched`
+    : 'valid promo chapters sync media without requiring or rewriting homepage chapters'
+  test(description, (t) => {
     const f = fixture(t)
     // Use the real catalogue so the script reaches its final metadata preflight.
     const { SAMPLE_SITES } = captureSites
@@ -291,9 +294,20 @@ for (const malformed of [
       'approved poster',
     )
     const homepage = f.write('docs/index.html', 'approved homepage')
+    // The fixture videos are plain text. Stub poster extraction in the child only.
+    const posterStub = f.write(
+      'poster-stub.cjs',
+      `require('node:child_process').execFileSync = (command, args) => {
+        require('node:assert/strict').equal(command, 'ffmpeg')
+        require('node:fs').writeFileSync(args.at(-1), 'new poster')
+      }
+      require('node:module').syncBuiltinESMExports()`,
+    )
     const result = spawnSync(
       process.execPath,
       [
+        '--require',
+        posterStub,
         fileURLToPath(
           new URL('./sync-public-capture-media.mjs', import.meta.url),
         ),
@@ -303,14 +317,16 @@ for (const malformed of [
         encoding: 'utf8',
       },
     )
-    assert.notEqual(result.status, 0)
-    assert.match(
-      result.stderr,
-      malformed === 'homepage'
-        ? /Website chapter buttons do not match/
-        : /Invalid promo chapters/,
-    )
-    assert.equal(readFileSync(publicPath, 'utf8'), 'approved public video')
-    assert.equal(readFileSync(poster, 'utf8'), 'approved poster')
+    if (malformed) {
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /Invalid promo chapters/)
+      assert.equal(readFileSync(publicPath, 'utf8'), 'approved public video')
+      assert.equal(readFileSync(poster, 'utf8'), 'approved poster')
+    } else {
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(readFileSync(publicPath, 'utf8'), 'assembled promo')
+      assert.equal(readFileSync(poster, 'utf8'), 'new poster')
+    }
     assert.equal(readFileSync(homepage, 'utf8'), 'approved homepage')
   })
+}

@@ -93,7 +93,6 @@
       <link rel="stylesheet" href="assets/vendor/glightbox/glightbox.min.css" />
       <style>
         .fade-in,
-        .gallery-grid.fade-in .screenshot-frame,
         .fade-in .versus-card,
         .fade-in .feature-card,
         .fade-in .faq-item {
@@ -101,8 +100,7 @@
           transform: none !important;
         }
 
-        #video-tour [data-vjs-player],
-        #video-tour .video-tour-copy {
+        .scale-demo-grid [data-vjs-player] {
           display: none;
         }
       </style>
@@ -276,10 +274,6 @@
               <p class="hero-subtitle">
                 See every tab across every window in one searchable workspace.
               </p>
-              <p class="hero-benefit">
-                Find the page you need, organize tabs together, and clear out
-                duplicates without switching between windows.
-              </p>
               <p class="hero-note">
                 Free and open source. Your tab data stays in your browser.
               </p>
@@ -357,90 +351,155 @@
                 Safari requires macOS 14 or later.
                 <a href="support/#safari">Setup and supported features</a>.
               </p>
-              <p class="hero-note">
-                Using a phone? Try the demo, or
-                <a href="support/#install">check browser support</a>
-                before installing.
-              </p>
             </div>
+            <section id="video-tour" aria-label="Tab Manager v2 introduction">
+              <div class="intro-frame">
+                <a
+                  class="intro-start"
+                  href="assets/videos/tab-manager-v2-intro.mp4"
+                >
+                  <img
+                    src="assets/images/tab-manager-v2-intro-poster.webp"
+                    width="1440"
+                    height="810"
+                    alt=""
+                  />
+                  <span class="intro-play">
+                    <svg
+                      width="20"
+                      height="20"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      fill="currentColor"
+                    >
+                      <path
+                        d="M5 4Q5 2 7 3L21 11Q23 12 21 13L7 21Q5 22 5 20Z"
+                      />
+                    </svg>
+                    Watch the intro <span>0:34</span>
+                  </span>
+                </a>
+                <video
+                  hidden
+                  controls
+                  muted
+                  loop
+                  playsinline
+                  preload="none"
+                  aria-label="Tab Manager v2 introduction"
+                >
+                  <track
+                    kind="captions"
+                    src="assets/tracks/tab-manager-v2-intro.vtt"
+                    srclang="en"
+                    label="English"
+                  />
+                </video>
+              </div>
+              <div class="intro-meta">
+                <p class="hero-note" data-i18n-html="media.browserNote">
+                  Shown in Chrome.
+                  <a href="support/#browser-features"
+                    >See which features are available in each browser.</a
+                  >
+                </p>
 
-            <a
-              class="hero-frame screenshot-variant glightbox"
-              href="assets/images/release-candidates/webp/01-overview-groups-light.webp"
-              aria-label="Open Tab Manager v2 overview screenshot"
-              data-gallery="screenshots"
-              data-title="Cross-window overview"
-              data-light-href="assets/images/release-candidates/webp/01-overview-groups-light.webp"
-              data-dark-href="assets/images/release-candidates/webp/01-overview-groups-dark.webp"
-              data-light-src="assets/images/release-candidates/webp/01-overview-groups-light.webp"
-              data-dark-src="assets/images/release-candidates/webp/01-overview-groups-dark.webp"
-              data-light-srcset="assets/images/release-candidates/webp/01-overview-groups-light-small.webp 640w, assets/images/release-candidates/webp/01-overview-groups-light.webp 1280w"
-              data-dark-srcset="assets/images/release-candidates/webp/01-overview-groups-dark-small.webp 640w, assets/images/release-candidates/webp/01-overview-groups-dark.webp 1280w"
-              data-light-title="Cross-window overview"
-              data-dark-title="Cross-window overview"
-              data-light-alt="Overview screenshot in light theme with grouped tabs across multiple windows"
-              data-dark-alt="Overview screenshot in dark theme with grouped tabs across multiple windows"
-            >
-              <img
-                src="assets/images/release-candidates/webp/01-overview-groups-light.webp"
-                srcset="
-                  assets/images/release-candidates/webp/01-overview-groups-light-small.webp  640w,
-                  assets/images/release-candidates/webp/01-overview-groups-light.webp       1280w
-                "
-                sizes="(max-width: 1120px) 100vw, 1120px"
-                width="1280"
-                height="800"
-                alt="Overview screenshot in light theme with grouped tabs across multiple windows"
-                decoding="async"
-                fetchpriority="high"
-              />
-            </a>
-            <script>
-              {
-                const theme = document.documentElement.dataset.theme
-                const dark =
-                  theme === 'dark' ||
-                  (theme === 'system' &&
-                    window.matchMedia('(prefers-color-scheme: dark)').matches)
-                if (dark) {
-                  const frame = document.currentScript.previousElementSibling
-                  const image = frame.querySelector('img')
-                  frame.dataset.screenshotTheme = 'dark'
-                  frame.href = frame.dataset.darkHref
-                  frame.dataset.title = frame.dataset.darkTitle
-                  image.srcset = frame.dataset.darkSrcset
-                  image.src = frame.dataset.darkSrc
-                  image.alt = frame.dataset.darkAlt
-                }
-              }
-            </script>
+                <p class="intro-error hero-note" role="status" hidden>
+                  Video unavailable. Try again or
+                  <a href="assets/videos/tab-manager-v2-intro.mp4"
+                    >open the MP4 directly.</a
+                  >
+                </p>
+                <div class="intro-controls" hidden>
+                  <button type="button" class="intro-playback">
+                    <span
+                      ><svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 4L20 12 6 20Z" /></svg
+                      >Play</span
+                    >
+                    <span hidden
+                      ><svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M8 4V20 M16 4V20" /></svg
+                      >Pause</span
+                    >
+                  </button>
+                  <button type="button" class="intro-sound">
+                    <span
+                      ><svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M11 4L6 9H3V15H6L11 20Z M16 9L22 15M22 9L16 15"
+                        /></svg
+                      >Unmute</span
+                    >
+                    <span hidden
+                      ><svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M11 4L6 9H3V15H6L11 20Z M15 8Q19 12 15 16 M18 5Q25 12 18 19"
+                        /></svg
+                      >Mute</span
+                    >
+                  </button>
+                </div>
+              </div>
+            </section>
           </div>
+        </section>
 
-          <p class="hero-note" data-i18n-html="media.browserNote">
-            Shown in Chrome.
-            <a href="support/#browser-features"
-              >See which features are available in each browser.</a
-            >
-          </p>
-          <div class="gallery-toolbar fade-in">
-            <div class="gallery-toolbar-copy-wrap">
-              <span class="gallery-toolbar-label">Screenshots</span>
-              <span class="gallery-toolbar-separator" aria-hidden="true"></span>
-              <span class="gallery-toolbar-copy"
-                >Preview light and dark screenshots.</span
-              >
-            </div>
+        <section id="screenshots" aria-labelledby="screenshots-title">
+          <div class="gallery-toolbar">
+            <h2 id="screenshots-title">Screenshots</h2>
             <div
               class="screenshot-theme-switch"
-              role="group"
+              role="radiogroup"
               aria-label="Screenshot Theme Toggle"
             >
               <button
                 id="screenshot-btn-light"
                 class="screenshot-theme-btn"
                 type="button"
+                role="radio"
                 data-screenshot-theme="light"
-                aria-pressed="false"
+                aria-checked="false"
                 title="Show light screenshots"
               >
                 <svg
@@ -469,8 +528,9 @@
                 id="screenshot-btn-dark"
                 class="screenshot-theme-btn"
                 type="button"
+                role="radio"
                 data-screenshot-theme="dark"
-                aria-pressed="false"
+                aria-checked="false"
                 title="Show dark screenshots"
               >
                 <svg
@@ -499,9 +559,44 @@
             ></div>
           </div>
 
-          <div class="gallery-grid fade-in">
+          <div class="gallery-stage">
             <a
               class="screenshot-frame screenshot-variant glightbox"
+              data-thumb-label="Overview"
+              href="assets/images/release-candidates/webp/01-overview-groups-light.webp"
+              aria-label="Open Tab Manager v2 overview screenshot"
+              data-gallery="screenshots"
+              data-title="Cross-window overview"
+              data-light-href="assets/images/release-candidates/webp/01-overview-groups-light.webp"
+              data-dark-href="assets/images/release-candidates/webp/01-overview-groups-dark.webp"
+              data-light-src="assets/images/release-candidates/webp/01-overview-groups-light-small.webp"
+              data-dark-src="assets/images/release-candidates/webp/01-overview-groups-dark-small.webp"
+              data-light-srcset="assets/images/release-candidates/webp/01-overview-groups-light-small.webp 640w, assets/images/release-candidates/webp/01-overview-groups-light.webp 1280w"
+              data-dark-srcset="assets/images/release-candidates/webp/01-overview-groups-dark-small.webp 640w, assets/images/release-candidates/webp/01-overview-groups-dark.webp 1280w"
+              data-light-title="Cross-window overview"
+              data-dark-title="Cross-window overview"
+              data-light-alt="Overview screenshot in light theme with grouped tabs across multiple windows"
+              data-dark-alt="Overview screenshot in dark theme with grouped tabs across multiple windows"
+            >
+              <img
+                src="assets/images/release-candidates/webp/01-overview-groups-light-small.webp"
+                srcset="
+                  assets/images/release-candidates/webp/01-overview-groups-light-small.webp  640w,
+                  assets/images/release-candidates/webp/01-overview-groups-light.webp       1280w
+                "
+                sizes="(max-width: 1000px) 100vw, 1000px"
+                width="1280"
+                height="800"
+                alt="Overview screenshot in light theme with grouped tabs across multiple windows"
+                decoding="async"
+                loading="lazy"
+              />
+              <span class="screenshot-caption">Cross-window overview</span></a
+            >
+
+            <a
+              class="screenshot-frame screenshot-variant glightbox"
+              data-thumb-label="Groups"
               href="assets/images/release-candidates/webp/02-group-editing-light.webp"
               aria-label="Open tab group editing screenshot"
               data-gallery="screenshots"
@@ -523,7 +618,7 @@
                   assets/images/release-candidates/webp/02-group-editing-light-small.webp  640w,
                   assets/images/release-candidates/webp/02-group-editing-light.webp       1280w
                 "
-                sizes="(max-width: 768px) 100vw, 50vw"
+                sizes="(max-width: 1000px) 100vw, 1000px"
                 width="1280"
                 height="800"
                 alt="Tab group editing screenshot in light theme"
@@ -537,6 +632,7 @@
             </a>
             <a
               class="screenshot-frame screenshot-variant glightbox"
+              data-thumb-label="Search"
               href="assets/images/release-candidates/webp/03-search-groups-light.webp"
               aria-label="Open search with tab groups screenshot"
               data-gallery="screenshots"
@@ -558,7 +654,7 @@
                   assets/images/release-candidates/webp/03-search-groups-light-small.webp  640w,
                   assets/images/release-candidates/webp/03-search-groups-light.webp       1280w
                 "
-                sizes="(max-width: 768px) 100vw, 50vw"
+                sizes="(max-width: 1000px) 100vw, 1000px"
                 width="1280"
                 height="800"
                 alt="Search across grouped tabs in light theme"
@@ -571,6 +667,7 @@
             </a>
             <a
               class="screenshot-frame screenshot-variant glightbox"
+              data-thumb-label="Duplicates"
               href="assets/images/release-candidates/webp/04-duplicate-cleanup-light.webp"
               aria-label="Open duplicate cleanup screenshot"
               data-gallery="screenshots"
@@ -592,7 +689,7 @@
                   assets/images/release-candidates/webp/04-duplicate-cleanup-light-small.webp  640w,
                   assets/images/release-candidates/webp/04-duplicate-cleanup-light.webp       1280w
                 "
-                sizes="(max-width: 768px) 100vw, 50vw"
+                sizes="(max-width: 1000px) 100vw, 1000px"
                 width="1280"
                 height="800"
                 alt="Duplicate tab cleanup screenshot in light theme"
@@ -605,6 +702,7 @@
             </a>
             <a
               class="screenshot-frame screenshot-variant glightbox"
+              data-thumb-label="Shortcuts"
               href="assets/images/release-candidates/webp/05-keyboard-shortcuts-light.webp"
               aria-label="Open keyboard shortcuts screenshot"
               data-gallery="screenshots"
@@ -626,7 +724,7 @@
                   assets/images/release-candidates/webp/05-keyboard-shortcuts-light-small.webp  640w,
                   assets/images/release-candidates/webp/05-keyboard-shortcuts-light.webp       1280w
                 "
-                sizes="(max-width: 768px) 100vw, 50vw"
+                sizes="(max-width: 1000px) 100vw, 1000px"
                 width="1280"
                 height="800"
                 alt="Keyboard shortcuts screenshot in light theme"
@@ -639,6 +737,7 @@
             </a>
             <a
               class="screenshot-frame screenshot-variant glightbox"
+              data-thumb-label="Focus"
               href="assets/images/release-candidates/webp/06-grouped-tabs-focus-light.webp"
               aria-label="Open grouped tabs support screenshot"
               data-gallery="screenshots"
@@ -660,7 +759,7 @@
                   assets/images/release-candidates/webp/06-grouped-tabs-focus-light-small.webp  640w,
                   assets/images/release-candidates/webp/06-grouped-tabs-focus-light.webp       1280w
                 "
-                sizes="(max-width: 768px) 100vw, 50vw"
+                sizes="(max-width: 1000px) 100vw, 1000px"
                 width="1280"
                 height="800"
                 alt="Grouped tabs support screenshot in light theme"
@@ -674,6 +773,7 @@
             </a>
             <a
               class="screenshot-frame screenshot-variant glightbox"
+              data-thumb-label="Settings"
               href="assets/images/release-candidates/webp/07-settings-light.webp"
               aria-label="Open settings screenshot"
               data-gallery="screenshots"
@@ -695,7 +795,7 @@
                   assets/images/release-candidates/webp/07-settings-light-small.webp  640w,
                   assets/images/release-candidates/webp/07-settings-light.webp       1280w
                 "
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 50vw"
+                sizes="(max-width: 1000px) 100vw, 1000px"
                 width="1280"
                 height="800"
                 alt="Settings screenshot in light theme"
@@ -708,6 +808,7 @@
             </a>
             <a
               class="screenshot-frame screenshot-variant glightbox"
+              data-thumb-label="Commands"
               href="assets/images/release-candidates/webp/08-command-palette-light.webp"
               aria-label="Open command palette screenshot"
               data-gallery="screenshots"
@@ -729,7 +830,7 @@
                   assets/images/release-candidates/webp/08-command-palette-light-small.webp  640w,
                   assets/images/release-candidates/webp/08-command-palette-light.webp       1280w
                 "
-                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 50vw"
+                sizes="(max-width: 1000px) 100vw, 1000px"
                 width="1280"
                 height="800"
                 alt="Command palette screenshot in light theme"
@@ -739,136 +840,65 @@
               <span class="screenshot-caption">Type what you want to do.</span>
             </a>
           </div>
+
+          <div class="gallery-navigation" hidden>
+            <div class="gallery-info">
+              <p
+                class="gallery-title"
+                aria-live="polite"
+                aria-atomic="true"
+              ></p>
+              <div class="gallery-pager">
+                <button
+                  type="button"
+                  class="gallery-prev"
+                  aria-label="Previous screenshot"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M14.5 6L8.5 12 14.5 18" />
+                  </svg>
+                </button>
+                <span></span>
+                <button
+                  type="button"
+                  class="gallery-next"
+                  aria-label="Next screenshot"
+                >
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M9.5 6L15.5 12 9.5 18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div
+              class="gallery-thumbnails"
+              role="group"
+              aria-labelledby="screenshots-title"
+            ></div>
+          </div>
         </section>
 
-        <section class="section section-divider" id="video-tour">
-          <div class="section-heading">
-            <span class="eyebrow">See It In Motion</span>
-            <h2>Watch Tab Manager v2 in action.</h2>
-            <p>
-              Search, clean up, organize, and customize tabs in one quick
-              walkthrough, then see how it handles a crowded workspace.
-            </p>
-          </div>
-
-          <div class="video-tour-layout">
-            <div class="video-tour-frame">
-              <div data-vjs-player>
-                <video
-                  id="promo-video-player"
-                  class="promo-video video-js vjs-big-play-centered"
-                  controls
-                  hidden
-                  preload="none"
-                  playsinline
-                  data-poster="assets/images/tab-manager-v2-feature-promo-poster.png"
-                  data-src="assets/videos/tab-manager-v2-feature-promo.mp4"
-                >
-                  <track
-                    kind="chapters"
-                    data-src="assets/tracks/tab-manager-v2-feature-promo.vtt"
-                    srclang="en"
-                    label="Scenes"
-                    default
-                  />
-                  <p class="vjs-no-js">
-                    Your browser does not support embedded videos. You can
-                    download the promo video directly instead.
-                  </p>
-                </video>
-              </div>
-              <a
-                class="video-fallback"
-                href="assets/videos/tab-manager-v2-feature-promo.mp4"
-                >Watch the promo video</a
-              >
-            </div>
-
-            <div class="video-tour-copy">
-              <p class="video-tour-label">Jump To A Scene</p>
-              <ul class="video-tour-list">
-                <li>
-                  <button
-                    class="video-tour-chapter"
-                    type="button"
-                    disabled
-                    data-video-seek="2.44"
-                  >
-                    <span class="video-tour-chapter-time">00:02</span>
-                    <span class="video-tour-chapter-copy"
-                      >Find tabs across windows fast.</span
-                    >
-                  </button>
-                </li>
-                <li>
-                  <button
-                    class="video-tour-chapter"
-                    type="button"
-                    disabled
-                    data-video-seek="8.08"
-                  >
-                    <span class="video-tour-chapter-time">00:08</span>
-                    <span class="video-tour-chapter-copy"
-                      >Clear duplicates before they pile up.</span
-                    >
-                  </button>
-                </li>
-                <li>
-                  <button
-                    class="video-tour-chapter"
-                    type="button"
-                    disabled
-                    data-video-seek="14.68"
-                  >
-                    <span class="video-tour-chapter-time">00:14</span>
-                    <span class="video-tour-chapter-copy"
-                      >Rename and organize groups.</span
-                    >
-                  </button>
-                </li>
-                <li>
-                  <button
-                    class="video-tour-chapter"
-                    type="button"
-                    disabled
-                    data-video-seek="21.28"
-                  >
-                    <span class="video-tour-chapter-time">00:21</span>
-                    <span class="video-tour-chapter-copy"
-                      >Stay oriented in large workspaces.</span
-                    >
-                  </button>
-                </li>
-                <li>
-                  <button
-                    class="video-tour-chapter"
-                    type="button"
-                    disabled
-                    data-video-seek="26.76"
-                  >
-                    <span class="video-tour-chapter-time">00:26</span>
-                    <span class="video-tour-chapter-copy"
-                      >Copy several links at once.</span
-                    >
-                  </button>
-                </li>
-                <li>
-                  <button
-                    class="video-tour-chapter"
-                    type="button"
-                    disabled
-                    data-video-seek="32.08"
-                  >
-                    <span class="video-tour-chapter-time">00:32</span>
-                    <span class="video-tour-chapter-copy"
-                      >Customize the view.</span
-                    >
-                  </button>
-                </li>
-              </ul>
-            </div>
-          </div>
-
+        <section class="additional-videos">
           <div class="scale-demo-grid">
             <div class="scale-demo-layout">
               <details class="scale-demo-disclosure">

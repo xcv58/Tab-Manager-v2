@@ -89,21 +89,6 @@ if (
   )
 )
   throw new Error('Invalid promo chapters')
-const homepagePath = join(root, 'docs/index.html')
-let chapterIndex = 0
-const homepage = readFileSync(homepagePath, 'utf8').replace(
-  /(data-video-seek=")[^"]+("\s*>\s*<span class="video-tour-chapter-time">)[^<]+/g,
-  (_match, before, after) => {
-    const chapter = chapters[chapterIndex++]
-    if (!chapter)
-      throw new Error('More website chapter buttons than captured chapters')
-    const seconds = Math.floor(chapter.seek)
-    const label = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
-    return `${before}${chapter.seek}${after}${label}`
-  },
-)
-if (chapterIndex !== chapters.length)
-  throw new Error('Website chapter buttons do not match the captured chapters')
 
 const staging = mkdtempSync(join(tmpdir(), 'tmv2-public-posters-'))
 try {
@@ -142,7 +127,6 @@ try {
       join(staging, name),
       join(root, 'packages/integration_test/assets/posters', name),
     )
-  writeFileSync(homepagePath, homepage)
   writeFileSync(
     join(root, 'packages/integration_test/assets/public-media-provenance.json'),
     JSON.stringify(
