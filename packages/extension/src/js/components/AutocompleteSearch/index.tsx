@@ -828,12 +828,8 @@ const AutocompleteSearch = observer((props: Props) => {
     if (retainedIndex >= 0) listRef.current?.scrollToItem(retainedIndex)
   }, [listRef, retainedIndex, rowViewportHeight])
 
-  // Notices can appear after autofocus and move the field without resizing it.
+  // A Safari error can move the field after autofocus without resizing it.
   const safariError = isSafari && safariState.error
-  const savedSearchNotice =
-    searchStore.searchContext === 'unclassified' &&
-    userStore.loaded &&
-    userStore.preserveSearch
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!isOpen || !root) return
@@ -851,12 +847,10 @@ const AutocompleteSearch = observer((props: Props) => {
         ? null
         : new ResizeObserver(updateAvailableHeight)
     observer?.observe(root)
-    if (safariError || savedSearchNotice) {
+    if (safariError) {
       root
         .closest('main')
-        ?.querySelectorAll(
-          '[data-safari-action-controls], [data-saved-search-notice]',
-        )
+        ?.querySelectorAll('[data-safari-action-controls]')
         .forEach((notice) => observer?.observe(notice))
     }
     window.addEventListener('resize', updateAvailableHeight)
@@ -865,7 +859,7 @@ const AutocompleteSearch = observer((props: Props) => {
       observer?.disconnect()
       window.removeEventListener('resize', updateAvailableHeight)
     }
-  }, [bottomInset, isOpen, safariError, savedSearchNotice])
+  }, [bottomInset, isOpen, safariError])
 
   const handleScrollGesture = (event: React.WheelEvent | React.TouchEvent) => {
     // The details card renders outside the list but its events bubble here.

@@ -963,7 +963,7 @@ test.describe('The Extension page should', () => {
     await expect(rows.last()).toBeInViewport({ ratio: 1 })
   })
 
-  test('fit an autofocused search when the legacy saved-search notice appears', async () => {
+  test('keep autofocused search results scrollable in a short legacy manager view', async () => {
     const { input, list, resultAt, atHeight } = await openScrollResults()
     await page.evaluate(() =>
       chrome.storage.sync.set({ autoFocusSearch: true, preserveSearch: true }),
@@ -972,9 +972,6 @@ test.describe('The Extension page should', () => {
     legacyURL.searchParams.delete('restore_search')
     await atHeight(360, async () => {
       await page.goto(legacyURL.href)
-      await expect(
-        page.getByRole('link', { name: 'Reopen with saved searches' }),
-      ).toBeVisible()
       await expect(input).toBeFocused()
       await input.fill('Scroll fixture')
       await expect(list).toBeInViewport({ ratio: 1 })
@@ -1585,7 +1582,7 @@ test.describe('The Extension page should', () => {
     expect(screenshot).toMatchSnapshot('duplicated tabs.png', snapShotOptions)
   })
 
-  test('can reopen a legacy manager with its saved search', async () => {
+  test('keep searches temporary in a legacy view without showing a banner', async () => {
     await page.evaluate(() =>
       chrome.storage.local.set({ query: 'Saved query' }),
     )
@@ -1594,17 +1591,22 @@ test.describe('The Extension page should', () => {
     await page.goto(legacyURL.href)
 
     const input = page.getByRole('combobox', { name: 'Search tabs or URLs' })
-    const reopen = page.getByRole('link', {
-      name: 'Reopen with saved searches',
-    })
-    await expect(reopen).toBeVisible()
+    await waitForDefaultExtensionView(page)
     await expect(input).toHaveValue('')
+    await expect(
+      page.getByText('Saved searches are off in this view.'),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('link', { name: 'Reopen with saved searches' }),
+    ).toHaveCount(0)
+
     await input.fill('Temporary query')
-    await reopen.click()
-    await expect(page).toHaveURL(extensionURL)
-    await expect(input).toHaveValue('Saved query')
-    await expect(reopen).toHaveCount(0)
+    await expect(input).toHaveValue('Temporary query')
     await page.reload()
+    await waitForDefaultExtensionView(page)
+    await expect(input).toHaveValue('')
+
+    await page.goto(extensionURL)
     await expect(input).toHaveValue('Saved query')
   })
 })

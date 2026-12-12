@@ -1,5 +1,5 @@
 import { isSafari } from 'libs/browserCapabilities'
-import { browser, managerURLForOrigin } from 'libs'
+import { browser } from 'libs'
 import actions from 'libs/actions'
 import {
   groupCreationFailureKey,
@@ -25,7 +25,6 @@ import { isPopupMode } from 'libs/popupMode'
 import PopupView from './PopupView'
 import { getUiColorTokens } from 'libs/uiColorTokens'
 import DeferredContent from './DeferredContent'
-import { useTranslation } from './hooks/useTranslation'
 
 const CommandPalette = lazy(() => import('./CommandPalette'))
 
@@ -33,7 +32,6 @@ const SettingsDialog = lazy(() => import('./Toolbar/SettingsDialog'))
 
 export default observer(() => {
   const isPopup = isPopupMode()
-  const { t } = useTranslation()
   const theme = useAppTheme()
   const {
     windowStore,
@@ -42,7 +40,6 @@ export default observer(() => {
     userStore,
     actionStore,
     dragStore,
-    searchStore,
   } = useStore()
   const { litePopupMode } = userStore
   const liteMode = isPopup && litePopupMode
@@ -180,25 +177,6 @@ export default observer(() => {
         <PopupView />
       ) : (
         <>
-          {!isPopup &&
-            searchStore.searchContext === 'unclassified' &&
-            userStore.loaded &&
-            userStore.preserveSearch && (
-              <div
-                data-saved-search-notice
-                className="flex shrink-0 flex-wrap items-baseline gap-x-2 px-3 pb-1 pt-4 text-sm"
-              >
-                <span role="status">
-                  {t('Saved searches are off in this view.')}
-                </span>
-                <a
-                  className="font-semibold underline"
-                  href={managerURLForOrigin(false)}
-                >
-                  {t('Reopen with saved searches')}
-                </a>
-              </div>
-            )}
           <DroppableTools showSearchResultMenu={showSearchResultMenu} />
           <WinList />
           <Toolbar />
