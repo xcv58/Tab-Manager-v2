@@ -1187,10 +1187,12 @@ describe('DragStore with tab groups', () => {
       3,
       0,
     )
-    expect(moveGroup).toHaveBeenNthCalledWith(1, 10, {
-      windowId: 3,
-      index: -1,
-    })
+    expect(moveGroup).toHaveBeenNthCalledWith(
+      1,
+      10,
+      { windowId: 3, index: -1 },
+      [window2GroupTab1.id, window2GroupTab2.id],
+    )
     expect(destination.map((tab) => tab.id)).toEqual([1, 2, 3])
     expect(ungroupTabs).not.toHaveBeenCalled()
     expect(groupTabs).not.toHaveBeenCalled()
