@@ -807,15 +807,17 @@ const AutocompleteSearch = observer((props: Props) => {
   const rootProps = getRootProps()
   const listboxProps = getListboxProps()
 
-  const paletteOpener = actionStore.paletteOpen
-    ? actionStore.paletteFocusTarget
-    : null
-  // A menu can hand off to another dialog without focusing its row first.
+  const paletteResultKey = actionStore.paletteOpen
+    ? actionStore.paletteFocusTarget?.closest<HTMLElement>('[data-result-key]')
+        ?.dataset.resultKey
+    : undefined
+  // A right-click menu can open the palette without focusing its row.
+  // Keep that opener mounted until the palette restores focus next frame.
+  useLayoutEffect(() => {
+    if (paletteResultKey) setFocusedKey(paletteResultKey)
+  }, [paletteResultKey])
   const retainedKey =
-    actionStore.groupCreation?.searchResultKey ??
-    paletteOpener?.closest<HTMLElement>('[data-result-key]')?.dataset
-      .resultKey ??
-    focusedKey
+    actionStore.groupCreation?.searchResultKey ?? paletteResultKey ?? focusedKey
   const retainedIndex = useMemo(() => {
     if (menuTab) return filteredOptions.indexOf(menuTab)
     return retainedKey
@@ -865,16 +867,35 @@ const AutocompleteSearch = observer((props: Props) => {
     }
   }, [bottomInset, isOpen, safariError, savedSearchNotice])
 
-  const dismissMenuOnScroll = (event: React.WheelEvent | React.TouchEvent) => {
-    if (
-      actionStore.menu?.searchTab &&
-      event.currentTarget.contains(event.target as Node)
-    ) {
+  const handleScrollGesture = (event: React.WheelEvent | React.TouchEvent) => {
+    // The details card renders outside the list but its events bubble here.
+    const target = event.target as Node
+    if (!event.currentTarget.contains(target)) return
+    if (actionStore.menu?.searchTab) {
       // User scrolling releases the opener. A resize can scroll it into
       // view programmatically without dismissing the menu.
       searchInputRef.current?.focus({ preventScroll: true })
       actionStore.closeMenu()
     }
+    const scroller = scrollRef.current
+    const wheel = 'deltaY' in event
+    if (
+      !scroller?.contains(target) ||
+      (wheel && (!event.deltaY || event.ctrlKey))
+    )
+      return
+    if (
+      hoverStore.hoveredSurface === 'search' &&
+      document.activeElement?.closest('[data-tab-details-panel]') &&
+      scroller.scrollHeight > scroller.clientHeight
+    ) {
+      // Move focus before the card unmounts so Enter follows the scrolled
+      // selection instead of the global shortcut for the previous tab.
+      searchInputRef.current?.focus({ preventScroll: true })
+      hoverStore.hideTooltip(undefined, 'search')
+    }
+    if (document.activeElement === searchInputRef.current)
+      scrollGesture.current = wheel ? { wheelY: event.clientY } : 'pan'
   }
 
   useLayoutEffect(() => {
@@ -1114,16 +1135,7 @@ const AutocompleteSearch = observer((props: Props) => {
             if (event.currentTarget.contains(event.target as Node))
               actionStore.finishSearchResultInteraction(true)
           }}
-          onWheel={(event) => {
-            dismissMenuOnScroll(event)
-            if (
-              event.deltaY &&
-              !event.ctrlKey &&
-              scrollRef.current?.contains(event.target as Node) &&
-              document.activeElement === searchInputRef.current
-            )
-              scrollGesture.current = { wheelY: event.clientY }
-          }}
+          onWheel={handleScrollGesture}
           onMouseLeave={() => {
             // A wheel scroll may finish after the pointer leaves the list.
             if (scrollGesture.current) scrollGesture.current = 'pan'
@@ -1142,10 +1154,7 @@ const AutocompleteSearch = observer((props: Props) => {
             if (event.target === scrollRef.current)
               scrollGesture.current = 'pan'
           }}
-          onTouchMove={(event) => {
-            scrollGesture.current = 'pan'
-            dismissMenuOnScroll(event)
-          }}
+          onTouchMove={handleScrollGesture}
           style={{
             position: 'absolute',
             top: '100%',

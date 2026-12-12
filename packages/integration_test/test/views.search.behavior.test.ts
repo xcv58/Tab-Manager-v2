@@ -921,17 +921,20 @@ test.describe('The Extension page should', () => {
         await page.setViewportSize(viewport)
       }
     }
-    const scrollAwayFromFocusedResult = async () => {
-      const first = resultAt(0)
-      const opener = first.getByTestId(/^search-tab-row-/)
+    const focusFirstResult = async () => {
+      const opener = resultAt(0).getByTestId(/^search-tab-row-/)
       await opener.click({ button: 'right' })
       await expect(page.getByRole('menu')).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(opener).toBeFocused()
+      return opener
+    }
+    const scrollAwayFromFocusedResult = async () => {
+      const opener = await focusFirstResult()
       await list.hover()
       await page.mouse.wheel(0, 600)
       await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
-      await expect(first).not.toBeInViewport()
+      await expect(resultAt(0)).not.toBeInViewport()
       await expect(opener).toBeFocused()
     }
     return {
@@ -942,6 +945,7 @@ test.describe('The Extension page should', () => {
       tabIdAt,
       expectActive,
       atHeight,
+      focusFirstResult,
       scrollAwayFromFocusedResult,
     }
   }
@@ -1069,6 +1073,31 @@ test.describe('The Extension page should', () => {
           .getByTestId('tab-details-tooltip')
           .getByRole('button', { name: 'Copy title' }),
       ).toBeFocused()
+    })
+  })
+
+  test('activate the visible result after scrolling away from keyboard details', async () => {
+    const { input, resultAt, expectActive, atHeight, focusFirstResult } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      await focusFirstResult()
+      await input.hover()
+      await page.keyboard.press('Alt+ArrowDown')
+      const details = page.getByTestId('tab-details-tooltip')
+      await expect(
+        details.getByRole('button', { name: 'Copy title' }),
+      ).toBeFocused()
+
+      // Wheel over the list, outside the card. The eleventh result moves
+      // under the pointer when the list reaches its lower limit.
+      await resultAt(2).hover({ position: { x: 100, y: 8 } })
+      await page.mouse.wheel(0, 600)
+      await expect(details).toBeHidden()
+      await expect(input).toBeFocused()
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(10)).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(10)
     })
   })
 
@@ -1346,6 +1375,26 @@ test.describe('The Extension page should', () => {
     await expect(palette.getByRole('combobox')).toBeFocused()
     return palette
   }
+
+  test('activate the second menu opener after dismissing the command palette', async () => {
+    const { resultAt, expectActive, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      const last = resultAt(18)
+      const opener = last.getByTestId(/^search-tab-row-/)
+      await opener.click({ button: 'right' })
+      await expect(page.getByRole('menu')).toBeVisible()
+      const palette = await openCommandPalette()
+      await page.keyboard.press('Escape')
+      await expect(palette).toBeHidden()
+      await expect(opener).toBeFocused()
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(last).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(18)
+    })
+  })
 
   test('reveal the active search option on return from the command palette', async () => {
     const { input, resultAt, tabIdAt, expectActive, atHeight } =
