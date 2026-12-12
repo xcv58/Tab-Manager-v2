@@ -13,12 +13,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const screenshotVariantFrames = Array.from(
     document.querySelectorAll('.screenshot-variant'),
   )
-  const promoVideo = document.querySelector('.promo-video')
   const disclosureVideos = Array.from(
     document.querySelectorAll('.scale-demo-disclosure'),
-  )
-  const videoChapterButtons = Array.from(
-    document.querySelectorAll('.video-tour-chapter'),
   )
   const fallbackLanguage = 'en'
   const localizedAnnouncements = {
@@ -66,9 +62,6 @@ document.addEventListener('DOMContentLoaded', () => {
       'Try the interactive demo': '试用交互演示',
       'No installation needed. Explore with sample tabs.':
         '无需安装。使用示例标签页体验功能。',
-      'Using a phone? Try the demo, or': '正在使用手机？可以先试用演示，或',
-      'check browser support': '查看浏览器支持情况',
-      'before installing.': '再决定是否安装。',
       Privacy: '隐私',
       Support: '支持',
       'Theme Toggle': '主题切换',
@@ -81,8 +74,6 @@ document.addEventListener('DOMContentLoaded', () => {
       'Too many tabs, handled.': '标签页再多，也能理清。',
       'See every tab across every window in one searchable workspace.':
         '在一个可搜索的工作区里查看所有窗口中的标签页。',
-      'Find the page you need, organize tabs together, and clear out duplicates without switching between windows.':
-        '找到需要的页面，一起整理标签页，清理重复项，无需在窗口之间来回切换。',
       'Free and open source. Your tab data stays in your browser.':
         '免费开源。标签页数据留在你的浏览器中。',
       'Get Tab Manager v2 for Chrome': '获取 Chrome 版 Tab Manager v2',
@@ -94,8 +85,26 @@ document.addEventListener('DOMContentLoaded', () => {
         '浅色主题下跨多个窗口显示标签页组的总览截图',
       'Overview screenshot in dark theme with grouped tabs across multiple windows':
         '深色主题下跨多个窗口显示标签页组的总览截图',
+      'Watch the intro': '观看介绍视频',
+      'Video unavailable. Try again or': '视频无法播放。请重试或',
+      'open the MP4 directly.': '直接打开 MP4 文件。',
+      'Tab Manager v2 introduction': 'Tab Manager v2 介绍视频',
+      English: '英语',
+      Play: '播放',
+      Pause: '暂停',
+      Mute: '静音',
+      Unmute: '开启声音',
+      'Previous screenshot': '上一张截图',
+      'Next screenshot': '下一张截图',
+      Overview: '总览',
+      Groups: '分组',
+      Search: '搜索',
+      Duplicates: '重复项',
+      Shortcuts: '快捷键',
+      Focus: '聚焦',
+      Settings: '设置',
+      Commands: '命令',
       Screenshots: '截图',
-      'Preview light and dark screenshots.': '预览浅色和深色截图。',
       'Screenshot Theme Toggle': '截图主题切换',
       Light: '浅色',
       Dark: '深色',
@@ -144,23 +153,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Settings screenshot in light theme': '浅色主题下的设置截图',
       'Settings screenshot in dark theme': '深色主题下的设置截图',
       'Adjust the view to match your workflow.': '按照你的使用习惯调整视图。',
-      'See It In Motion': '看看实际操作',
-      'Watch Tab Manager v2 in action.': '看看 Tab Manager v2 怎么工作。',
-      'Search, clean up, organize, and customize tabs in one quick walkthrough, then see how it handles a crowded workspace.':
-        '用一段快速导览了解如何搜索、清理、整理和自定义标签页，再看看它如何处理拥挤的工作区。',
-      Scenes: '场景',
-      'Watch the promo video': '观看宣传视频',
       'Watch the scale demo': '观看大规模标签页演示',
       'Watch the integration test video': '观看集成测试视频',
-      'Your browser does not support embedded videos. You can download the promo video directly instead.':
-        '你的浏览器不支持嵌入式视频。你可以改为直接下载宣传视频。',
-      'Jump To A Scene': '跳到片段',
-      'Find tabs across windows fast.': '快速找到不同窗口里的标签页。',
-      'Clear duplicates before they pile up.': '趁重复标签页堆起来前先清理。',
-      'Rename and organize groups.': '重命名并整理标签页组。',
-      'Stay oriented in large workspaces.': '在大型工作区里保持清楚。',
-      'Copy several links at once.': '一次复制多个链接。',
-      'Customize the view.': '自定义视图。',
       Performance: '性能',
       '1,000+ tabs, one clear view.': '1,000 多个标签页，一目了然。',
       'Your browser does not support embedded videos. You can download the scale demo video directly instead.':
@@ -268,9 +262,6 @@ document.addEventListener('DOMContentLoaded', () => {
       'Try the interactive demo': '試用互動示範',
       'No installation needed. Explore with sample tabs.':
         '無需安裝。使用範例分頁體驗功能。',
-      'Using a phone? Try the demo, or': '正在使用手機？可以先試用示範，或',
-      'check browser support': '查看瀏覽器支援情況',
-      'before installing.': '再決定是否安裝。',
       Privacy: '隱私',
       Support: '支援',
       'Theme Toggle': '主題切換',
@@ -283,8 +274,6 @@ document.addEventListener('DOMContentLoaded', () => {
       'Too many tabs, handled.': '分頁再多，也能理清。',
       'See every tab across every window in one searchable workspace.':
         '在一個可搜尋的工作區裡查看所有視窗中的分頁。',
-      'Find the page you need, organize tabs together, and clear out duplicates without switching between windows.':
-        '找到需要的頁面，一起整理分頁，清理重複項，無需在視窗之間來回切換。',
       'Free and open source. Your tab data stays in your browser.':
         '免費開源。分頁資料留在你的瀏覽器中。',
       'Get Tab Manager v2 for Chrome': '取得 Chrome 版 Tab Manager v2',
@@ -296,8 +285,26 @@ document.addEventListener('DOMContentLoaded', () => {
         '淺色主題下跨多個視窗顯示分頁群組的總覽截圖',
       'Overview screenshot in dark theme with grouped tabs across multiple windows':
         '深色主題下跨多個視窗顯示分頁群組的總覽截圖',
+      'Watch the intro': '觀看介紹影片',
+      'Video unavailable. Try again or': '影片無法播放。請重試或',
+      'open the MP4 directly.': '直接開啟 MP4 檔案。',
+      'Tab Manager v2 introduction': 'Tab Manager v2 介紹影片',
+      English: '英文',
+      Play: '播放',
+      Pause: '暫停',
+      Mute: '靜音',
+      Unmute: '開啟音效',
+      'Previous screenshot': '上一張截圖',
+      'Next screenshot': '下一張截圖',
+      Overview: '總覽',
+      Groups: '群組',
+      Search: '搜尋',
+      Duplicates: '重複項',
+      Shortcuts: '快速鍵',
+      Focus: '聚焦',
+      Settings: '設定',
+      Commands: '指令',
       Screenshots: '截圖',
-      'Preview light and dark screenshots.': '預覽淺色與深色截圖。',
       'Screenshot Theme Toggle': '截圖主題切換',
       Light: '淺色',
       Dark: '深色',
@@ -346,23 +353,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Settings screenshot in light theme': '淺色主題下的設定截圖',
       'Settings screenshot in dark theme': '深色主題下的設定截圖',
       'Adjust the view to match your workflow.': '按照你的使用習慣調整檢視。',
-      'See It In Motion': '看看實際操作',
-      'Watch Tab Manager v2 in action.': '看看 Tab Manager v2 如何運作。',
-      'Search, clean up, organize, and customize tabs in one quick walkthrough, then see how it handles a crowded workspace.':
-        '用一段快速導覽了解如何搜尋、清理、整理和自訂分頁，再看看它如何處理擁擠的工作區。',
-      Scenes: '場景',
-      'Watch the promo video': '觀看宣傳影片',
       'Watch the scale demo': '觀看大量分頁示範',
       'Watch the integration test video': '觀看整合測試影片',
-      'Your browser does not support embedded videos. You can download the promo video directly instead.':
-        '你的瀏覽器不支援嵌入式影片。你可以改為直接下載宣傳影片。',
-      'Jump To A Scene': '跳到片段',
-      'Find tabs across windows fast.': '快速找到不同視窗裡的分頁。',
-      'Clear duplicates before they pile up.': '趁重複分頁堆起來前先清理。',
-      'Rename and organize groups.': '重新命名並整理分頁群組。',
-      'Stay oriented in large workspaces.': '在大型工作區裡保持清楚。',
-      'Copy several links at once.': '一次複製多個連結。',
-      'Customize the view.': '自訂檢視。',
       Performance: '效能',
       '1,000+ tabs, one clear view.': '1,000 多個分頁，一目了然。',
       'Your browser does not support embedded videos. You can download the scale demo video directly instead.':
@@ -682,13 +674,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateScreenshotControls(activeTheme) {
+    // Hover and system changes can switch the preview while a radio has focus.
+    // Keep that radio as the sole tab stop until focus leaves the group.
+    const tabStop =
+      document.querySelector('.screenshot-theme-btn:focus') ||
+      screenshotThemeButtons[activeTheme]
     Object.entries(screenshotThemeButtons).forEach(([theme, button]) => {
       if (!button) {
         return
       }
       const isActive = theme === activeTheme
       button.classList.toggle('active', isActive)
-      button.setAttribute('aria-pressed', String(isActive))
+      button.setAttribute('aria-checked', String(isActive))
+      button.tabIndex = button === tabStop ? 0 : -1
     })
   }
 
@@ -703,6 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
       site.applyScreenshotVariant(frame, theme),
     )
 
+    gallery?.refresh()
     updateScreenshotControls(theme)
 
     if (announce) {
@@ -741,11 +740,152 @@ document.addEventListener('DOMContentLoaded', () => {
       selectScreenshotTheme(theme)
     })
 
+    button.addEventListener('blur', () => {
+      updateScreenshotControls(getActiveScreenshotTheme())
+    })
+
     button.addEventListener('click', (event) => {
       event.preventDefault()
       selectScreenshotTheme(theme)
     })
   })
+
+  function setupGallery() {
+    const gallery = document.getElementById('screenshots')
+    const frames = screenshotVariantFrames
+    if (!gallery || !frames.length) return
+
+    const stage = gallery.querySelector('.gallery-stage')
+    const rail = gallery.querySelector('.gallery-thumbnails')
+    const title = gallery.querySelector('.gallery-title')
+    const counter = gallery.querySelector('.gallery-pager span')
+    let current = 0
+
+    const thumbnails = frames.map((frame, index) => {
+      // WebKit can skip links on Tab unless they have an explicit tab stop.
+      frame.tabIndex = 0
+
+      const button = document.createElement('button')
+      button.type = 'button'
+      const image = document.createElement('img')
+      image.alt = ''
+      image.loading = 'lazy'
+      button.append(image, frame.dataset.thumbLabel)
+      button.addEventListener('click', () => show(index))
+      rail.append(button)
+      return button
+    })
+
+    function refresh() {
+      frames.forEach((frame, index) => {
+        const theme = frame.dataset.screenshotTheme
+        const image = thumbnails[index].querySelector('img')
+        const src = frame.dataset[theme + 'Src']
+        if (image.getAttribute('src') !== src) image.src = src
+      })
+      title.textContent = frames[current].dataset.title
+    }
+
+    function show(index) {
+      current = (index + frames.length) % frames.length
+      frames.forEach((frame, i) => {
+        frame.hidden = i !== current
+        thumbnails[i].tabIndex = i === current ? 0 : -1
+        thumbnails[i].setAttribute('aria-current', String(i === current))
+      })
+      title.textContent = frames[current].dataset.title
+      counter.textContent = `${current + 1} / ${frames.length}`
+      centerThumbnail()
+    }
+
+    function centerThumbnail() {
+      // Only scroll the thumbnail strip, keeping the full image in view.
+      const button = thumbnails[current]
+      if (rail.scrollWidth > rail.clientWidth) {
+        rail.scrollLeft =
+          button.offsetLeft + (button.offsetWidth - rail.clientWidth) / 2
+      }
+    }
+
+    function focusCurrent() {
+      frames[current].focus({ preventScroll: true })
+    }
+
+    gallery
+      .querySelector('.gallery-prev')
+      .addEventListener('click', () => show(current - 1))
+    gallery
+      .querySelector('.gallery-next')
+      .addEventListener('click', () => show(current + 1))
+    gallery.addEventListener('keydown', (event) => {
+      if (
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        body.classList.contains('glightbox-open')
+      )
+        return
+
+      // Tab leaves the theme picker without previewing the other theme.
+      const themeButton = event.target.closest('.screenshot-theme-btn')
+      if (themeButton) {
+        const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
+        if (arrows.includes(event.key)) {
+          event.preventDefault()
+          const nextTheme =
+            getActiveScreenshotTheme() === 'light' ? 'dark' : 'light'
+          const nextButton = screenshotThemeButtons[nextTheme]
+          if (nextButton === themeButton) selectScreenshotTheme(nextTheme)
+          else nextButton?.focus()
+        }
+        return
+      }
+
+      const next = {
+        ArrowLeft: current - 1,
+        ArrowRight: current + 1,
+        Home: 0,
+        End: frames.length - 1,
+      }[event.key]
+      if (next === undefined) return
+
+      event.preventDefault()
+      show(next)
+      if (stage.contains(event.target)) focusCurrent()
+      if (rail.contains(event.target))
+        thumbnails[current].focus({ preventScroll: true })
+    })
+
+    let start
+    stage.addEventListener(
+      'touchstart',
+      (event) => {
+        start = event.touches.length === 1 ? event.touches[0] : null
+      },
+      { passive: true },
+    )
+    stage.addEventListener('touchend', (event) => {
+      if (!start) return
+      const dx = event.changedTouches[0].clientX - start.clientX
+      const dy = event.changedTouches[0].clientY - start.clientY
+      start = null
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        // Swiping should not also open the lightbox.
+        if (event.cancelable) event.preventDefault()
+        show(current + (dx < 0 ? 1 : -1))
+      }
+    })
+
+    gallery.querySelector('.gallery-navigation').hidden = false
+    gallery.classList.add('gallery-ready')
+    show(0)
+    if (window.ResizeObserver) new ResizeObserver(centerThumbnail).observe(rail)
+    else window.addEventListener('resize', centerThumbnail)
+    return { show, refresh, focusCurrent }
+  }
+
+  const gallery = setupGallery()
+  const syncIntroPlayback = setupIntro()
 
   function getLightboxSkin() {
     return getResolvedTheme()
@@ -755,13 +895,28 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.GLightbox !== 'function') {
       return null
     }
-    return window.GLightbox({
+    const viewer = window.GLightbox({
       selector: '.glightbox',
       touchNavigation: true,
       loop: true,
       autoplayVideos: false,
       skin: getLightboxSkin(),
+      // destroy() clears event listeners before the close animation finishes
+      // during a theme or language refresh. This callback survives the refresh.
+      onClose() {
+        gallery?.focusCurrent()
+        syncIntroPlayback?.()
+      },
     })
+    viewer.on('open', () => {
+      syncIntroPlayback?.()
+      document.getElementById('glightbox-body')?.focus({ preventScroll: true })
+    })
+    // Escape can close the viewer before the slide animation finishes.
+    viewer.on('slide_before_change', ({ current }) =>
+      gallery?.show(current.index),
+    )
+    return viewer
   }
 
   function refreshLightbox() {
@@ -799,24 +954,182 @@ document.addEventListener('DOMContentLoaded', () => {
   applyTranslations(getCurrentLanguage())
   syncScreenshotThemeWithPage()
 
-  function setActiveVideoChapter(currentTime) {
-    if (!videoChapterButtons.length) {
-      return
+  function setupIntro() {
+    const intro = document.getElementById('video-tour')
+    const video = intro?.querySelector('video')
+    const link = intro?.querySelector('.intro-start')
+    if (!video || !link) return
+
+    const controls = intro.querySelector('.intro-controls')
+    const failure = intro.querySelector('.intro-error')
+    const playback = intro.querySelector('.intro-playback')
+    const sound = intro.querySelector('.intro-sound')
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const prefersManual = () =>
+      reducedMotion.matches || navigator.connection?.saveData
+    const inPictureInPicture = () =>
+      document.pictureInPictureElement === video ||
+      video.webkitPresentationMode === 'picture-in-picture'
+    const pageCovered = () =>
+      document.hidden || body.classList.contains('glightbox-open')
+
+    // Only the initial start and a pause requested by the page allow autoplay.
+    let playWhenVisible = true
+    let startedManually = false
+    let visible = false
+    let inView = false
+    let pendingAutoplay = false
+    let settlingFragment = Boolean(window.location.hash)
+
+    function updateControls() {
+      const quiet = video.muted || video.volume === 0
+      video.loop = quiet
+      playback.firstElementChild.hidden = !video.paused
+      playback.lastElementChild.hidden = video.paused
+      sound.firstElementChild.hidden = !quiet
+      sound.lastElementChild.hidden = quiet
     }
 
-    let activeIndex = 0
-    videoChapterButtons.forEach((button, index) => {
-      const seekTime = Number(button.dataset.videoSeek || '0')
-      if (currentTime >= seekTime) {
-        activeIndex = index
+    function showPoster(failed) {
+      const restoreFocus =
+        document.activeElement === video ||
+        controls.contains(document.activeElement)
+      playWhenVisible = false
+      video.hidden = true
+      controls.hidden = true
+      failure.hidden = !failed
+      link.hidden = false
+      if (restoreFocus) link.focus({ preventScroll: true })
+    }
+
+    function revealVideo() {
+      const bounds = video.getBoundingClientRect()
+      if (bounds.bottom > window.innerHeight || bounds.top < 0) {
+        video.scrollIntoView({ block: 'center', behavior: 'instant' })
+      }
+    }
+
+    function play(manual) {
+      if (manual) startedManually = true
+      const focusPlayer =
+        document.activeElement === link || (manual && !link.hidden)
+      if (!video.src || video.error || !failure.hidden) {
+        video.poster = link.querySelector('img').src
+        video.src = link.href
+      }
+      failure.hidden = true
+      link.hidden = true
+      video.hidden = false
+      controls.hidden = false
+      if (focusPlayer) video.focus({ preventScroll: true })
+      if (manual && !inPictureInPicture()) revealVideo()
+      // Consume the request now. Native Pause can precede the queued play event.
+      playWhenVisible = false
+      pendingAutoplay = !startedManually
+      video.play().catch((error) => {
+        if (!video.paused) return
+        pendingAutoplay = false
+        if (error.name === 'AbortError') return
+        // Leave native controls available if the browser blocks autoplay.
+        playWhenVisible = false
+        if (error.name !== 'NotAllowedError') showPoster(true)
+        else if (!manual && !video.currentTime) showPoster(false)
+      })
+    }
+
+    function syncPlayback() {
+      if (inPictureInPicture()) return
+      const blockAutoplay =
+        !startedManually && (settlingFragment || prefersManual())
+      if (pageCovered() || !visible || blockAutoplay) {
+        if (!video.paused) {
+          playWhenVisible = true
+          video.pause()
+        }
+      } else if (inView && video.paused && playWhenVisible) {
+        play(false)
+      }
+    }
+
+    video.addEventListener('play', () => {
+      // Native Play is a manual start even after a temporary automatic pause.
+      if (!video.paused) {
+        playWhenVisible = false
+        if (!pendingAutoplay) startedManually = true
+      }
+      pendingAutoplay = false
+      // Native Play can still be reached below the observer's stop threshold.
+      if (!video.paused && !inPictureInPicture()) {
+        if (pageCovered()) syncPlayback()
+        else if (!visible) revealVideo()
+      }
+      updateControls()
+    })
+    // Pause events may belong to an earlier scroll. They only update the UI.
+    video.addEventListener('pause', updateControls)
+    video.addEventListener('volumechange', updateControls)
+    video.addEventListener('error', () => showPoster(true))
+
+    link.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey)
+        return
+      event.preventDefault()
+      play(true)
+    })
+    playback.addEventListener('click', () => {
+      if (video.paused) play(true)
+      else video.pause()
+    })
+    sound.addEventListener('click', () => {
+      if (!video.volume) {
+        video.volume = 1
+        video.muted = false
+      } else {
+        video.muted = !video.muted
       }
     })
+    updateControls()
 
-    videoChapterButtons.forEach((button, index) => {
-      const isActive = index === activeIndex
-      button.classList.toggle('active', isActive)
-      button.setAttribute('aria-pressed', String(isActive))
-    })
+    document.addEventListener('visibilitychange', syncPlayback)
+    video.addEventListener('leavepictureinpicture', syncPlayback)
+    video.addEventListener('webkitpresentationmodechanged', syncPlayback)
+    reducedMotion.addEventListener('change', syncPlayback)
+    navigator.connection?.addEventListener('change', syncPlayback)
+
+    // A direct link can scroll through the intro on the way to another section.
+    // Wait for the initial scroll to settle before requesting the MP4.
+    if (settlingFragment) {
+      let timer
+      function waitForScrollEnd() {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          window.removeEventListener('scroll', waitForScrollEnd)
+          settlingFragment = false
+          syncPlayback()
+        }, 150)
+      }
+      window.addEventListener(
+        'load',
+        () => {
+          window.addEventListener('scroll', waitForScrollEnd)
+          waitForScrollEnd()
+        },
+        { once: true },
+      )
+    }
+
+    // Separate start and stop thresholds avoid flickering at the viewport edge.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const { intersectionRatio } = entries[entries.length - 1]
+        visible = intersectionRatio >= 0.12
+        inView = intersectionRatio >= 0.6
+        syncPlayback()
+      },
+      { threshold: [0, 0.12, 0.6] },
+    )
+    observer.observe(intro.querySelector('.intro-frame'))
+    return syncPlayback
   }
 
   function loadVideoJs() {
@@ -880,51 +1193,6 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   }
 
-  if (promoVideo && videoChapterButtons.length) {
-    setActiveVideoChapter(0)
-    promoVideo.addEventListener('timeupdate', () => {
-      setActiveVideoChapter(promoVideo.currentTime)
-    })
-
-    const frame = promoVideo.closest('.video-tour-frame')
-    const videoObserver = new IntersectionObserver(
-      (entries, observer) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          prepareVideo(promoVideo)
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '240px 0px' },
-    )
-    videoObserver.observe(frame)
-    frame.addEventListener('focusin', () => prepareVideo(promoVideo), {
-      once: true,
-    })
-
-    videoChapterButtons.forEach((button) => {
-      button.addEventListener('click', () => {
-        const nextTime = Number(button.dataset.videoSeek)
-        if (!Number.isFinite(nextTime)) {
-          return
-        }
-
-        prepareVideo(promoVideo)
-        const player = videoPlayers.get(promoVideo)
-        if (player) {
-          player.currentTime(nextTime)
-        } else {
-          promoVideo.currentTime = nextTime
-        }
-        setActiveVideoChapter(nextTime)
-
-        // Start playback within the click so browsers keep the user gesture.
-        const playback = player ? player.play() : promoVideo.play()
-        playback?.catch(() => {})
-      })
-      button.disabled = false
-    })
-  }
-
   disclosureVideos.forEach((disclosure) => {
     const video = disclosure.querySelector('.scale-demo-video')
     if (!video) {
@@ -981,13 +1249,34 @@ document.addEventListener('DOMContentLoaded', () => {
   const backToTopBtn = document.getElementById('backToTop')
 
   if (backToTopBtn) {
-    window.addEventListener('scroll', () => {
-      if (window.scrollY > 300) {
-        backToTopBtn.classList.add('visible')
-      } else {
-        backToTopBtn.classList.remove('visible')
-      }
-    })
+    const mediaRegions = Array.from(
+      document.querySelectorAll(
+        '#video-tour, #screenshots, .scale-demo-disclosure',
+      ),
+    )
+    function updateBackToTop() {
+      const button = backToTopBtn.getBoundingClientRect()
+      const overlapsMedia = mediaRegions.some((region) => {
+        const bounds = region.getBoundingClientRect()
+        return (
+          button.left < bounds.right &&
+          button.right > bounds.left &&
+          button.top < bounds.bottom &&
+          button.bottom > bounds.top
+        )
+      })
+      backToTopBtn.classList.toggle(
+        'visible',
+        window.scrollY > 300 && !overlapsMedia,
+      )
+    }
+    window.addEventListener('scroll', updateBackToTop)
+    window.addEventListener('resize', updateBackToTop)
+    if (window.ResizeObserver) {
+      const mediaResize = new ResizeObserver(updateBackToTop)
+      mediaRegions.forEach((region) => mediaResize.observe(region))
+    }
+    updateBackToTop()
 
     backToTopBtn.addEventListener('click', () => {
       window.scrollTo({
