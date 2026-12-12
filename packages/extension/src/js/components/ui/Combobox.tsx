@@ -59,6 +59,7 @@ export function useCombobox<T>({
   const isOpenRef = useRef(isOpen)
   const previousInputValueRef = useRef(inputValue)
   const previousListHeight = useRef(listHeight)
+  const revealOnInputFocus = useRef(false)
   const previousIsOpenRef = useRef(isOpen)
   const previousHighlightResetKeyRef = useRef(highlightResetKey)
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -147,6 +148,7 @@ export function useCombobox<T>({
     const resized = previousListHeight.current !== listHeight
     previousListHeight.current = listHeight
     if (!isOpen) {
+      revealOnInputFocus.current = false
       setHighlightedIndex(-1)
       previousInputValueRef.current = inputValue
       previousIsOpenRef.current = isOpen
@@ -161,6 +163,7 @@ export function useCombobox<T>({
 
     const focusedIndex = resultFocus.getFocusedIndex()
     if (focusedIndex >= 0) {
+      revealOnInputFocus.current = false
       setHighlightedIndex(focusedIndex)
       if (resized) resultFocus.revealFocusedItem(focusedIndex)
     } else {
@@ -176,14 +179,14 @@ export function useCombobox<T>({
         nextIndex = autoHighlight ? firstEnabledIndex() : -1
         setHighlightedIndex(nextIndex)
       }
-      // Losing the selected result can reset to an offscreen match even if
-      // neither the query nor the viewport changed.
-      if (
-        nextIndex >= 0 &&
-        (inputValueChanged ||
-          ((reset || resized) && document.activeElement === inputRef.current))
-      )
-        listRef.current?.scrollToItem(nextIndex)
+      // A palette can own focus while a resize or tab removal moves the
+      // selection out of view. Only replay a missed reveal on focus return.
+      if (reset || resized) {
+        const defer =
+          !inputValueChanged && document.activeElement !== inputRef.current
+        revealOnInputFocus.current = nextIndex >= 0 && defer
+        if (nextIndex >= 0 && !defer) listRef.current?.scrollToItem(nextIndex)
+      }
     }
 
     previousInputValueRef.current = inputValue
@@ -285,6 +288,10 @@ export function useCombobox<T>({
       }
     },
     onFocus: () => {
+      if (revealOnInputFocus.current && highlightedIndex >= 0) {
+        revealOnInputFocus.current = false
+        listRef.current?.scrollToItem(highlightedIndex)
+      }
       if (onOpenChange) onOpenChange(true)
     },
     onBlur: () => {

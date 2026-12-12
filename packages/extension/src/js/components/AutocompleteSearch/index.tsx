@@ -510,7 +510,7 @@ const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
 type SearchRowElement = React.ReactElement<
   ListChildComponentProps<{
     options: SearchOption[]
-    openerIndex: number
+    retainedIndex: number
     tabHeight: number
   }>
 >
@@ -522,18 +522,9 @@ const SearchResultList = React.forwardRef<
   HTMLUListElement,
   { children: SearchRowElement[] }
 >(function SearchResultList({ children, ...props }, ref) {
-  const [focusedKey, setFocusedKey] = useState<string>()
   const first = children[0]
   const data = first?.props.data
-  const options = data?.options
-  const focusedIndex = useMemo(
-    () =>
-      focusedKey && options
-        ? options.findIndex((item) => getResultKey(item) === focusedKey)
-        : -1,
-    [focusedKey, options],
-  )
-  const index = data && data.openerIndex >= 0 ? data.openerIndex : focusedIndex
+  const index = data?.retainedIndex ?? -1
   let rows = children
   if (first && data && index >= 0) {
     const before = index < first.props.index
@@ -548,15 +539,7 @@ const SearchResultList = React.forwardRef<
     }
   }
   return (
-    <ul
-      {...props}
-      ref={ref}
-      onFocus={(event) => {
-        const row = event.target.closest<HTMLElement>('[data-result-key]')
-        setFocusedKey(row?.dataset.resultKey)
-      }}
-      onBlur={() => setFocusedKey(undefined)}
-    >
+    <ul {...props} ref={ref}>
       {rows}
     </ul>
   )
@@ -593,6 +576,9 @@ const AutocompleteSearch = observer((props: Props) => {
   const tabHeight = useTabHeight()
   const rootRef = useRef<HTMLDivElement>(null)
   const [dismissed, setDismissed] = useState(false)
+  // A dialog or the toolbar can borrow focus and return it to a nested
+  // control. Keep that row mounted until focus moves within search again.
+  const [focusedKey, setFocusedKey] = useState<string>()
   const isOpenControlled = propOpen !== undefined
 
   const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(
@@ -634,7 +620,10 @@ const AutocompleteSearch = observer((props: Props) => {
     hoverStore.hideTooltip(undefined, 'search')
   }, [query, hoverStore])
   useEffect(() => {
-    if (!isOpen) hoverStore.hideTooltip(undefined, 'search')
+    if (!isOpen) {
+      setFocusedKey(undefined)
+      hoverStore.hideTooltip(undefined, 'search')
+    }
   }, [isOpen, hoverStore])
 
   useEffect(() => {
@@ -717,6 +706,7 @@ const AutocompleteSearch = observer((props: Props) => {
 
   const onResultFocus = useCallback(
     (option: SearchOption | null) => {
+      setFocusedKey(option ? getResultKey(option) : undefined)
       if (option instanceof Tab)
         focusStore.focus(option, {
           surface: 'search',
@@ -802,19 +792,21 @@ const AutocompleteSearch = observer((props: Props) => {
   const paletteOpener = actionStore.paletteOpen
     ? actionStore.paletteFocusTarget
     : null
-  const openerIndex = useMemo(() => {
+  // A menu can hand off to another dialog without focusing its row first.
+  const retainedKey =
+    actionStore.groupCreation?.searchResultKey ??
+    paletteOpener?.closest<HTMLElement>('[data-result-key]')?.dataset
+      .resultKey ??
+    focusedKey
+  const retainedIndex = useMemo(() => {
     if (menuTab) return filteredOptions.indexOf(menuTab)
-    const row = paletteOpener?.closest<HTMLElement>('[data-result-key]')
-    const key = row?.dataset.resultKey
-    return key
-      ? filteredOptions.findIndex((item) => getResultKey(item) === key)
+    return retainedKey
+      ? filteredOptions.findIndex((item) => getResultKey(item) === retainedKey)
       : -1
-  }, [filteredOptions, menuTab, paletteOpener])
+  }, [filteredOptions, menuTab, retainedKey])
   useLayoutEffect(() => {
-    // The overlay owns focus. Keep its exact opener available for Escape,
-    // including the frame between closing the palette and restoring focus.
-    if (openerIndex >= 0) listRef.current?.scrollToItem(openerIndex)
-  }, [listRef, openerIndex, rowViewportHeight])
+    if (retainedIndex >= 0) listRef.current?.scrollToItem(retainedIndex)
+  }, [listRef, retainedIndex, rowViewportHeight])
 
   // The Safari alert moves the search field without resizing it.
   const safariError = isSafari && safariState.error
@@ -951,6 +943,7 @@ const AutocompleteSearch = observer((props: Props) => {
             inputProps.onKeyDown(event)
           }}
           onFocus={() => {
+            setFocusedKey(undefined)
             setDismissed(false)
             startType()
             inputProps.onFocus()
@@ -963,7 +956,9 @@ const AutocompleteSearch = observer((props: Props) => {
               e.relatedTarget instanceof Element
                 ? e.relatedTarget.closest<HTMLElement>('[role="option"]')
                 : null
-            if (!isCommand && nextRow && rootRef.current?.contains(nextRow)) {
+            const enteringResult =
+              !isCommand && nextRow && rootRef.current?.contains(nextRow)
+            if (enteringResult) {
               const option = filteredOptions.find(
                 (option) =>
                   String(getResultKey(option)) === nextRow.dataset.resultKey,
@@ -971,7 +966,9 @@ const AutocompleteSearch = observer((props: Props) => {
               if (option && !isResultDisabled(option)) onResultFocus(option)
             }
             stopType()
-            inputProps.onBlur(e as any)
+            // A delayed input blur must not close the list if the result
+            // immediately opens a dialog or moves focus to the toolbar.
+            if (!enteringResult) inputProps.onBlur(e as any)
           }}
           autoFocus={
             (autoFocus ?? userStore.autoFocusSearch) &&
@@ -1066,7 +1063,7 @@ const AutocompleteSearch = observer((props: Props) => {
               ref={listRef}
               itemData={{
                 options: filteredOptions,
-                openerIndex,
+                retainedIndex,
                 tabHeight,
                 highlightedIndex,
                 getItemProps,

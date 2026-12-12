@@ -1122,29 +1122,87 @@ test.describe('The Extension page should', () => {
     })
   })
 
-  test('restore Close after shrinking the window under the command palette', async () => {
-    const { rows, resultAt, atHeight } = await openScrollResults()
-    const close = resultAt(18).getByRole('button', {
-      name: 'Close',
-      exact: true,
-    })
-    await close.focus()
+  const openCommandPalette = async () => {
     const shortcut = await page.evaluate(() =>
       /Mac/i.test(navigator.platform) ? 'Meta+k' : 'Alt+k',
     )
     await page.keyboard.press(shortcut)
     const palette = page.getByTestId('command-palette')
     await expect(palette.getByRole('combobox')).toBeFocused()
+    return palette
+  }
+
+  test('reveal the active search option on return from the command palette', async () => {
+    const { input, resultAt, tabIdAt, expectActive, atHeight } =
+      await openScrollResults()
+    const firstId = await resultAt(0).getAttribute('id')
+    const lastId = await resultAt(18).getAttribute('id')
+    await input.hover()
+    for (let i = 0; i < 18; i++) await input.press('ArrowDown')
+    await expect(resultAt(18)).toHaveAttribute('aria-selected', 'true')
+    const palette = await openCommandPalette()
     await atHeight(360, async () => {
       await page.keyboard.press('Escape')
       await expect(palette).toBeHidden()
-      await expect(close).toBeFocused()
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', lastId!)
       await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(0)).not.toBeAttached()
+
+      await openCommandPalette()
+      await page.evaluate((id) => chrome.tabs.remove(id), tabIdAt(18))
+      // The palette hides search from role queries until it closes.
+      await expect(
+        page.getByTestId('search-tab-row-' + tabIdAt(18)),
+      ).not.toBeAttached()
+      await page.keyboard.press('Escape')
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', firstId!)
+      await expect(resultAt(0)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(0)).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(0)
     })
-    await page.keyboard.press('Enter')
-    await expect(resultAt(18)).not.toBeAttached()
-    await expect(rows).toHaveCount(18)
   })
+
+  for (const [surface, shortcut] of [
+    ['command palette', null],
+    ['Keyboard Shortcuts', 'Control+/'],
+    ['Settings', 'Control+,'],
+    ['workspace toolbar', 'Control+Shift+f'],
+  ] as const) {
+    test(`restore Close after shrinking the window while using the ${surface}`, async () => {
+      const { rows, resultAt, atHeight } = await openScrollResults()
+      const close = resultAt(18).getByRole('button', {
+        name: 'Close',
+        exact: true,
+      })
+      await close.focus()
+      await expect(close).toBeFocused()
+      if (shortcut) {
+        await page.keyboard.press(shortcut)
+        const target =
+          surface === 'workspace toolbar'
+            ? page.getByRole('group', { name: 'Workspace toolbar' })
+            : page.getByRole('dialog')
+        await expect
+          .poll(() =>
+            target.evaluate((node) => node.contains(document.activeElement)),
+          )
+          .toBe(true)
+      } else {
+        await openCommandPalette()
+      }
+      await atHeight(360, async () => {
+        await page.keyboard.press('Escape')
+        await expect(close).toBeFocused()
+        await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      })
+      await page.keyboard.press('Enter')
+      await expect(resultAt(18)).not.toBeAttached()
+      await expect(rows).toHaveCount(18)
+    })
+  }
 
   test('keep the bottom of Clear search clickable at the smallest lite popup font', async () => {
     await page.evaluate(async () => {
