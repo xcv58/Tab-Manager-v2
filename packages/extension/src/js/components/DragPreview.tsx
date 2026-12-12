@@ -61,7 +61,7 @@ export default observer(() => {
   return (
     <div
       data-testid="drag-action-preview"
-      className="rounded-md border px-3 py-2 text-sm font-medium text-center shadow-lg"
+      className="drag-action-preview rounded-md border px-3 py-2 text-sm font-medium text-center shadow-lg"
       style={{
         maxWidth: 'min(24rem, calc(100vw - 16px))',
         backgroundColor: colors.toolbarShellBackground,

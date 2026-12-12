@@ -241,13 +241,13 @@ test.describe('The Extension page should', () => {
     const dispatchDrag = async (
       type: 'dragstart' | 'dragover' | 'dragend',
       testId?: string,
-      atViewportEdge = false,
+      viewportPosition?: 'edge' | 'center',
     ) => {
       if (testId) {
         await expect(page.getByTestId(testId)).toBeAttached()
       }
       await page.evaluate(
-        async ({ type, testId, atViewportEdge }) => {
+        async ({ type, testId, viewportPosition }) => {
           const node = testId
             ? document.querySelector(`[data-testid="${testId}"]`)
             : document.body
@@ -259,14 +259,15 @@ test.describe('The Extension page should', () => {
               ? node.closest('[draggable="true"]') || node
               : node
           const rect = target.getBoundingClientRect()
+          const offset = viewportPosition === 'edge' ? 1 : 0.5
           const eventOptions = {
             bubbles: true,
             cancelable: true,
-            clientX: atViewportEdge
-              ? window.innerWidth - 1
+            clientX: viewportPosition
+              ? (window.innerWidth - 1) * offset
               : rect.left + rect.width / 2,
-            clientY: atViewportEdge
-              ? window.innerHeight - 1
+            clientY: viewportPosition
+              ? (window.innerHeight - 1) * offset
               : rect.top + rect.height / 2,
             dataTransfer: new DataTransfer(),
           }
@@ -279,7 +280,7 @@ test.describe('The Extension page should', () => {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           )
         },
-        { type, testId, atViewportEdge },
+        { type, testId, viewportPosition },
       )
     }
     const expectBadgeInsideViewport = async () => {
@@ -310,7 +311,7 @@ test.describe('The Extension page should', () => {
       await expect(badge).toHaveText('Move 1 tab to end')
       await dispatchDrag('dragover', 'new-window-drop-target')
       await expect(badge).toHaveText('Move 1 tab to new window')
-      await dispatchDrag('dragover', undefined, true)
+      await dispatchDrag('dragover', undefined, 'edge')
       await expect(badge).toHaveText('1 tab')
       await expectBadgeInsideViewport()
 
@@ -318,7 +319,7 @@ test.describe('The Extension page should', () => {
       await dispatchDrag(
         'dragover',
         `group-header-drop-beginning-${groupId}`,
-        true,
+        'edge',
       )
       await expect(badge).toHaveText('Add 1 tab to beginning of Reading')
       // Text content alone still matches when the name has shrunk to zero.
@@ -332,7 +333,7 @@ test.describe('The Extension page should', () => {
       await dispatchDrag(
         'dragover',
         `window-header-drop-beginning-${state.blockedWindowId}`,
-        true,
+        'edge',
       )
       await expect(badge).toHaveText('Cannot move tabs to this window')
       const lineCount = await badge.evaluate((node) => {
@@ -345,11 +346,11 @@ test.describe('The Extension page should', () => {
       await dispatchDrag(
         'dragover',
         `window-header-drop-beginning-${state.windowId}`,
-        true,
+        'edge',
       )
       await expect(badge).toHaveText('Move 1 tab to beginning')
       await expectBadgeInsideViewport()
-      await dispatchDrag('dragover', undefined, true)
+      await dispatchDrag('dragover', undefined, 'edge')
       await expect(badge).toHaveText('1 tab')
       await expectBadgeInsideViewport()
       await dispatchDrag('dragend', sourceTestId)
@@ -451,6 +452,47 @@ test.describe('The Extension page should', () => {
         .getByTestId('new-window-drop-target')
         .boundingBox()
       expect(target.y + target.height).toBeCloseTo(header.y + header.height, 0)
+
+      // A warning near the center can run out of space on every side.
+      await page.setViewportSize({ width: 390, height: 200 })
+      await dispatchDrag(
+        'dragover',
+        `window-header-drop-beginning-${state.blockedWindowId}`,
+        'center',
+      )
+      await expect(badge).toHaveText('Cannot move tabs to this window')
+      await expectBadgeInsideViewport()
+      await dispatchDrag('dragend', sourceTestId)
+
+      // Verify the actual highlighted row, not just a visible retry button.
+      await page.setViewportSize({ width: 800, height: 200 })
+      await retry.click()
+      const palette = page.getByTestId('command-palette')
+      const input = palette.getByRole('combobox', {
+        name: 'Search destinations',
+      })
+      await input.press('ArrowDown')
+      const active = palette.getByRole('option', { selected: true })
+      await expect(active).toContainText('Reading')
+      await expect(active).toBeInViewport({ ratio: 0.99 })
+      await page.setViewportSize({ width: 800, height: 356 })
+      await input.press('ArrowDown')
+      await expect(active).toContainText('Current window')
+      await page.setViewportSize({ width: 800, height: 200 })
+      await expect(active).toBeInViewport({ ratio: 0.99 })
+      await input.press('ArrowUp')
+      await expect(active).toContainText('Reading')
+      await expect(active).toBeInViewport({ ratio: 0.99 })
+      await input.press('Enter')
+      await expect(palette).toBeHidden()
+      await expect
+        .poll(() =>
+          page.evaluate(
+            async (id) => (await chrome.tabs.get(id)).groupId,
+            state.sourceId,
+          ),
+        )
+        .toBe(groupId)
     } finally {
       await dispatchDrag('dragend')
       await page.evaluate((size) => {
