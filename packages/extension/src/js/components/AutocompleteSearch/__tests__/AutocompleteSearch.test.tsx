@@ -2,6 +2,8 @@ import React from 'react'
 import { observable, runInAction } from 'mobx'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppThemeContext, lightAppTheme } from 'libs/appTheme'
+import * as browserCapabilities from 'libs/browserCapabilities'
+import { safariState } from 'safari/state'
 import AutocompleteSearch from '../index'
 import { useOptions } from 'components/hooks/useOptions'
 import { useStore, useTabHeight } from 'components/hooks/useStore'
@@ -39,7 +41,7 @@ jest.mock('react-window', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react')
 
   return {
-    VariableSizeList: ReactActual.forwardRef(
+    FixedSizeList: ReactActual.forwardRef(
       (
         {
           children,
@@ -47,12 +49,21 @@ jest.mock('react-window', () => {
           innerElementType = 'div',
           itemCount,
           itemData,
+          itemSize,
+          outerRef,
+          onScroll,
         }: {
           children: (props: any) => React.ReactNode
           height: number
           innerElementType?: keyof JSX.IntrinsicElements
           itemCount: number
           itemData: any
+          itemSize: number
+          outerRef: React.Ref<HTMLDivElement>
+          onScroll: (event: {
+            scrollOffset: number
+            scrollUpdateWasRequested: boolean
+          }) => void
         },
         ref,
       ) => {
@@ -63,14 +74,24 @@ jest.mock('react-window', () => {
         const InnerElement = innerElementType
 
         return (
-          <div data-testid="virtual-list" style={{ height }}>
+          <div
+            data-testid="virtual-list"
+            style={{ height }}
+            ref={outerRef}
+            onScroll={(event) =>
+              onScroll({
+                scrollOffset: event.currentTarget.scrollTop,
+                scrollUpdateWasRequested: false,
+              })
+            }
+          >
             <InnerElement>
               {Array.from({ length: itemCount }, (_, index) => (
                 <ReactActual.Fragment key={index}>
                   {children({
                     index,
                     data: itemData,
-                    style: { top: index * 40, height: 40 },
+                    style: { top: index * itemSize, height: itemSize },
                   })}
                 </ReactActual.Fragment>
               ))}
@@ -227,6 +248,29 @@ describe('AutocompleteSearch', () => {
     expect(focusStore.defocus.mock.invocationCallOrder[0]).toBeLessThan(
       stopType.mock.invocationCallOrder[0],
     )
+  })
+
+  it('keeps the keyboard selection when a rounded scroll looks like a pan', () => {
+    renderAutocompleteSearch({
+      open: true,
+      options: [
+        ...defaultOptions,
+        { ...defaultOptions[1], id: 3, title: 'Gamma tab' },
+      ],
+    })
+    const input = screen.getByRole('combobox')
+    act(() => input.focus())
+    const list = screen.getByTestId('virtual-list')
+    Object.defineProperty(list, 'clientHeight', { value: 91 })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    const third = screen.getAllByRole('option')[2]
+    expect(third).toHaveAttribute('aria-selected', 'true')
+    // At 125% scale Chromium can report 28.8px for the requested 29px.
+    // react-window reports that discrepancy as an unrequested scroll.
+    fireEvent.scroll(list, { target: { scrollTop: 28.8 } })
+    expect(third).toHaveAttribute('aria-selected', 'true')
+    expect(input).toHaveAttribute('aria-activedescendant', third.id)
   })
 
   it('moves the highlighted result with arrow keys', async () => {
@@ -529,50 +573,65 @@ describe('AutocompleteSearch', () => {
     },
   )
 
-  it('caps the lite popup result list height to the exact available space above the bottom controls', async () => {
-    const originalInnerHeight = window.innerHeight
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      value: 240,
-    })
+  it('reserves the lite controls when a Safari alert moves the open search', () => {
+    const safari = jest.replaceProperty(browserCapabilities, 'isSafari', true)
+    const bounds = jest
+      .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ bottom: window.innerHeight - 136 } as DOMRect)
+    try {
+      renderAutocompleteSearch({ open: true, bottomInset: 44 })
+      const list = screen.getByTestId('virtual-list')
+      expect(list).toHaveStyle({ height: '80px' })
 
-    const originalGetBoundingClientRect =
-      HTMLDivElement.prototype.getBoundingClientRect
-    HTMLDivElement.prototype.getBoundingClientRect = function () {
-      return {
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        bottom: 120,
-        right: 320,
-        width: 320,
-        height: 120,
-        toJSON: () => ({}),
-      } as DOMRect
+      bounds.mockReturnValue({ bottom: window.innerHeight - 104 } as DOMRect)
+      act(() => safariState.showError(new Error('Tab close failed')))
+      expect(list).toHaveStyle({ height: '48px' })
+
+      bounds.mockReturnValue({ bottom: window.innerHeight - 136 } as DOMRect)
+      act(() => safariState.dismissError())
+      expect(list).toHaveStyle({ height: '80px' })
+    } finally {
+      bounds.mockRestore()
+      safari.restore()
+      act(() => safariState.dismissError())
     }
-
-    renderAutocompleteSearch({
-      initialQuery: 'tab',
-      open: true,
-      bottomInset: 64,
-      options: new Array(12).fill(null).map((_, index) => ({
-        id: index + 1,
-        title: `Tab ${index + 1}`,
-        url: `https://example.com/${index + 1}`,
-        groupId: -1,
-        activate: jest.fn(),
-      })),
-    })
-
-    const virtualList = await screen.findByTestId('virtual-list')
-    expect(virtualList).toHaveStyle('height: 56px')
-
-    HTMLDivElement.prototype.getBoundingClientRect =
-      originalGetBoundingClientRect
-    Object.defineProperty(window, 'innerHeight', {
-      configurable: true,
-      value: originalInnerHeight,
-    })
   })
+
+  it.each([
+    { view: 'full view', bottomInset: undefined, height: 108 },
+    { view: 'lite popup', bottomInset: 64, height: 44 },
+  ])(
+    'fits the scrollable rows and padding in the $view',
+    ({ bottomInset, height }) => {
+      const bounds = jest
+        .spyOn(HTMLDivElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ bottom: window.innerHeight - 120 } as DOMRect)
+      try {
+        renderAutocompleteSearch({
+          open: true,
+          bottomInset,
+          options: Array.from({ length: 12 }, (_, index) => ({
+            id: index + 1,
+            title: `Tab ${index + 1}`,
+            url: `https://example.com/${index + 1}`,
+            groupId: -1,
+            activate: jest.fn(),
+          })),
+        })
+
+        expect(screen.getByRole('listbox')).toHaveStyle({
+          paddingTop: '4px',
+          paddingBottom: '8px',
+        })
+        const list = screen.getByTestId('virtual-list')
+        expect(list).toHaveStyle({ height: `${height}px` })
+
+        bounds.mockReturnValue({ bottom: window.innerHeight - 600 } as DOMRect)
+        fireEvent(window, new Event('resize'))
+        expect(list).toHaveStyle({ height: '480px' })
+      } finally {
+        bounds.mockRestore()
+      }
+    },
+  )
 })

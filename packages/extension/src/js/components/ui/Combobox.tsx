@@ -16,6 +16,8 @@ export interface VirtualListRef {
 
 export interface UseComboboxProps<T> {
   items: T[]
+  /** Height of the virtualized results viewport, when present. */
+  listHeight?: number
   inputValue: string
   onInputValueChange: (value: string) => void
   onSelect: (item: T) => void
@@ -34,6 +36,7 @@ export interface UseComboboxProps<T> {
 
 export function useCombobox<T>({
   items,
+  listHeight,
   inputValue,
   onInputValueChange,
   onSelect,
@@ -55,6 +58,8 @@ export function useCombobox<T>({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const isOpenRef = useRef(isOpen)
   const previousInputValueRef = useRef(inputValue)
+  const previousListHeight = useRef(listHeight)
+  const revealOnInputFocus = useRef(false)
   const previousIsOpenRef = useRef(isOpen)
   const previousHighlightResetKeyRef = useRef(highlightResetKey)
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -140,7 +145,10 @@ export function useCombobox<T>({
   // Keep a focused result selected by identity before paint. Input-owned
   // navigation retains its normal query/scope reset behavior.
   useLayoutEffect(() => {
+    const resized = previousListHeight.current !== listHeight
+    previousListHeight.current = listHeight
     if (!isOpen) {
+      revealOnInputFocus.current = false
       setHighlightedIndex(-1)
       previousInputValueRef.current = inputValue
       previousIsOpenRef.current = isOpen
@@ -155,28 +163,30 @@ export function useCombobox<T>({
 
     const focusedIndex = resultFocus.getFocusedIndex()
     if (focusedIndex >= 0) {
+      revealOnInputFocus.current = false
       setHighlightedIndex(focusedIndex)
+      if (resized) resultFocus.revealFocusedItem(focusedIndex)
     } else {
-      const firstValidIndex = autoHighlight ? firstEnabledIndex() : -1
-
-      setHighlightedIndex((currentIndex) => {
-        const currentItem =
-          currentIndex >= 0 && currentIndex < items.length
-            ? items[currentIndex]
-            : undefined
-        const shouldResetHighlight =
-          inputValueChanged ||
-          justOpened ||
-          scopeChanged ||
-          currentItem == null ||
-          isItemDisabled(currentItem)
-
-        if (!shouldResetHighlight) {
-          return currentIndex
-        }
-
-        return firstValidIndex
-      })
+      const currentItem = items[highlightedIndex]
+      const reset =
+        inputValueChanged ||
+        justOpened ||
+        scopeChanged ||
+        currentItem == null ||
+        isItemDisabled(currentItem)
+      let nextIndex = highlightedIndex
+      if (reset) {
+        nextIndex = autoHighlight ? firstEnabledIndex() : -1
+        setHighlightedIndex(nextIndex)
+      }
+      // A palette can own focus while a resize or tab removal moves the
+      // selection out of view. Only replay a missed reveal on focus return.
+      if (reset || resized) {
+        const defer =
+          !inputValueChanged && document.activeElement !== inputRef.current
+        revealOnInputFocus.current = nextIndex >= 0 && defer
+        if (nextIndex >= 0 && !defer) listRef.current?.scrollToItem(nextIndex)
+      }
     }
 
     previousInputValueRef.current = inputValue
@@ -184,6 +194,8 @@ export function useCombobox<T>({
     previousHighlightResetKeyRef.current = highlightResetKey
   }, [
     items,
+    listHeight,
+    highlightedIndex,
     inputValue,
     isOpen,
     autoHighlight,
@@ -191,6 +203,7 @@ export function useCombobox<T>({
     isItemDisabled,
     highlightResetKey,
     resultFocus.getFocusedIndex,
+    resultFocus.revealFocusedItem,
   ])
 
   const preservePopupInteraction = useCallback((target: EventTarget | null) => {
@@ -216,7 +229,7 @@ export function useCombobox<T>({
     tabIndex: resultNavigation ? -1 : undefined,
   })
 
-  const getInputProps = () => ({
+  const getInputProps = ({ revealOnFocus = true } = {}) => ({
     ref: inputRef,
     value: inputValue,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -275,6 +288,9 @@ export function useCombobox<T>({
       }
     },
     onFocus: () => {
+      if (revealOnFocus && revealOnInputFocus.current && highlightedIndex >= 0)
+        listRef.current?.scrollToItem(highlightedIndex)
+      revealOnInputFocus.current = false
       if (onOpenChange) onOpenChange(true)
     },
     onBlur: () => {
@@ -372,6 +388,18 @@ export function useCombobox<T>({
     },
   })
 
+  const hoverItem = (index: number) => {
+    if (
+      highlightOnHover &&
+      !resultFocus.hasFocus() &&
+      index !== highlightedIndex &&
+      index >= 0 &&
+      index < items.length &&
+      !isItemDisabled(items[index])
+    )
+      setHighlightedIndex(index)
+  }
+
   const getItemProps = ({ index, item }: { index: number; item: T }) => {
     const disabled = isItemDisabled(item)
     return {
@@ -388,11 +416,8 @@ export function useCombobox<T>({
           onSelect(item)
         }
       },
-      onMouseEnter: () => {
-        if (highlightOnHover && !disabled) {
-          setHighlightedIndex(index)
-        }
-      },
+      // Keyboard scrolling also fires mouseenter under a stationary pointer.
+      onMouseMove: () => hoverItem(index),
     }
   }
 
@@ -400,6 +425,7 @@ export function useCombobox<T>({
     focusItem: resultFocus.focusItem,
     focusList: resultFocus.focusList,
     hasResultFocus: resultFocus.hasFocus,
+    hoverItem,
     highlightedIndex,
     listRef,
     getRootProps,

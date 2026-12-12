@@ -26,7 +26,7 @@ import { openURL } from 'libs'
 import { getChromeTabGroupColor } from 'libs/chromeTabGroupColors'
 import { filterCommandOptions, type CommandOption } from './filterOptions'
 import { useCombobox } from 'components/ui/Combobox'
-import { VariableSizeList } from 'react-window'
+import { FixedSizeList, type ListChildComponentProps } from 'react-window'
 import { useAppTheme } from 'libs/appTheme'
 import {
   getSearchMatchMode,
@@ -424,6 +424,7 @@ type Props = {
 
 const LISTBOX_PADDING_TOP = 4
 const LISTBOX_PADDING_BOTTOM = 8
+const LISTBOX_VERTICAL_PADDING = LISTBOX_PADDING_TOP + LISTBOX_PADDING_BOTTOM
 
 export const getAutocompleteListHeight = ({
   itemCount,
@@ -438,30 +439,15 @@ export const getAutocompleteListHeight = ({
     return 0
   }
 
-  const verticalPadding = LISTBOX_PADDING_TOP + LISTBOX_PADDING_BOTTOM
-  const naturalHeight = Math.min(20, itemCount) * tabHeight + verticalPadding
-  const minimumHeight = tabHeight + verticalPadding
-  const cappedHeight = Math.min(naturalHeight, maxHeight)
-
-  if (Number.isFinite(maxHeight)) {
-    return Math.max(0, cappedHeight)
-  }
-
-  return Math.max(minimumHeight, cappedHeight)
+  const naturalHeight =
+    Math.min(20, itemCount) * tabHeight + LISTBOX_VERTICAL_PADDING
+  return Math.max(0, Math.min(naturalHeight, maxHeight))
 }
 
 // Keep the virtual row component stable when its highlight or overlay changes.
 // Remounting it would destroy an open search-result context menu.
-const SearchResultRow = ({
-  index,
-  style,
-  data,
-}: {
-  index: number
-  style: React.CSSProperties
-  data: any
-}) => {
-  const { actionStore } = useStore()
+const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
+  const { actionStore, userStore } = useStore()
   const option = data.options[index]
   // A search menu outlives the row only when a rename is about to re-filter it.
   useEffect(
@@ -495,9 +481,23 @@ const SearchResultRow = ({
     <li
       {...itemProps}
       {...menuProps}
+      onKeyDownCapture={(event) => {
+        // Reveal the retained row before a nested control or the row itself
+        // opens an overlay and measures its anchor.
+        const opensMenu =
+          event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')
+        const opensDetails =
+          event.altKey && event.key === 'ArrowDown' && userStore.showTabTooltip
+        if (
+          (opensMenu || opensDetails) &&
+          !isImeKey(event.nativeEvent) &&
+          option instanceof Tab &&
+          event.currentTarget.contains(event.target as Node)
+        )
+          event.currentTarget.scrollIntoView({ block: 'nearest' })
+      }}
       style={{
         ...style,
-        top: Number(style.top) + LISTBOX_PADDING_TOP,
         margin: 0,
         padding: 0,
         listStyle: 'none',
@@ -521,6 +521,44 @@ const SearchResultRow = ({
     </li>
   )
 }
+
+type SearchRowElement = React.ReactElement<
+  ListChildComponentProps<{
+    options: SearchOption[]
+    retainedIndex: number
+    tabHeight: number
+  }>
+>
+
+// react-window normally unmounts everything outside its overscan range.
+// Keep one extra row in the same keyed array so the browser retains the
+// actual focused control or overlay opener as the visible range changes.
+const SearchResultList = React.forwardRef<
+  HTMLUListElement,
+  { children: SearchRowElement[] }
+>(function SearchResultList({ children, ...props }, ref) {
+  const first = children[0]
+  const data = first?.props.data
+  const index = data?.retainedIndex ?? -1
+  let rows = children
+  if (first && data && index >= 0) {
+    const before = index < first.props.index
+    if (before || index > children[children.length - 1].props.index) {
+      const { style } = first.props
+      const retained = React.cloneElement(first, {
+        key: getResultKey(data.options[index]),
+        index,
+        style: { ...style, top: index * data.tabHeight },
+      })
+      rows = before ? [retained, ...children] : [...children, retained]
+    }
+  }
+  return (
+    <ul {...props} ref={ref}>
+      {rows}
+    </ul>
+  )
+})
 
 const AutocompleteSearch = observer((props: Props) => {
   const {
@@ -552,7 +590,12 @@ const AutocompleteSearch = observer((props: Props) => {
   const options = useOptions(resultMenuEnabled)
   const tabHeight = useTabHeight()
   const rootRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const scrollGesture = useRef<'pan' | { wheelY: number } | null>(null)
   const [dismissed, setDismissed] = useState(false)
+  // A dialog or the toolbar can borrow focus and return it to a nested
+  // control. Keep that row mounted until focus moves within search again.
+  const [focusedKey, setFocusedKey] = useState<string>()
   const isOpenControlled = propOpen !== undefined
 
   const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(
@@ -594,7 +637,10 @@ const AutocompleteSearch = observer((props: Props) => {
     hoverStore.hideTooltip(undefined, 'search')
   }, [query, hoverStore])
   useEffect(() => {
-    if (!isOpen) hoverStore.hideTooltip(undefined, 'search')
+    if (!isOpen) {
+      setFocusedKey(undefined)
+      hoverStore.hideTooltip(undefined, 'search')
+    }
   }, [isOpen, hoverStore])
 
   useEffect(() => {
@@ -646,6 +692,13 @@ const AutocompleteSearch = observer((props: Props) => {
   }, [options, query, filterOptions, resultMenuEnabled])
 
   const itemCount = filteredOptions.length
+  const borderWidth = theme.mode === 'dark' ? 1 : 0
+  const listHeight = getAutocompleteListHeight({
+    itemCount,
+    tabHeight,
+    maxHeight: availableListHeight - 2 * borderWidth,
+  })
+  const rowViewportHeight = Math.max(0, listHeight - LISTBOX_VERTICAL_PADDING)
 
   const handleSelect = (option: SearchOption) => {
     if (!option || typeof option === 'string') return
@@ -670,6 +723,7 @@ const AutocompleteSearch = observer((props: Props) => {
 
   const onResultFocus = useCallback(
     (option: SearchOption | null) => {
+      setFocusedKey(option ? getResultKey(option) : undefined)
       if (option instanceof Tab)
         focusStore.focus(option, {
           surface: 'search',
@@ -685,6 +739,7 @@ const AutocompleteSearch = observer((props: Props) => {
     focusItem,
     focusList,
     hasResultFocus,
+    hoverItem,
     highlightedIndex,
     listRef,
     getRootProps,
@@ -693,6 +748,7 @@ const AutocompleteSearch = observer((props: Props) => {
     getItemProps,
   } = useCombobox({
     items: filteredOptions,
+    listHeight: rowViewportHeight,
     inputValue: query,
     onInputValueChange: (value) => {
       if (value.startsWith('>')) {
@@ -746,40 +802,159 @@ const AutocompleteSearch = observer((props: Props) => {
     searchStore,
   ])
 
-  const inputProps = getInputProps()
+  const menuTab = actionStore.menu?.searchTab
+  const inputProps = getInputProps({ revealOnFocus: !menuTab })
   const rootProps = getRootProps()
   const listboxProps = getListboxProps()
 
-  useEffect(() => {
-    if (!bottomInset) {
-      setAvailableListHeight(Number.POSITIVE_INFINITY)
-      return
-    }
+  const paletteResultKey = actionStore.paletteOpen
+    ? actionStore.paletteFocusTarget?.closest<HTMLElement>('[data-result-key]')
+        ?.dataset.resultKey
+    : undefined
+  // A right-click menu can open the palette without focusing its row.
+  // Keep that opener mounted until the palette restores focus next frame.
+  useLayoutEffect(() => {
+    if (paletteResultKey) setFocusedKey(paletteResultKey)
+  }, [paletteResultKey])
+  const retainedKey =
+    actionStore.groupCreation?.searchResultKey ?? paletteResultKey ?? focusedKey
+  const retainedIndex = useMemo(() => {
+    if (menuTab) return filteredOptions.indexOf(menuTab)
+    return retainedKey
+      ? filteredOptions.findIndex((item) => getResultKey(item) === retainedKey)
+      : -1
+  }, [filteredOptions, menuTab, retainedKey])
+  useLayoutEffect(() => {
+    if (retainedIndex >= 0) listRef.current?.scrollToItem(retainedIndex)
+  }, [listRef, retainedIndex, rowViewportHeight])
+
+  // Notices can appear after autofocus and move the field without resizing it.
+  const safariError = isSafari && safariState.error
+  const savedSearchNotice =
+    searchStore.searchContext === 'unclassified' &&
+    userStore.loaded &&
+    userStore.preserveSearch
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!isOpen || !root) return
 
     const updateAvailableHeight = () => {
-      if (!rootRef.current) {
-        return
-      }
-
-      const rect = rootRef.current.getBoundingClientRect()
-      const nextHeight = window.innerHeight - rect.bottom - bottomInset
-
-      setAvailableListHeight(Math.max(0, nextHeight))
+      const { bottom } = root.getBoundingClientRect()
+      setAvailableListHeight(
+        Math.floor(window.innerHeight - bottom - bottomInset),
+      )
     }
 
     updateAvailableHeight()
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(updateAvailableHeight)
+    observer?.observe(root)
+    if (safariError || savedSearchNotice) {
+      root
+        .closest('main')
+        ?.querySelectorAll(
+          '[data-safari-action-controls], [data-saved-search-notice]',
+        )
+        .forEach((notice) => observer?.observe(notice))
+    }
     window.addEventListener('resize', updateAvailableHeight)
 
     return () => {
+      observer?.disconnect()
       window.removeEventListener('resize', updateAvailableHeight)
     }
-  }, [bottomInset, isOpen, itemCount, query])
+  }, [bottomInset, isOpen, safariError, savedSearchNotice])
 
-  const listHeight = getAutocompleteListHeight({
-    itemCount,
-    tabHeight,
-    maxHeight: availableListHeight,
-  })
+  const handleScrollGesture = (event: React.WheelEvent | React.TouchEvent) => {
+    // The details card renders outside the list but its events bubble here.
+    const target = event.target as Node
+    if (!event.currentTarget.contains(target)) return
+    if (actionStore.menu?.searchTab) {
+      // User scrolling releases the opener. A resize can scroll it into
+      // view programmatically without dismissing the menu.
+      searchInputRef.current?.focus({ preventScroll: true })
+      actionStore.closeMenu()
+    }
+    const scroller = scrollRef.current
+    const wheel = 'deltaY' in event
+    if (
+      !scroller?.contains(target) ||
+      (wheel && (!event.deltaY || event.ctrlKey))
+    )
+      return
+    if (
+      hoverStore.hoveredSurface === 'search' &&
+      document.activeElement?.closest('[data-tab-details-panel]') &&
+      scroller.scrollHeight > scroller.clientHeight
+    ) {
+      // Move focus before the card unmounts so Enter follows the scrolled
+      // selection instead of the global shortcut for the previous tab.
+      searchInputRef.current?.focus({ preventScroll: true })
+      hoverStore.hideTooltip(undefined, 'search')
+    }
+    if (document.activeElement === searchInputRef.current)
+      scrollGesture.current = wheel ? { wheelY: event.clientY } : 'pan'
+  }
+
+  useLayoutEffect(() => {
+    scrollGesture.current = null
+  }, [isOpen, query, rowViewportHeight, tabHeight])
+
+  const updateScrollHighlight = (scrollOffset: number) => {
+    // At fractional display scales, a rounded keyboard scroll can come back
+    // from react-window as unrequested. Only follow an actual user gesture.
+    const gesture = scrollGesture.current
+    const scroller = scrollRef.current
+    if (
+      !gesture ||
+      !scroller ||
+      document.activeElement !== searchInputRef.current
+    )
+      return
+    const bottom = scrollOffset + scroller.clientHeight
+    const first = Math.floor(scrollOffset / tabHeight)
+    const end = Math.min(itemCount, Math.ceil(bottom / tabHeight))
+
+    if (gesture === 'pan') {
+      // A touch pan (including momentum) has no hover target. Keep a visible
+      // selection, otherwise choose the nearest fully visible enabled row.
+      if (highlightedIndex < 0) return
+      const top = highlightedIndex * tabHeight
+      if (top >= scrollOffset && top + tabHeight <= bottom) return
+      const forward = top < scrollOffset
+      let partial = -1
+      for (
+        let i = forward ? first : end - 1;
+        i >= first && i < end;
+        i += forward ? 1 : -1
+      ) {
+        if (isResultDisabled(filteredOptions[i])) continue
+        if (i * tabHeight >= scrollOffset && (i + 1) * tabHeight <= bottom)
+          return hoverItem(i)
+        if (partial < 0) partial = i
+      }
+      if (partial >= 0) hoverItem(partial)
+      return
+    }
+
+    // react-window disables pointer events while scrolling. Use the actual
+    // offset, including partial rows and wheel deltas clamped at either end.
+    const y = gesture.wheelY - scroller.getBoundingClientRect().top
+    if (y < 0 || y >= scroller.clientHeight) return
+    const index = Math.floor((scrollOffset + y) / tabHeight)
+    if (!filteredOptions[index]) return
+    if (!isResultDisabled(filteredOptions[index])) return hoverItem(index)
+
+    // A group heading cannot be selected. Keep a visible selection or use
+    // the next visible tab, falling back to the one above the heading.
+    if (highlightedIndex >= first && highlightedIndex < end) return
+    for (let i = index + 1; i < end; i++)
+      if (!isResultDisabled(filteredOptions[i])) return hoverItem(i)
+    for (let i = index - 1; i >= first; i--)
+      if (!isResultDisabled(filteredOptions[i])) return hoverItem(i)
+  }
 
   const handleEscape = () => {
     search('')
@@ -855,6 +1030,7 @@ const AutocompleteSearch = observer((props: Props) => {
           value={inputProps.value}
           onChange={inputProps.onChange}
           onKeyDown={(event) => {
+            scrollGesture.current = null
             if (isImeKey(event.nativeEvent)) return
             const highlighted = filteredOptions[highlightedIndex]
             if (
@@ -871,11 +1047,18 @@ const AutocompleteSearch = observer((props: Props) => {
             inputProps.onKeyDown(event)
           }}
           onFocus={() => {
+            // Scrolling dismisses a menu by focusing search before closing it.
+            // Stay at the menu's row instead of revealing an older selection.
+            if (menuTab) hoverItem(retainedIndex)
+            else if (focusedKey && highlightedIndex >= 0)
+              listRef.current?.scrollToItem(highlightedIndex)
+            setFocusedKey(undefined)
             setDismissed(false)
             startType()
             inputProps.onFocus()
           }}
           onBlur={(e) => {
+            scrollGesture.current = null
             // Firefox can deliver input blur before the result's focus event.
             // Update the model first: ending typing otherwise lets the old
             // workspace row reclaim DOM focus during this transition.
@@ -883,7 +1066,9 @@ const AutocompleteSearch = observer((props: Props) => {
               e.relatedTarget instanceof Element
                 ? e.relatedTarget.closest<HTMLElement>('[role="option"]')
                 : null
-            if (!isCommand && nextRow && rootRef.current?.contains(nextRow)) {
+            const enteringResult =
+              !isCommand && nextRow && rootRef.current?.contains(nextRow)
+            if (enteringResult) {
               const option = filteredOptions.find(
                 (option) =>
                   String(getResultKey(option)) === nextRow.dataset.resultKey,
@@ -891,7 +1076,9 @@ const AutocompleteSearch = observer((props: Props) => {
               if (option && !isResultDisabled(option)) onResultFocus(option)
             }
             stopType()
-            inputProps.onBlur(e as any)
+            // A delayed input blur must not close the list if the result
+            // immediately opens a dialog or moves focus to the toolbar.
+            if (!enteringResult) inputProps.onBlur(e as any)
           }}
           autoFocus={
             (autoFocus ?? userStore.autoFocusSearch) &&
@@ -948,13 +1135,26 @@ const AutocompleteSearch = observer((props: Props) => {
             if (event.currentTarget.contains(event.target as Node))
               actionStore.finishSearchResultInteraction(true)
           }}
-          onWheel={(event) => {
-            if (
-              actionStore.menu?.searchTab &&
-              event.currentTarget.contains(event.target as Node)
-            )
-              actionStore.closeMenu()
+          onWheel={handleScrollGesture}
+          onMouseLeave={() => {
+            // A wheel scroll may finish after the pointer leaves the list.
+            if (scrollGesture.current) scrollGesture.current = 'pan'
           }}
+          onMouseMove={(event) => {
+            const gesture = scrollGesture.current
+            if (!gesture || gesture === 'pan') return
+            gesture.wheelY = event.clientY
+            // During a wheel gesture the scroller receives moves instead of its rows.
+            const scroller = scrollRef.current
+            if (scroller && event.target === scroller)
+              updateScrollHighlight(scroller.scrollTop)
+          }}
+          onPointerDown={(event) => {
+            // Dragging the native scrollbar has no result under the pointer.
+            if (event.target === scrollRef.current)
+              scrollGesture.current = 'pan'
+          }}
+          onTouchMove={handleScrollGesture}
           style={{
             position: 'absolute',
             top: '100%',
@@ -963,10 +1163,12 @@ const AutocompleteSearch = observer((props: Props) => {
             zIndex: 1300,
             backgroundColor: theme.palette.background.paper,
             color: theme.palette.text.primary,
-            border:
-              theme.mode === 'dark'
-                ? `1px solid ${theme.palette.divider}`
-                : undefined,
+            border: borderWidth
+              ? `${borderWidth}px solid ${theme.palette.divider}`
+              : undefined,
+            // Keep react-window's row offsets and scrollToItem aligned.
+            paddingTop: itemCount ? LISTBOX_PADDING_TOP : 0,
+            paddingBottom: itemCount ? LISTBOX_PADDING_BOTTOM : 0,
             borderRadius: '0 0 4px 4px',
             boxShadow:
               '0 5px 5px -3px rgba(0,0,0,0.2), 0 8px 10px 1px rgba(0,0,0,0.14), 0 3px 14px 2px rgba(0,0,0,0.12)',
@@ -985,10 +1187,17 @@ const AutocompleteSearch = observer((props: Props) => {
                   : t('No matching tabs')}
             </div>
           ) : (
-            <VariableSizeList
+            <FixedSizeList
               ref={listRef}
+              outerRef={scrollRef}
+              onScroll={({ scrollOffset, scrollUpdateWasRequested }) => {
+                if (!scrollUpdateWasRequested)
+                  updateScrollHighlight(scrollOffset)
+              }}
               itemData={{
                 options: filteredOptions,
+                retainedIndex,
+                tabHeight,
                 highlightedIndex,
                 getItemProps,
                 isCommand,
@@ -1006,16 +1215,16 @@ const AutocompleteSearch = observer((props: Props) => {
                   : undefined,
                 searchMatchMode: searchMatchModeRef.current,
               }}
-              height={listHeight}
+              height={rowViewportHeight}
               width="100%"
-              innerElementType="ul"
-              itemSize={() => tabHeight}
+              innerElementType={SearchResultList}
+              itemSize={tabHeight}
               overscanCount={5}
               itemCount={itemCount}
               itemKey={(index, data) => getResultKey(data.options[index])}
             >
               {SearchResultRow}
-            </VariableSizeList>
+            </FixedSizeList>
           )}
         </div>
       )}
