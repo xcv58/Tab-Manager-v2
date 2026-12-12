@@ -30,9 +30,11 @@ export const useResultFocus = <T>({
   } | null>(null)
   const previousItems = useRef(items)
   const frame = useRef(0)
+  const pendingKey = useRef<string | number | null>(null)
   const cancelPendingFocus = useCallback(() => {
     if (frame.current) cancelAnimationFrame(frame.current)
     frame.current = 0
+    pendingKey.current = null
   }, [])
   const releaseFocus = useCallback(() => {
     cancelPendingFocus()
@@ -55,6 +57,7 @@ export const useResultFocus = <T>({
       highlightItem(index) // Also scrolls an unmounted virtual row into view.
       const apply = (attempt = 0) => {
         frame.current = 0
+        pendingKey.current = null
         const active = document.activeElement
         if (active !== previousActive && active !== document.body) return
         const node = document.getElementById(getItemId(index))
@@ -62,6 +65,9 @@ export const useResultFocus = <T>({
         if (node?.dataset.resultKey === String(key)) {
           node.focus({ preventScroll: true })
         } else if (attempt < 10) {
+          // Keep the intended neighbor through renders while its row mounts.
+          // The removed row may already be absent from previousItems.
+          pendingKey.current = key
           frame.current = requestAnimationFrame(() => apply(attempt + 1))
         }
       }
@@ -91,12 +97,23 @@ export const useResultFocus = <T>({
 
   const hasFocus = useCallback(() => focused.current !== null, [])
   const getFocusedIndex = useCallback(() => {
-    const current = focused.current
-    if (!enabled || !current) return -1
-    return items.findIndex(
-      (item) => getKey(item) === current.key && !isDisabled(item),
-    )
+    const key = pendingKey.current ?? focused.current?.key
+    if (!enabled || key == null) return -1
+    return items.findIndex((item) => getKey(item) === key && !isDisabled(item))
   }, [enabled, items, getKey, isDisabled])
+
+  // Resizing or reordering can move the focused row outside the rendered
+  // range. Preserve focus on nested controls and leave open menus alone.
+  const revealFocusedItem = useCallback(
+    (index: number) => {
+      const row = focused.current?.element
+      if (!row) return
+      const active = document.activeElement
+      if (row.contains(active)) highlightItem(index)
+      else if (!row.isConnected && active === document.body) focusItem(index)
+    },
+    [focusItem, highlightItem],
+  )
 
   useEffect(() => {
     if (!enabled) {
@@ -135,17 +152,11 @@ export const useResultFocus = <T>({
     const current = focused.current
     if (!enabled || !current) return
     const active = document.activeElement
-    const oldIndex = previous.findIndex((item) => getKey(item) === current.key)
+    const key = pendingKey.current ?? current.key
+    const oldIndex = previous.findIndex((item) => getKey(item) === key)
     const currentIndex = getFocusedIndex()
     if (currentIndex >= 0) {
-      // A reordered virtual row may leave the mounted range and lose its DOM
-      // node. Recover that same result without interrupting input or menu focus.
-      if (
-        currentIndex !== oldIndex &&
-        active === document.body &&
-        !current.element.isConnected
-      )
-        focusItem(currentIndex)
+      if (currentIndex !== oldIndex) revealFocusedItem(currentIndex)
       return
     }
     cancelPendingFocus()
@@ -169,11 +180,19 @@ export const useResultFocus = <T>({
     getKey,
     isDisabled,
     getFocusedIndex,
+    revealFocusedItem,
     focusItem,
     focusList,
     cancelPendingFocus,
     releaseFocus,
   ])
 
-  return { focusItem, focusList, onFocus, hasFocus, getFocusedIndex }
+  return {
+    focusItem,
+    focusList,
+    onFocus,
+    hasFocus,
+    getFocusedIndex,
+    revealFocusedItem,
+  }
 }

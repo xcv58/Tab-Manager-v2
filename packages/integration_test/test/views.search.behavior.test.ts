@@ -870,6 +870,629 @@ test.describe('The Extension page should', () => {
     await expect(searchInput).toBeFocused()
   })
 
+  const openScrollResults = async () => {
+    await page.evaluate(async () => {
+      await chrome.storage.sync.set({
+        fontSize: 6,
+        searchHistory: false,
+        showSearchResultMenu: true,
+      })
+      for (let i = 1; i <= 19; i++) {
+        await chrome.tabs.create({
+          url: `data:text/html,<title>Scroll fixture ${i}</title>`,
+          active: false,
+        })
+      }
+    })
+    await page.reload()
+    await expect(page.locator('html')).toHaveCSS('font-size', '6px')
+    const input = page.getByRole('combobox', { name: 'Search tabs or URLs' })
+    await input.fill('Scroll fixture')
+    const list = page.getByRole('listbox')
+    const rows = list.getByRole('option')
+    await expect(rows).toHaveCount(19)
+    await expect(rows.last()).toBeInViewport({ ratio: 1 })
+    // Positional locators change identity as the virtual list scrolls.
+    const keys = await rows.evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('data-result-key')!),
+    )
+    const resultAt = (index: number) =>
+      list.locator(`[data-result-key="${keys[index]}"]`)
+    const tabIdAt = (index: number) => Number(keys[index].slice('tab-'.length))
+    const expectActive = async (index: number) => {
+      await expect
+        .poll(() =>
+          page.evaluate(
+            async (id) => (await chrome.tabs.get(id)).active,
+            tabIdAt(index),
+          ),
+        )
+        .toBe(true)
+    }
+    const atHeight = async (height: number, run: () => Promise<void>) => {
+      const viewport = page.viewportSize()!
+      try {
+        await page.setViewportSize({ ...viewport, height })
+        await expect(
+          page.locator('.toolbar-search [role="listbox"]'),
+        ).toBeInViewport({ ratio: 1 })
+        await run()
+      } finally {
+        await page.setViewportSize(viewport)
+      }
+    }
+    const focusFirstResult = async () => {
+      const opener = resultAt(0).getByTestId(/^search-tab-row-/)
+      await opener.click({ button: 'right' })
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(opener).toBeFocused()
+      return opener
+    }
+    const scrollAwayFromFocusedResult = async () => {
+      const opener = await focusFirstResult()
+      await list.hover()
+      await page.mouse.wheel(0, 600)
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(0)).not.toBeInViewport()
+      await expect(opener).toBeFocused()
+    }
+    return {
+      input,
+      list,
+      rows,
+      resultAt,
+      tabIdAt,
+      expectActive,
+      atHeight,
+      focusFirstResult,
+      scrollAwayFromFocusedResult,
+    }
+  }
+
+  test('scroll to the last full-view result after shrinking the window at 6px', async () => {
+    const { list, rows, atHeight } = await openScrollResults()
+    await atHeight(590, async () => {
+      await expect(rows.last()).not.toBeInViewport({ ratio: 1 })
+      await list.hover()
+      await page.mouse.wheel(0, 300)
+      await expect(rows.last()).toBeInViewport({ ratio: 1 })
+      await expect(rows.first()).not.toBeInViewport({ ratio: 1 })
+    })
+    await expect(rows.first()).toBeInViewport({ ratio: 1 })
+    await expect(rows.last()).toBeInViewport({ ratio: 1 })
+  })
+
+  test('fit an autofocused search when the legacy saved-search notice appears', async () => {
+    const { input, list, resultAt, atHeight } = await openScrollResults()
+    await page.evaluate(() =>
+      chrome.storage.sync.set({ autoFocusSearch: true, preserveSearch: true }),
+    )
+    const legacyURL = new URL(extensionURL)
+    legacyURL.searchParams.delete('restore_search')
+    await atHeight(360, async () => {
+      await page.goto(legacyURL.href)
+      await expect(
+        page.getByRole('link', { name: 'Reopen with saved searches' }),
+      ).toBeVisible()
+      await expect(input).toBeFocused()
+      await input.fill('Scroll fixture')
+      await expect(list).toBeInViewport({ ratio: 1 })
+      await list.hover()
+      await page.mouse.wheel(0, 600)
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+    })
+  })
+
+  test('reveal the first match when refining a scrolled search', async () => {
+    const { input, list, resultAt, atHeight } = await openScrollResults()
+    const first = resultAt(0)
+    const firstId = await first.getAttribute('id')
+    await atHeight(360, async () => {
+      await list.hover()
+      await page.mouse.wheel(0, 600)
+      await expect(first).not.toBeAttached()
+      await input.press('Backspace')
+      await expect(input).toHaveValue('Scroll fixtur')
+      await expect(first).toBeInViewport({ ratio: 1 })
+      await expect(first).toHaveAttribute('aria-selected', 'true')
+      await expect(input).toHaveAttribute('aria-activedescendant', firstId!)
+    })
+  })
+
+  test('keep keyboard focus on a result when the window shrinks', async () => {
+    const { resultAt, atHeight } = await openScrollResults()
+    const last = resultAt(18)
+    const previous = resultAt(17)
+    await previous.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(last).toBeFocused()
+    await atHeight(360, async () => {
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(last).toBeFocused()
+      await page.keyboard.press('ArrowUp')
+      await expect(previous).toBeFocused()
+    })
+  })
+
+  test('activate the highlighted result after scrolling away and back', async () => {
+    const { resultAt, expectActive, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    const first = resultAt(0)
+    const second = resultAt(1)
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      await page.mouse.wheel(0, -600)
+      await expect(first).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('ArrowDown')
+      await expect(second).toBeFocused()
+      await expect(second).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(1)
+    })
+  })
+
+  test('reveal the active result when returning to the search input after scrolling away', async () => {
+    const {
+      input,
+      resultAt,
+      expectActive,
+      atHeight,
+      scrollAwayFromFocusedResult,
+    } = await openScrollResults()
+    const first = resultAt(0)
+    const firstId = await first.getAttribute('id')
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      await input.click()
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', firstId!)
+      await expect(first).toBeInViewport({ ratio: 1 })
+      await expect(first).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(0)
+    })
+  })
+
+  test('open keyboard details for the focused result after scrolling away', async () => {
+    const { input, resultAt, tabIdAt, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    const title = await page.evaluate(
+      async (id) => (await chrome.tabs.get(id)).title,
+      tabIdAt(0),
+    )
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      // Move off the results without moving focus or triggering a hover card.
+      await input.hover()
+      await page.keyboard.press('Alt+ArrowDown')
+      await expect(resultAt(0)).toBeInViewport({ ratio: 1 })
+      await expect(page.getByTestId('tab-tooltip-title')).toHaveText(title!)
+      await expect(
+        page
+          .getByTestId('tab-details-tooltip')
+          .getByRole('button', { name: 'Copy title' }),
+      ).toBeFocused()
+    })
+  })
+
+  test('activate the visible result after scrolling away from keyboard details', async () => {
+    const { input, resultAt, expectActive, atHeight, focusFirstResult } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      await focusFirstResult()
+      await input.hover()
+      await page.keyboard.press('Alt+ArrowDown')
+      const details = page.getByTestId('tab-details-tooltip')
+      await expect(
+        details.getByRole('button', { name: 'Copy title' }),
+      ).toBeFocused()
+
+      // Wheel over the list, outside the card. The eleventh result moves
+      // under the pointer when the list reaches its lower limit.
+      await resultAt(2).hover({ position: { x: 100, y: 8 } })
+      await page.mouse.wheel(0, 600)
+      await expect(details).toBeHidden()
+      await expect(input).toBeFocused()
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(10)).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(10)
+    })
+  })
+
+  test('reveal the focused result before opening its keyboard context menu', async () => {
+    const { resultAt, tabIdAt, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      await page.keyboard.press('Shift+F10')
+      const menu = page.getByTestId(`search-tab-${tabIdAt(0)}-actions-menu`)
+      await expect(menu).toBeVisible()
+      await expect(resultAt(0)).toBeInViewport({ ratio: 1 })
+      await expect(menu.getByRole('menuitem').first()).toBeFocused()
+      const row = (await resultAt(0).boundingBox())!
+      expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(
+        row.y + row.height,
+      )
+      await page.keyboard.press('End')
+      await expect(
+        menu.locator('[role="menuitem"]:enabled').last(),
+      ).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(resultAt(0).getByTestId(/^search-tab-row-/)).toBeFocused()
+    })
+  })
+
+  test('keep Close focused and close the intended tab after resizing', async () => {
+    const { rows, resultAt, atHeight } = await openScrollResults()
+    const last = resultAt(18)
+    const close = last.getByRole('button', { name: 'Close', exact: true })
+    await close.focus()
+    await expect(close).toBeFocused()
+    await atHeight(360, async () => {
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(close).toBeFocused()
+    })
+    await expect(close).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(last).not.toBeAttached()
+    await expect(rows).toHaveCount(18)
+  })
+
+  test('keep the selected search menu action and its opener when resizing', async () => {
+    const { resultAt, atHeight } = await openScrollResults()
+    const last = resultAt(18)
+    await last.press('Shift+F10')
+    const menu = page.getByRole('menu')
+    const copy = menu.getByRole('menuitem', { name: 'Copy URL', exact: true })
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(copy).toBeFocused()
+    await atHeight(360, async () => {
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(copy).toBeInViewport({ ratio: 1 })
+      await expect(copy).toBeFocused()
+    })
+    await expect(copy).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(last).toBeFocused()
+  })
+
+  test('keep the last keyboard menu action visible after the menu shrinks', async () => {
+    const { resultAt, atHeight } = await openScrollResults()
+    const opener = resultAt(6)
+    await opener.press('Shift+F10')
+    const menu = page.getByRole('menu')
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    await page.keyboard.press('End')
+    const last = menu.locator('[role="menuitem"]:enabled').last()
+    await expect(last).toBeFocused()
+    await atHeight(500, async () => {
+      await expect(opener).toBeInViewport({ ratio: 1 })
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(last).toBeFocused()
+    })
+    await page.keyboard.press('Escape')
+    await expect(opener).toBeFocused()
+  })
+
+  test('dismiss a second menu by wheel without jumping back to the old result', async () => {
+    const { input, list, resultAt, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      const row = resultAt(12)
+      const { y, height } = (await row.boundingBox())!
+      await row.click({ button: 'right', position: { x: 20, y: 12 } })
+      const menu = page.getByRole('menu')
+      await expect(menu).toBeVisible()
+      const box = (await list.boundingBox())!
+      await page.mouse.move(box.x + box.width - 50, y + height / 2)
+      await page.mouse.wheel(0, -height)
+      await expect(menu).toBeHidden()
+      await expect(input).toBeFocused()
+      // The row immediately above the opener should move under the pointer.
+      const previous = resultAt(11)
+      await expect(previous).toHaveAttribute('aria-selected', 'true')
+      await expect
+        .poll(async () => (await previous.boundingBox())?.y)
+        .toBeCloseTo(y, 0)
+      await expect(resultAt(0)).not.toBeInViewport()
+    })
+  })
+
+  test('keep the adjacent result focused after closing a scrolled-away tab', async () => {
+    const { input, list, resultAt, atHeight } = await openScrollResults()
+    const close = resultAt(18).getByRole('button', {
+      name: 'Close',
+      exact: true,
+    })
+    await close.focus()
+    await atHeight(360, async () => {
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await list.hover()
+      await page.mouse.wheel(0, -600)
+      await expect(resultAt(0)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(17)).not.toBeAttached()
+      await input.hover()
+      await expect(close).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(resultAt(17)).toBeFocused()
+    })
+    await page.keyboard.press('d')
+    await page.keyboard.press('d')
+    await expect(resultAt(17)).not.toBeAttached()
+    await expect(resultAt(0)).toBeVisible()
+    await expect(resultAt(16)).toBeFocused()
+  })
+
+  for (const withMenu of [false, true]) {
+    test(`keep a visible selection after panning ${withMenu ? 'to dismiss a search menu' : 'the search results'}`, async () => {
+      const { input, list, resultAt, tabIdAt, expectActive, atHeight } =
+        await openScrollResults()
+      // At 360px the ninth result is cropped. The tenth is fully visible.
+      const target = resultAt(9)
+      const targetId = await target.getAttribute('id')
+      await atHeight(360, async () => {
+        const session = await browserContext.newCDPSession(page)
+        try {
+          await session.send('Emulation.setTouchEmulationEnabled', {
+            enabled: true,
+          })
+          const menu = page.getByRole('menu')
+          if (withMenu) {
+            await resultAt(0).click({
+              button: 'right',
+              position: { x: 20, y: 12 },
+            })
+            await expect(menu).toBeVisible()
+          }
+          const box = (await list.boundingBox())!
+          // Pan the uncovered side without sending a wheel or outside click.
+          const x = box.x + box.width - 50
+          for (let step = 0; step <= 10; step++) {
+            await session.send('Input.dispatchTouchEvent', {
+              type: step === 0 ? 'touchStart' : 'touchMove',
+              touchPoints: [{ x, y: box.y + box.height - 20 - step * 28 }],
+            })
+          }
+          await session.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+          })
+          await expect(menu).toBeHidden()
+          await expect(resultAt(0)).not.toBeAttached()
+          await expect(input).toBeFocused()
+          await expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            targetId!,
+          )
+          await expect(target).toHaveAttribute('aria-selected', 'true')
+          await expect(target).toBeInViewport({ ratio: 1 })
+        } finally {
+          await session.send('Emulation.setTouchEmulationEnabled', {
+            enabled: false,
+          })
+          await session.detach()
+        }
+        if (withMenu) {
+          const title = await page.evaluate(
+            async (id) => (await chrome.tabs.get(id)).title,
+            tabIdAt(9),
+          )
+          await page.keyboard.press('Alt+ArrowDown')
+          await expect(page.getByTestId('tab-tooltip-title')).toHaveText(title!)
+        } else {
+          await page.keyboard.press('Enter')
+          await expectActive(9)
+        }
+      })
+    })
+  }
+
+  test('activate the result under a stationary pointer after wheel scrolling', async () => {
+    const { input, resultAt, expectActive, atHeight } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      const original = resultAt(2)
+      const target = resultAt(10)
+      const targetId = await target.getAttribute('id')
+      await original.hover({ position: { x: 100, y: 8 } })
+      await expect(original).toHaveAttribute('aria-selected', 'true')
+      // Scroll eight rows without moving the pointer. The original row
+      // leaves the virtual list, so the input must reference the new row.
+      await page.mouse.wheel(0, 8 * (await original.boundingBox())!.height)
+      await expect(original).not.toBeAttached()
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', targetId!)
+      await expect(target).toHaveAttribute('aria-selected', 'true')
+      await input.press('Enter')
+      await expectActive(10)
+    })
+  })
+
+  test('open details for the result under the pointer at the wheel scroll limit', async () => {
+    const { input, resultAt, tabIdAt, atHeight } = await openScrollResults()
+    const title = await page.evaluate(
+      async (id) => (await chrome.tabs.get(id)).title,
+      tabIdAt(10),
+    )
+    await atHeight(360, async () => {
+      await resultAt(2).hover({ position: { x: 100, y: 8 } })
+      await page.mouse.wheel(0, 600)
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(10)).toHaveAttribute('aria-selected', 'true')
+      await input.press('Alt+ArrowDown')
+      await expect(page.getByTestId('tab-tooltip-title')).toHaveText(title!)
+    })
+  })
+
+  test('keep keyboard selection when the list scrolls under a stationary pointer', async () => {
+    const { input, resultAt, expectActive, atHeight } =
+      await openScrollResults()
+    await atHeight(590, async () => {
+      await resultAt(16).hover()
+      await expect(resultAt(16)).toHaveAttribute('aria-selected', 'true')
+      // The wheel follows the pointer in both directions. The same scroll
+      // caused by ArrowDown must follow the keyboard selection instead.
+      await page.mouse.wheel(0, 300)
+      await expect(resultAt(17)).toHaveAttribute('aria-selected', 'true')
+      await page.mouse.wheel(0, -300)
+      await expect(resultAt(16)).toHaveAttribute('aria-selected', 'true')
+      await input.press('ArrowDown')
+      await input.press('ArrowDown')
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(18)).toHaveAttribute('aria-selected', 'true')
+      await input.press('Enter')
+      await expectActive(18)
+    })
+  })
+
+  test('reveal the replacement when a highlighted background tab disappears', async () => {
+    const { input, resultAt, tabIdAt, atHeight } = await openScrollResults()
+    const firstId = await resultAt(0).getAttribute('id')
+    await atHeight(360, async () => {
+      await input.hover()
+      for (let i = 0; i < 18; i++) await input.press('ArrowDown')
+      await expect(resultAt(18)).toHaveAttribute('aria-selected', 'true')
+      await expect(resultAt(0)).not.toBeAttached()
+      await page.evaluate((id) => chrome.tabs.remove(id), tabIdAt(18))
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', firstId!)
+      await expect(resultAt(0)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(0)).toHaveAttribute('aria-selected', 'true')
+    })
+  })
+
+  const openCommandPalette = async () => {
+    const shortcut = await page.evaluate(() =>
+      /Mac/i.test(navigator.platform) ? 'Meta+k' : 'Alt+k',
+    )
+    await page.keyboard.press(shortcut)
+    const palette = page.getByTestId('command-palette')
+    await expect(palette.getByRole('combobox')).toBeFocused()
+    return palette
+  }
+
+  test('activate the second menu opener after dismissing the command palette', async () => {
+    const { resultAt, expectActive, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      const last = resultAt(18)
+      const opener = last.getByTestId(/^search-tab-row-/)
+      await opener.click({ button: 'right' })
+      await expect(page.getByRole('menu')).toBeVisible()
+      const palette = await openCommandPalette()
+      await page.keyboard.press('Escape')
+      await expect(palette).toBeHidden()
+      await expect(opener).toBeFocused()
+      await expect(last).toBeInViewport({ ratio: 1 })
+      await expect(last).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(18)
+    })
+  })
+
+  test('reveal the active search option on return from the command palette', async () => {
+    const { input, resultAt, tabIdAt, expectActive, atHeight } =
+      await openScrollResults()
+    const firstId = await resultAt(0).getAttribute('id')
+    const lastId = await resultAt(18).getAttribute('id')
+    await input.hover()
+    for (let i = 0; i < 18; i++) await input.press('ArrowDown')
+    await expect(resultAt(18)).toHaveAttribute('aria-selected', 'true')
+    const palette = await openCommandPalette()
+    await atHeight(360, async () => {
+      await page.keyboard.press('Escape')
+      await expect(palette).toBeHidden()
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', lastId!)
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(0)).not.toBeAttached()
+
+      await openCommandPalette()
+      await page.evaluate((id) => chrome.tabs.remove(id), tabIdAt(18))
+      // The palette hides search from role queries until it closes.
+      await expect(
+        page.getByTestId('search-tab-row-' + tabIdAt(18)),
+      ).not.toBeAttached()
+      await page.keyboard.press('Escape')
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', firstId!)
+      await expect(resultAt(0)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(0)).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('Enter')
+      await expectActive(0)
+    })
+  })
+
+  for (const [surface, shortcut] of [
+    ['command palette', null],
+    ['Keyboard Shortcuts', 'Control+/'],
+    ['Settings', 'Control+,'],
+    ['workspace toolbar', 'Control+Shift+f'],
+  ] as const) {
+    test(`restore Close after shrinking the window while using the ${surface}`, async () => {
+      const { rows, resultAt, atHeight } = await openScrollResults()
+      const close = resultAt(18).getByRole('button', {
+        name: 'Close',
+        exact: true,
+      })
+      await close.focus()
+      await expect(close).toBeFocused()
+      if (shortcut) {
+        await page.keyboard.press(shortcut)
+        const target =
+          surface === 'workspace toolbar'
+            ? page.getByRole('group', { name: 'Workspace toolbar' })
+            : page.getByRole('dialog')
+        await expect
+          .poll(() =>
+            target.evaluate((node) => node.contains(document.activeElement)),
+          )
+          .toBe(true)
+      } else {
+        await openCommandPalette()
+      }
+      await atHeight(360, async () => {
+        await page.keyboard.press('Escape')
+        await expect(close).toBeFocused()
+        await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      })
+      await page.keyboard.press('Enter')
+      await expect(resultAt(18)).not.toBeAttached()
+      await expect(rows).toHaveCount(18)
+    })
+  }
+
+  test('keep the bottom of Clear search clickable at the smallest lite popup font', async () => {
+    await page.evaluate(async () => {
+      await chrome.storage.sync.set({ litePopupMode: true, fontSize: 6 })
+    })
+    await page.goto(getToolbarPopupURL(extensionURL))
+    await expect(page.locator('html')).toHaveCSS('font-size', '6px')
+
+    const input = page.getByRole('combobox')
+    await input.fill('no matching tabs')
+    const field = page.getByTestId('toolbar-search-input')
+    const clear = field.getByRole('button', { name: 'Clear search' })
+    const results = page.getByRole('listbox')
+    await expect(results).toBeVisible()
+
+    const fieldBox = await field.boundingBox()
+    const clearBox = await clear.boundingBox()
+    const resultsBox = await results.boundingBox()
+    expect(resultsBox!.y).toBeCloseTo(fieldBox!.y + fieldBox!.height, 0)
+    await page.mouse.click(
+      clearBox!.x + clearBox!.width / 2,
+      clearBox!.y + clearBox!.height - 1,
+    )
+    await expect(input).toHaveValue('')
+  })
+
   test('keep search open during non-option popup interaction', async () => {
     const urls = Array.from(
       { length: 22 },
