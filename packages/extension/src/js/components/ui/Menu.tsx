@@ -39,6 +39,11 @@ export default function Menu({
   const theme = useAppTheme()
   const overlayContainer = useContext(OverlayContainerContext)
   const toolbar = anchorEl?.closest<HTMLElement>('.corner-dock')
+  // Keyboard menus must leave the search result they act on visible.
+  // Pointer menus still open at the click coordinates.
+  const searchRow = anchorPosition
+    ? null
+    : anchorEl?.closest('.toolbar-search [role="option"]')
   const toolbarRadius = toolbar
     ? getComputedStyle(toolbar).borderTopLeftRadius
     : '0px'
@@ -52,32 +57,42 @@ export default function Menu({
     }
 
     lastAnchorRef.current = anchorEl
-    const anchorRect = anchorEl.getBoundingClientRect()
-    const dock = anchorEl.closest<HTMLElement>('.corner-dock')
-    const dockRect = dock?.getBoundingClientRect()
+    const anchorRect = (
+      toolbar ??
+      searchRow ??
+      anchorEl
+    ).getBoundingClientRect()
+    const above =
+      toolbar ||
+      (searchRow && anchorRect.top > window.innerHeight - anchorRect.bottom)
+    const margin = toolbar ? 0 : 16
     // Apply the current height constraint before measuring, including after
     // a resize. Measuring under the old constraint can place a grown menu
     // below its dock or outside the viewport.
-    if (dockRect)
-      menuRef.current.style.maxHeight = `${Math.max(0, dockRect.top)}px`
+    if (toolbar || searchRow) {
+      const room = above
+        ? anchorRect.top
+        : window.innerHeight - anchorRect.bottom
+      menuRef.current.style.maxHeight = `${Math.max(0, room - margin)}px`
+    }
     const menuRect = menuRef.current.getBoundingClientRect()
     const nextPosition = clampOverlayPosition({
-      top: dockRect
-        ? dockRect.top - menuRect.height
+      top: above
+        ? anchorRect.top - menuRect.height
         : (anchorPosition?.top ?? anchorRect.bottom),
-      left: dockRect
+      left: toolbar
         ? window.innerWidth - menuRect.width
         : (anchorPosition?.left ?? anchorRect.left),
       width: menuRect.width,
       height: menuRect.height,
-      margin: dockRect ? 0 : 16,
+      margin,
     })
     setPosition((current) =>
       current.top === nextPosition.top && current.left === nextPosition.left
         ? current
         : nextPosition,
     )
-  }, [anchorEl, anchorPosition, open])
+  }, [anchorEl, anchorPosition, open, searchRow, toolbar])
 
   useLayoutEffect(() => {
     updatePosition()
@@ -201,8 +216,8 @@ export default function Menu({
         ? null
         : new ResizeObserver(updatePosition)
     if (menuRef.current) observer?.observe(menuRef.current)
-    const dock = anchorEl?.closest<HTMLElement>('.corner-dock')
-    if (dock) observer?.observe(dock)
+    if (toolbar) observer?.observe(toolbar)
+    if (searchRow) observer?.observe(searchRow)
     document.addEventListener('mousedown', handleClickOutside)
     window.addEventListener('resize', updatePosition)
     window.addEventListener('scroll', updatePosition, {
@@ -217,7 +232,7 @@ export default function Menu({
         capture: true,
       })
     }
-  }, [open, handleClickOutside, updatePosition, anchorEl])
+  }, [open, handleClickOutside, updatePosition, searchRow, toolbar])
 
   if (!open) return null
 
@@ -249,7 +264,7 @@ export default function Menu({
         paddingTop: 8,
         paddingBottom: 8,
         overflow: 'auto',
-        maxHeight: toolbar ? undefined : 'calc(100vh - 32px)',
+        maxHeight: toolbar || searchRow ? undefined : 'calc(100vh - 32px)',
         maxWidth: toolbar
           ? 'min(30rem, 100vw)'
           : 'min(30rem, calc(100vw - 32px))',

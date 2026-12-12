@@ -482,14 +482,16 @@ const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
       {...itemProps}
       {...menuProps}
       onKeyDownCapture={(event) => {
-        // Both the row shortcut and its nested title button open details.
-        // Reveal the retained row before the panel measures its anchor.
+        // Reveal the retained row before a nested control or the row itself
+        // opens an overlay and measures its anchor.
+        const opensMenu =
+          event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')
+        const opensDetails =
+          event.altKey && event.key === 'ArrowDown' && userStore.showTabTooltip
         if (
-          event.altKey &&
-          event.key === 'ArrowDown' &&
+          (opensMenu || opensDetails) &&
           !isImeKey(event.nativeEvent) &&
           option instanceof Tab &&
-          userStore.showTabTooltip &&
           event.currentTarget.contains(event.target as Node)
         )
           event.currentTarget.scrollIntoView({ block: 'nearest' })
@@ -824,8 +826,12 @@ const AutocompleteSearch = observer((props: Props) => {
     if (retainedIndex >= 0) listRef.current?.scrollToItem(retainedIndex)
   }, [listRef, retainedIndex, rowViewportHeight])
 
-  // The Safari alert moves the search field without resizing it.
+  // Notices can appear after autofocus and move the field without resizing it.
   const safariError = isSafari && safariState.error
+  const savedSearchNotice =
+    searchStore.searchContext === 'unclassified' &&
+    userStore.loaded &&
+    userStore.preserveSearch
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!isOpen || !root) return
@@ -843,11 +849,13 @@ const AutocompleteSearch = observer((props: Props) => {
         ? null
         : new ResizeObserver(updateAvailableHeight)
     observer?.observe(root)
-    if (safariError) {
-      const alert = root
+    if (safariError || savedSearchNotice) {
+      root
         .closest('main')
-        ?.querySelector('[data-safari-action-controls]')
-      if (alert) observer?.observe(alert)
+        ?.querySelectorAll(
+          '[data-safari-action-controls], [data-saved-search-notice]',
+        )
+        .forEach((notice) => observer?.observe(notice))
     }
     window.addEventListener('resize', updateAvailableHeight)
 
@@ -855,7 +863,7 @@ const AutocompleteSearch = observer((props: Props) => {
       observer?.disconnect()
       window.removeEventListener('resize', updateAvailableHeight)
     }
-  }, [bottomInset, isOpen, safariError])
+  }, [bottomInset, isOpen, safariError, savedSearchNotice])
 
   const dismissMenuOnScroll = (event: React.WheelEvent | React.TouchEvent) => {
     if (
@@ -873,14 +881,35 @@ const AutocompleteSearch = observer((props: Props) => {
     wheelY.current = null
   }, [isOpen, query, rowViewportHeight, tabHeight])
 
-  const updateWheelHighlight = (scrollOffset: number) => {
+  const updateScrollHighlight = (scrollOffset: number) => {
     const scroller = scrollRef.current
-    if (
-      wheelY.current === null ||
-      !scroller ||
-      document.activeElement !== searchInputRef.current
-    )
+    if (!scroller || document.activeElement !== searchInputRef.current) return
+    const bottom = scrollOffset + scroller.clientHeight
+    const first = Math.floor(scrollOffset / tabHeight)
+    const end = Math.min(itemCount, Math.ceil(bottom / tabHeight))
+
+    if (wheelY.current === null) {
+      // A touch pan (including momentum) has no hover target. Keep a visible
+      // selection, otherwise choose the nearest fully visible enabled row.
+      if (highlightedIndex < 0) return
+      const top = highlightedIndex * tabHeight
+      if (top >= scrollOffset && top + tabHeight <= bottom) return
+      const forward = top < scrollOffset
+      let partial = -1
+      for (
+        let i = forward ? first : end - 1;
+        i >= first && i < end;
+        i += forward ? 1 : -1
+      ) {
+        if (isResultDisabled(filteredOptions[i])) continue
+        if (i * tabHeight >= scrollOffset && (i + 1) * tabHeight <= bottom)
+          return hoverItem(i)
+        if (partial < 0) partial = i
+      }
+      if (partial >= 0) hoverItem(partial)
       return
+    }
+
     // react-window disables pointer events while scrolling. Use the actual
     // offset, including partial rows and wheel deltas clamped at either end.
     const y = wheelY.current - scroller.getBoundingClientRect().top
@@ -891,11 +920,6 @@ const AutocompleteSearch = observer((props: Props) => {
 
     // A group heading cannot be selected. Keep a visible selection or use
     // the next visible tab, falling back to the one above the heading.
-    const first = Math.floor(scrollOffset / tabHeight)
-    const end = Math.min(
-      itemCount,
-      Math.ceil((scrollOffset + scroller.clientHeight) / tabHeight),
-    )
     if (highlightedIndex >= first && highlightedIndex < end) return
     for (let i = index + 1; i < end; i++)
       if (!isResultDisabled(filteredOptions[i])) return hoverItem(i)
@@ -1100,9 +1124,12 @@ const AutocompleteSearch = observer((props: Props) => {
             // During a wheel gesture the scroller receives moves instead of its rows.
             const scroller = scrollRef.current
             if (scroller && event.target === scroller)
-              updateWheelHighlight(scroller.scrollTop)
+              updateScrollHighlight(scroller.scrollTop)
           }}
-          onTouchMove={dismissMenuOnScroll}
+          onTouchMove={(event) => {
+            wheelY.current = null
+            dismissMenuOnScroll(event)
+          }}
           style={{
             position: 'absolute',
             top: '100%',
@@ -1140,7 +1167,7 @@ const AutocompleteSearch = observer((props: Props) => {
               outerRef={scrollRef}
               onScroll={({ scrollOffset, scrollUpdateWasRequested }) => {
                 if (!scrollUpdateWasRequested)
-                  updateWheelHighlight(scrollOffset)
+                  updateScrollHighlight(scrollOffset)
               }}
               itemData={{
                 options: filteredOptions,

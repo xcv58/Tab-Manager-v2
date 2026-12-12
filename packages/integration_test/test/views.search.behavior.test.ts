@@ -959,6 +959,27 @@ test.describe('The Extension page should', () => {
     await expect(rows.last()).toBeInViewport({ ratio: 1 })
   })
 
+  test('fit an autofocused search when the legacy saved-search notice appears', async () => {
+    const { input, list, resultAt, atHeight } = await openScrollResults()
+    await page.evaluate(() =>
+      chrome.storage.sync.set({ autoFocusSearch: true, preserveSearch: true }),
+    )
+    const legacyURL = new URL(extensionURL)
+    legacyURL.searchParams.delete('restore_search')
+    await atHeight(360, async () => {
+      await page.goto(legacyURL.href)
+      await expect(
+        page.getByRole('link', { name: 'Reopen with saved searches' }),
+      ).toBeVisible()
+      await expect(input).toBeFocused()
+      await input.fill('Scroll fixture')
+      await expect(list).toBeInViewport({ ratio: 1 })
+      await list.hover()
+      await page.mouse.wheel(0, 600)
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+    })
+  })
+
   test('reveal the first match when refining a scrolled search', async () => {
     const { input, list, resultAt, atHeight } = await openScrollResults()
     const first = resultAt(0)
@@ -1051,6 +1072,29 @@ test.describe('The Extension page should', () => {
     })
   })
 
+  test('reveal the focused result before opening its keyboard context menu', async () => {
+    const { resultAt, tabIdAt, atHeight, scrollAwayFromFocusedResult } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      await scrollAwayFromFocusedResult()
+      await page.keyboard.press('Shift+F10')
+      const menu = page.getByTestId(`search-tab-${tabIdAt(0)}-actions-menu`)
+      await expect(menu).toBeVisible()
+      await expect(resultAt(0)).toBeInViewport({ ratio: 1 })
+      await expect(menu.getByRole('menuitem').first()).toBeFocused()
+      const row = (await resultAt(0).boundingBox())!
+      expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(
+        row.y + row.height,
+      )
+      await page.keyboard.press('End')
+      await expect(
+        menu.locator('[role="menuitem"]:enabled').last(),
+      ).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(resultAt(0).getByTestId(/^search-tab-row-/)).toBeFocused()
+    })
+  })
+
   test('keep Close focused and close the intended tab after resizing', async () => {
     const { rows, resultAt, atHeight } = await openScrollResults()
     const last = resultAt(18)
@@ -1112,41 +1156,69 @@ test.describe('The Extension page should', () => {
     await expect(resultAt(16)).toBeFocused()
   })
 
-  test('dismiss the search menu when a touch pan moves its tab away', async () => {
-    const { input, list, resultAt, atHeight } = await openScrollResults()
-    await atHeight(360, async () => {
-      const session = await browserContext.newCDPSession(page)
-      try {
-        await session.send('Emulation.setTouchEmulationEnabled', {
-          enabled: true,
-        })
-        await resultAt(0).click({ button: 'right', position: { x: 20, y: 12 } })
-        const menu = page.getByRole('menu')
-        await expect(menu).toBeVisible()
-        const box = (await list.boundingBox())!
-        // Pan the uncovered side without sending a wheel or outside click.
-        const x = box.x + box.width - 50
-        for (let step = 0; step <= 10; step++) {
-          await session.send('Input.dispatchTouchEvent', {
-            type: step === 0 ? 'touchStart' : 'touchMove',
-            touchPoints: [{ x, y: box.y + box.height - 20 - step * 28 }],
+  for (const withMenu of [false, true]) {
+    test(`keep a visible selection after panning ${withMenu ? 'to dismiss a search menu' : 'the search results'}`, async () => {
+      const { input, list, resultAt, tabIdAt, expectActive, atHeight } =
+        await openScrollResults()
+      // At 360px the ninth result is cropped. The tenth is fully visible.
+      const target = resultAt(9)
+      const targetId = await target.getAttribute('id')
+      await atHeight(360, async () => {
+        const session = await browserContext.newCDPSession(page)
+        try {
+          await session.send('Emulation.setTouchEmulationEnabled', {
+            enabled: true,
           })
+          const menu = page.getByRole('menu')
+          if (withMenu) {
+            await resultAt(0).click({
+              button: 'right',
+              position: { x: 20, y: 12 },
+            })
+            await expect(menu).toBeVisible()
+          }
+          const box = (await list.boundingBox())!
+          // Pan the uncovered side without sending a wheel or outside click.
+          const x = box.x + box.width - 50
+          for (let step = 0; step <= 10; step++) {
+            await session.send('Input.dispatchTouchEvent', {
+              type: step === 0 ? 'touchStart' : 'touchMove',
+              touchPoints: [{ x, y: box.y + box.height - 20 - step * 28 }],
+            })
+          }
+          await session.send('Input.dispatchTouchEvent', {
+            type: 'touchEnd',
+            touchPoints: [],
+          })
+          await expect(menu).toBeHidden()
+          await expect(resultAt(0)).not.toBeAttached()
+          await expect(input).toBeFocused()
+          await expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            targetId!,
+          )
+          await expect(target).toHaveAttribute('aria-selected', 'true')
+          await expect(target).toBeInViewport({ ratio: 1 })
+        } finally {
+          await session.send('Emulation.setTouchEmulationEnabled', {
+            enabled: false,
+          })
+          await session.detach()
         }
-        await session.send('Input.dispatchTouchEvent', {
-          type: 'touchEnd',
-          touchPoints: [],
-        })
-        await expect(menu).toBeHidden()
-        await expect(resultAt(0)).not.toBeAttached()
-        await expect(input).toBeFocused()
-      } finally {
-        await session.send('Emulation.setTouchEmulationEnabled', {
-          enabled: false,
-        })
-        await session.detach()
-      }
+        if (withMenu) {
+          const title = await page.evaluate(
+            async (id) => (await chrome.tabs.get(id)).title,
+            tabIdAt(9),
+          )
+          await page.keyboard.press('Alt+ArrowDown')
+          await expect(page.getByTestId('tab-tooltip-title')).toHaveText(title!)
+        } else {
+          await page.keyboard.press('Enter')
+          await expectActive(9)
+        }
+      })
     })
-  })
+  }
 
   test('activate the result under a stationary pointer after wheel scrolling', async () => {
     const { input, resultAt, expectActive, atHeight } =
