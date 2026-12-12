@@ -55,7 +55,7 @@ export default observer(function DropNotification() {
       >
         <BlockedDropIcon fontSize={18} />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col self-stretch">
+      <div className="drop-notification-body flex min-w-0 flex-1 flex-col self-stretch">
         <div
           role="alert"
           className="overflow-y-auto overscroll-contain font-medium leading-snug"

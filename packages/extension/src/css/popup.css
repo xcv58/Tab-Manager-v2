@@ -291,6 +291,44 @@ body {
   }
 }
 
+/* In very short windows the action row can consume the entire alert.
+   Share one row and let longer messages scroll beside the controls. */
+@media (max-height: 280px) {
+  .drop-notification {
+    width: max(100%, 600px);
+    /* Two lines at the capped 16px font size, plus padding and borders. */
+    min-height: 54px;
+    padding-block: 4px;
+    align-items: center;
+  }
+
+  .drop-notification-body {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .drop-notification [role='alert'] {
+    flex: 1;
+    align-content: safe center;
+  }
+
+  .drop-notification-meta {
+    margin-top: 0;
+    max-width: 60%;
+  }
+}
+
+@media (max-height: 280px) and (max-width: 320px) {
+  .drop-notification {
+    padding-inline: 4px;
+    gap: 4px;
+  }
+
+  .drop-notification > span {
+    display: none;
+  }
+}
+
 .new-window-drop-target {
   container-type: inline-size;
 }

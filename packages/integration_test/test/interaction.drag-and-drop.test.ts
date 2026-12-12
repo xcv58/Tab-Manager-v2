@@ -416,6 +416,19 @@ test.describe('The Extension page should', () => {
       })
       await expectAboveToolbar()
 
+      // In a short manager window, visible buttons alone aren't enough.
+      // The message used to shrink to zero height while retaining its text.
+      await page.setViewportSize({ width: 800, height: 200 })
+      await expect(alert).toBeInViewport({ ratio: 0.99 })
+      expect(
+        await alert.evaluate((node) => node.clientHeight >= node.scrollHeight),
+      ).toBe(true)
+      await retry.click({ trial: true })
+      await page
+        .getByRole('button', { name: 'Dismiss', exact: true })
+        .click({ trial: true })
+      await expectAboveToolbar()
+
       await page.setViewportSize({ width: 390, height: 640 })
       await retry.click({ trial: true })
       await page
