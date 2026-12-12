@@ -569,6 +569,38 @@ describe('DragStore window edge moves', () => {
     expect(tabStore.selection.size).toBe(2)
   })
 
+  it.each([true, false])(
+    'keeps recovery for surviving tabs when removal precedes rejection: %s',
+    async (removeFirst) => {
+      const tabs = [tab(1, 7, 0), tab(2, 7, 1)]
+      const { dragStore, tabStore } = setup([...tabs], tabs)
+      const hint = 'Could not move tabs. Please try again.'
+      const move = dragStore.handleDrop(Promise.resolve(hint))
+      if (!removeFirst) await move
+      tabs.pop()
+      tabStore.selection.delete(2)
+      await move
+      expect(dragStore.dropFailure).toBe(hint)
+      expect(Array.from(tabStore.selection.keys())).toEqual([1])
+      tabStore.selection.clear()
+      expect(dragStore.dropFailure).toBeUndefined()
+    },
+  )
+
+  it('ignores a late failure after deselecting a still open tab', async () => {
+    const tabs = [tab(1, 7, 0), tab(2, 7, 1)]
+    const { dragStore, tabStore } = setup([...tabs], tabs)
+    const move = dragStore.handleDrop(
+      Promise.resolve('Could not move tabs. Please try again.'),
+    )
+    const deselected = tabStore.selection.get(2)
+    tabStore.selection.delete(2)
+    await move
+    expect(dragStore.dropFailure).toBeUndefined()
+    tabStore.selection.set(2, deselected)
+    expect(dragStore.dropFailure).toBeUndefined()
+  })
+
   it('keeps selection until a tab-row move finishes and reports a browser rejection', async () => {
     const { dragStore, tabStore, windowStore } = setup([], [tab(2, 2, 0)])
     dragStore.dragStartTab({ ...tab(1, 1, 0), unhover: jest.fn() } as any)

@@ -86,6 +86,9 @@ export default observer(({ showSearchResultMenu }: Props) => {
     const observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     observer?.observe(alert)
+    // The saved-search notice can move the alert without resizing it.
+    if (alert.parentElement)
+      observer?.observe(alert.parentElement, { box: 'border-box' })
     window.addEventListener('resize', measure)
     return () => {
       observer?.disconnect()
@@ -93,6 +96,16 @@ export default observer(({ showSearchResultMenu }: Props) => {
       workspace?.style.removeProperty('--drop-alert-bottom')
     }
   }, [dragging, failure])
+  // A retry drag replaces the alert but keeps its space. The list must
+  // discount that space for column packing until the drag also ends.
+  React.useLayoutEffect(() => {
+    if (!alertHeight) return
+    const workspace = alertRef.current?.closest('main')
+    workspace?.style.setProperty('--drop-alert-height', `${alertHeight}px`)
+    return () => {
+      workspace?.style.removeProperty('--drop-alert-height')
+    }
+  }, [alertHeight])
   const tintOpacity =
     isOver && !blockedHint
       ? highContrast
@@ -183,52 +196,63 @@ export default observer(({ showSearchResultMenu }: Props) => {
       {failure && (
         <div
           ref={alertRef}
-          className="flex min-h-12 shrink-0 items-center gap-2 px-3 text-sm"
+          className="flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 text-sm"
           style={{ backgroundColor: colors.toolbarShellBackground }}
         >
-          <BlockedDropIcon
-            fontSize={18}
-            className="shrink-0"
-            style={{ color: theme.palette.danger.activeColor }}
-          />
-          <div role="alert" className="min-w-0 flex-1">
-            <span style={{ color: theme.palette.danger.activeColor }}>
-              {t(failure)}
-            </span>
-            <span
-              className="whitespace-nowrap"
-              style={{ color: colors.mutedText }}
-            >
-              <span aria-hidden="true"> · </span>
-              {plural(tabStore.selection.size, {
-                one: '{count} tab selected',
-                other: '{count} tabs selected',
-              })}
-            </span>
+          <div
+            role="alert"
+            className="flex min-w-0 flex-1 items-center gap-2"
+            style={{ flexBasis: 'min(100%, 14rem)' }}
+          >
+            <BlockedDropIcon
+              fontSize={18}
+              className="shrink-0"
+              style={{ color: theme.palette.danger.activeColor }}
+            />
+            <div className="min-w-0" style={{ overflowWrap: 'anywhere' }}>
+              <span style={{ color: theme.palette.danger.activeColor }}>
+                {t(failure)}
+              </span>{' '}
+              <span
+                className="inline-block max-w-full"
+                style={{ color: colors.mutedText }}
+              >
+                <span aria-hidden="true">· </span>
+                {plural(tabStore.selection.size, {
+                  one: '{count} tab selected',
+                  other: '{count} tabs selected',
+                })}
+              </span>
+            </div>
           </div>
-          {failure !== mixedHint && (
-            <button
-              className="shrink-0 font-medium underline disabled:cursor-not-allowed"
-              disabled={actionStore.busy}
-              style={{
-                color: actionStore.busy ? colors.mutedText : colors.primaryText,
-              }}
-              onClick={() => {
-                actionStore.openPalette()
-                if (!actionStore.paletteOpen) return
-                actionStore.chooseAnotherMoveDestination()
-                if (actionStore.choosingDestination)
-                  dragStore.dismissDropFailure()
-              }}
-            >
-              {t('Try again')}
-            </button>
-          )}
-          <CloseButton
-            size="compact"
-            aria-label={t('Dismiss')}
-            onClick={dragStore.dismissDropFailure}
-          />
+          <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
+            {failure !== mixedHint && (
+              <button
+                className="min-w-0 font-medium underline disabled:cursor-not-allowed"
+                disabled={actionStore.busy}
+                style={{
+                  overflowWrap: 'anywhere',
+                  color: actionStore.busy
+                    ? colors.mutedText
+                    : colors.primaryText,
+                }}
+                onClick={() => {
+                  actionStore.openPalette()
+                  if (!actionStore.paletteOpen) return
+                  actionStore.chooseAnotherMoveDestination()
+                  if (actionStore.choosingDestination)
+                    dragStore.dismissDropFailure()
+                }}
+              >
+                {t('Try again')}
+              </button>
+            )}
+            <CloseButton
+              size="compact"
+              aria-label={t('Dismiss')}
+              onClick={dragStore.dismissDropFailure}
+            />
+          </div>
         </div>
       )}
       <Tools showSearchResultMenu={showSearchResultMenu} />

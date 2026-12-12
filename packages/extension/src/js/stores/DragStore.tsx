@@ -117,12 +117,25 @@ export default class DragStore {
     )
   }
 
+  private matchesDropSelection(ids: number[]) {
+    const { selection } = this.store.tabStore
+    if (!selection.size || selection.size > ids.length) return false
+    // A failed move can race tab removal. Keep recovery available for the
+    // survivors, but never carry it over to a different selection. Include
+    // collapsed windows when distinguishing a closed tab from a deselection.
+    let selected = 0
+    for (const id of ids) {
+      if (selection.has(id)) selected++
+      else if (this.store.windowStore.windows.some((win) => win.getTabById(id)))
+        return false
+    }
+    return selected === selection.size
+  }
+
   get dropFailure() {
     if (!this.dropError) return
     const { ids, hint } = this.dropError
-    const { selection } = this.store.tabStore
-    if (selection.size !== ids.length || !ids.every((id) => selection.has(id)))
-      return
+    if (!this.matchesDropSelection(ids)) return
     // A tab's own Unpin action preserves the selection.
     if (
       hint === unpinGroupHint &&
@@ -150,7 +163,7 @@ export default class DragStore {
     hint: string,
     ids = Array.from(this.store.tabStore.selection.keys()),
   ) => {
-    if (ids.length) this.dropError = { hint, ids }
+    if (this.matchesDropSelection(ids)) this.dropError = { hint, ids }
   }
 
   get groupDropEdge() {

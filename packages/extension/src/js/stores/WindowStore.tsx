@@ -316,6 +316,14 @@ export default class WindowsStore {
 
   height = 600
 
+  private dropAlertHeight = 0
+
+  // Virtualization uses the real scrollport. Temporary feedback must not
+  // rearrange columns or apply a pending manual relayout.
+  private get packingHeight() {
+    return this.height + this.dropAlertHeight
+  }
+
   width = typeof window !== 'undefined' ? window.innerWidth || 0 : 0
 
   scrollTop = 0
@@ -1069,6 +1077,7 @@ export default class WindowsStore {
     }
 
     const tabHeight = this.rowHeight
+    const packingHeight = this.packingHeight
     const layout: number[][] = [[]]
     let columnIndex = 0
     let currentHeight = 0
@@ -1076,7 +1085,10 @@ export default class WindowsStore {
     windows.forEach((win) => {
       const winHeight = win.visibleLength * tabHeight
       const currentColumn = layout[columnIndex]
-      if (currentColumn.length > 0 && currentHeight + winHeight > this.height) {
+      if (
+        currentColumn.length > 0 &&
+        currentHeight + winHeight > packingHeight
+      ) {
         columnIndex += 1
         layout[columnIndex] = []
         currentHeight = 0
@@ -2042,7 +2054,7 @@ export default class WindowsStore {
     await moveTabs(tabs, windowId, from)
   }
 
-  updateViewport(height: number, width: number) {
+  updateViewport(height: number, width: number, dropAlertHeight = 0) {
     log.debug('WindowsStore.updateViewport:', {
       height,
       width,
@@ -2056,29 +2068,15 @@ export default class WindowsStore {
     this.lastViewportHeight = viewportHeight
     this.lastViewportWidth = viewportWidth
 
-    const heightChanged = this.height !== height
+    const previousPackingHeight = this.packingHeight
     const widthChanged = this.width !== width
-    if (!heightChanged && !widthChanged) {
-      return
-    }
-
-    if (widthChanged) {
-      this.width = width
-    }
-
-    if (heightChanged) {
-      log.debug(
-        'WindowsStore.updateViewport set height from',
-        this.height,
-        'to',
-        height,
-      )
-      this.height = height
-      this.repackLayout('resize')
-      return
-    }
-
-    if (widthChanged && this.autoFitColumnsEnabled) {
+    this.width = width
+    this.height = height
+    this.dropAlertHeight = Math.round(dropAlertHeight)
+    if (
+      previousPackingHeight !== this.packingHeight ||
+      (widthChanged && this.autoFitColumnsEnabled)
+    ) {
       this.repackLayout('resize')
     }
   }

@@ -358,10 +358,39 @@ test.describe('The Extension page should', () => {
       await page
         .getByRole('button', { name: 'Dismiss', exact: true })
         .click({ trial: true })
-      const header = await page.locator('.search-header').boundingBox()
+      // A notice above the alert can change its position without resizing it.
+      const search = page.locator('.search-header')
+      const summaryOffset = () =>
+        search.evaluate(
+          (node) =>
+            node.querySelector('p').getBoundingClientRect().top -
+            node.getBoundingClientRect().top,
+        )
+      await expect.poll(summaryOffset).toBe(0)
+      await search.evaluate((node) => {
+        node.parentElement.style.paddingTop = '35px'
+      })
+      await expect.poll(summaryOffset).toBe(0)
+      await search.evaluate((node) => {
+        node.parentElement.style.removeProperty('padding-top')
+      })
+      await expect.poll(summaryOffset).toBe(0)
+
+      await page.setViewportSize({ width: 390, height: 640 })
+      const retry = page.getByRole('button', { name: 'Try again' })
+      await retry.click({ trial: true })
+      await page
+        .getByRole('button', { name: 'Dismiss', exact: true })
+        .click({ trial: true })
       const warning = await alert.boundingBox()
-      const summary = await page.locator('.search-header p').boundingBox()
-      expect(summary.y).toBeGreaterThanOrEqual(warning.y + warning.height)
+      expect((await retry.boundingBox()).y).toBeGreaterThanOrEqual(
+        warning.y + warning.height,
+      )
+      expect(
+        await alert.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true)
+      await expect.poll(summaryOffset).toBe(0)
+      const header = await search.boundingBox()
 
       await dispatchDrag('dragstart', sourceTestId)
       const target = await page

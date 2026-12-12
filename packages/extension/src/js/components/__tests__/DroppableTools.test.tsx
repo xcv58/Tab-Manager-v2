@@ -49,6 +49,7 @@ it('reserves the wrapped alert height through an immediate retry drag', () => {
   })
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(workspace.style.getPropertyValue('--drop-alert-bottom')).toBe('')
+  expect(workspace.style.getPropertyValue('--drop-alert-height')).toBe('64px')
   expect(screen.getByTestId('new-window-drop-target').style.height).toContain(
     '64px',
   )
@@ -63,6 +64,7 @@ it('reserves the wrapped alert height through an immediate retry drag', () => {
     })
   })
   expect(screen.getByTestId('new-window-drop-target').style.height).toBe('')
+  expect(workspace.style.getPropertyValue('--drop-alert-height')).toBe('')
 })
 
 it('keeps search focused when a pending drop fails while typing', () => {

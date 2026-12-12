@@ -50,8 +50,10 @@ export default observer(() => {
         top: isSafari ? undefined : 'var(--drop-alert-bottom, 0px)',
       }}
     >
-      <Title {...{ title }} />
-      {t(', {selection}', { selection })}
+      <span className="truncate">
+        <Title {...{ title }} />
+        {t(', {selection}', { selection })}
+      </span>
     </p>
   )
 })
