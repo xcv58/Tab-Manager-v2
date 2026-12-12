@@ -176,11 +176,12 @@ export function useCombobox<T>({
         nextIndex = autoHighlight ? firstEnabledIndex() : -1
         setHighlightedIndex(nextIndex)
       }
-      // An edit can reset the highlight to the same index after a wheel scroll.
+      // Losing the selected result can reset to an offscreen match even if
+      // neither the query nor the viewport changed.
       if (
         nextIndex >= 0 &&
         (inputValueChanged ||
-          (resized && document.activeElement === inputRef.current))
+          ((reset || resized) && document.activeElement === inputRef.current))
       )
         listRef.current?.scrollToItem(nextIndex)
     }
@@ -397,8 +398,10 @@ export function useCombobox<T>({
           onSelect(item)
         }
       },
-      onMouseEnter: () => {
-        if (highlightOnHover && !disabled) {
+      // Scrolling an option under a stationary pointer also fires mouseenter.
+      // Only pointer movement should override keyboard navigation.
+      onMouseMove: () => {
+        if (highlightOnHover && !disabled && index !== highlightedIndex) {
           setHighlightedIndex(index)
         }
       },

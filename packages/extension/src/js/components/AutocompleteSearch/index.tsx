@@ -510,14 +510,14 @@ const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
 type SearchRowElement = React.ReactElement<
   ListChildComponentProps<{
     options: SearchOption[]
-    menuIndex: number
+    openerIndex: number
     tabHeight: number
   }>
 >
 
 // react-window normally unmounts everything outside its overscan range.
 // Keep one extra row in the same keyed array so the browser retains the
-// actual focused control or menu anchor as the visible range changes.
+// actual focused control or overlay opener as the visible range changes.
 const SearchResultList = React.forwardRef<
   HTMLUListElement,
   { children: SearchRowElement[] }
@@ -533,7 +533,7 @@ const SearchResultList = React.forwardRef<
         : -1,
     [focusedKey, options],
   )
-  const index = data && data.menuIndex >= 0 ? data.menuIndex : focusedIndex
+  const index = data && data.openerIndex >= 0 ? data.openerIndex : focusedIndex
   let rows = children
   if (first && data && index >= 0) {
     const before = index < first.props.index
@@ -799,11 +799,22 @@ const AutocompleteSearch = observer((props: Props) => {
   const listboxProps = getListboxProps()
 
   const menuTab = actionStore.menu?.searchTab
-  const menuIndex = menuTab ? filteredOptions.indexOf(menuTab) : -1
+  const paletteOpener = actionStore.paletteOpen
+    ? actionStore.paletteFocusTarget
+    : null
+  const openerIndex = useMemo(() => {
+    if (menuTab) return filteredOptions.indexOf(menuTab)
+    const row = paletteOpener?.closest<HTMLElement>('[data-result-key]')
+    const key = row?.dataset.resultKey
+    return key
+      ? filteredOptions.findIndex((item) => getResultKey(item) === key)
+      : -1
+  }, [filteredOptions, menuTab, paletteOpener])
   useLayoutEffect(() => {
-    // The menu owns focus, so the combobox cannot reveal its opener for us.
-    if (menuIndex >= 0) listRef.current?.scrollToItem(menuIndex)
-  }, [listRef, menuIndex, rowViewportHeight])
+    // The overlay owns focus. Keep its exact opener available for Escape,
+    // including the frame between closing the palette and restoring focus.
+    if (openerIndex >= 0) listRef.current?.scrollToItem(openerIndex)
+  }, [listRef, openerIndex, rowViewportHeight])
 
   // The Safari alert moves the search field without resizing it.
   const safariError = isSafari && safariState.error
@@ -837,6 +848,18 @@ const AutocompleteSearch = observer((props: Props) => {
       window.removeEventListener('resize', updateAvailableHeight)
     }
   }, [bottomInset, isOpen, safariError])
+
+  const dismissMenuOnScroll = (event: React.WheelEvent | React.TouchEvent) => {
+    if (
+      actionStore.menu?.searchTab &&
+      event.currentTarget.contains(event.target as Node)
+    ) {
+      // User scrolling releases the opener. A resize can scroll it into
+      // view programmatically without dismissing the menu.
+      searchInputRef.current?.focus({ preventScroll: true })
+      actionStore.closeMenu()
+    }
+  }
 
   const handleEscape = () => {
     search('')
@@ -1005,16 +1028,8 @@ const AutocompleteSearch = observer((props: Props) => {
             if (event.currentTarget.contains(event.target as Node))
               actionStore.finishSearchResultInteraction(true)
           }}
-          onWheel={(event) => {
-            if (
-              actionStore.menu?.searchTab &&
-              event.currentTarget.contains(event.target as Node)
-            ) {
-              // Dismissing by scrolling should let the opener scroll away.
-              searchInputRef.current?.focus({ preventScroll: true })
-              actionStore.closeMenu()
-            }
-          }}
+          onWheel={dismissMenuOnScroll}
+          onTouchMove={dismissMenuOnScroll}
           style={{
             position: 'absolute',
             top: '100%',
@@ -1051,7 +1066,7 @@ const AutocompleteSearch = observer((props: Props) => {
               ref={listRef}
               itemData={{
                 options: filteredOptions,
-                menuIndex,
+                openerIndex,
                 tabHeight,
                 highlightedIndex,
                 getItemProps,
