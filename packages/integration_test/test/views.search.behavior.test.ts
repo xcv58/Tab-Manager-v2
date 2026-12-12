@@ -1091,11 +1091,54 @@ test.describe('The Extension page should', () => {
     })
   })
 
+  test('activate the result under a stationary pointer after wheel scrolling', async () => {
+    const { input, resultAt, expectActive, atHeight } =
+      await openScrollResults()
+    await atHeight(360, async () => {
+      const original = resultAt(2)
+      const target = resultAt(10)
+      const targetId = await target.getAttribute('id')
+      await original.hover({ position: { x: 100, y: 8 } })
+      await expect(original).toHaveAttribute('aria-selected', 'true')
+      // Scroll eight rows without moving the pointer. The original row
+      // leaves the virtual list, so the input must reference the new row.
+      await page.mouse.wheel(0, 8 * (await original.boundingBox())!.height)
+      await expect(original).not.toBeAttached()
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('aria-activedescendant', targetId!)
+      await expect(target).toHaveAttribute('aria-selected', 'true')
+      await input.press('Enter')
+      await expectActive(10)
+    })
+  })
+
+  test('open details for the result under the pointer at the wheel scroll limit', async () => {
+    const { input, resultAt, tabIdAt, atHeight } = await openScrollResults()
+    const title = await page.evaluate(
+      async (id) => (await chrome.tabs.get(id)).title,
+      tabIdAt(10),
+    )
+    await atHeight(360, async () => {
+      await resultAt(2).hover({ position: { x: 100, y: 8 } })
+      await page.mouse.wheel(0, 600)
+      await expect(resultAt(18)).toBeInViewport({ ratio: 1 })
+      await expect(resultAt(10)).toHaveAttribute('aria-selected', 'true')
+      await input.press('Alt+ArrowDown')
+      await expect(page.getByTestId('tab-tooltip-title')).toHaveText(title!)
+    })
+  })
+
   test('keep keyboard selection when the list scrolls under a stationary pointer', async () => {
     const { input, resultAt, expectActive, atHeight } =
       await openScrollResults()
     await atHeight(590, async () => {
       await resultAt(16).hover()
+      await expect(resultAt(16)).toHaveAttribute('aria-selected', 'true')
+      // The wheel follows the pointer in both directions. The same scroll
+      // caused by ArrowDown must follow the keyboard selection instead.
+      await page.mouse.wheel(0, 300)
+      await expect(resultAt(17)).toHaveAttribute('aria-selected', 'true')
+      await page.mouse.wheel(0, -300)
       await expect(resultAt(16)).toHaveAttribute('aria-selected', 'true')
       await input.press('ArrowDown')
       await input.press('ArrowDown')

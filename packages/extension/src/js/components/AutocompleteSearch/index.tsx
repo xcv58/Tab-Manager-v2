@@ -575,6 +575,8 @@ const AutocompleteSearch = observer((props: Props) => {
   const options = useOptions(resultMenuEnabled)
   const tabHeight = useTabHeight()
   const rootRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const wheelY = useRef<number | null>(null)
   const [dismissed, setDismissed] = useState(false)
   // A dialog or the toolbar can borrow focus and return it to a nested
   // control. Keep that row mounted until focus moves within search again.
@@ -722,6 +724,7 @@ const AutocompleteSearch = observer((props: Props) => {
     focusItem,
     focusList,
     hasResultFocus,
+    hoverItem,
     highlightedIndex,
     listRef,
     getRootProps,
@@ -853,6 +856,40 @@ const AutocompleteSearch = observer((props: Props) => {
     }
   }
 
+  useLayoutEffect(() => {
+    wheelY.current = null
+  }, [isOpen, query, rowViewportHeight, tabHeight])
+
+  const updateWheelHighlight = (scrollOffset: number) => {
+    const scroller = scrollRef.current
+    if (
+      wheelY.current === null ||
+      !scroller ||
+      document.activeElement !== searchInputRef.current
+    )
+      return
+    // react-window disables pointer events while scrolling. Use the actual
+    // offset, including partial rows and wheel deltas clamped at either end.
+    const y = wheelY.current - scroller.getBoundingClientRect().top
+    if (y < 0 || y >= scroller.clientHeight) return
+    const index = Math.floor((scrollOffset + y) / tabHeight)
+    if (!filteredOptions[index]) return
+    if (!isResultDisabled(filteredOptions[index])) return hoverItem(index)
+
+    // A group heading cannot be selected. Keep a visible selection or use
+    // the next visible tab, falling back to the one above the heading.
+    const first = Math.floor(scrollOffset / tabHeight)
+    const end = Math.min(
+      itemCount,
+      Math.ceil((scrollOffset + scroller.clientHeight) / tabHeight),
+    )
+    if (highlightedIndex >= first && highlightedIndex < end) return
+    for (let i = index + 1; i < end; i++)
+      if (!isResultDisabled(filteredOptions[i])) return hoverItem(i)
+    for (let i = index - 1; i >= first; i--)
+      if (!isResultDisabled(filteredOptions[i])) return hoverItem(i)
+  }
+
   const handleEscape = () => {
     search('')
     setDismissed(true)
@@ -927,6 +964,7 @@ const AutocompleteSearch = observer((props: Props) => {
           value={inputProps.value}
           onChange={inputProps.onChange}
           onKeyDown={(event) => {
+            wheelY.current = null
             if (isImeKey(event.nativeEvent)) return
             const highlighted = filteredOptions[highlightedIndex]
             if (
@@ -949,6 +987,7 @@ const AutocompleteSearch = observer((props: Props) => {
             inputProps.onFocus()
           }}
           onBlur={(e) => {
+            wheelY.current = null
             // Firefox can deliver input blur before the result's focus event.
             // Update the model first: ending typing otherwise lets the old
             // workspace row reclaim DOM focus during this transition.
@@ -1025,7 +1064,27 @@ const AutocompleteSearch = observer((props: Props) => {
             if (event.currentTarget.contains(event.target as Node))
               actionStore.finishSearchResultInteraction(true)
           }}
-          onWheel={dismissMenuOnScroll}
+          onWheel={(event) => {
+            dismissMenuOnScroll(event)
+            if (
+              event.deltaY &&
+              !event.ctrlKey &&
+              scrollRef.current?.contains(event.target as Node) &&
+              document.activeElement === searchInputRef.current
+            )
+              wheelY.current = event.clientY
+          }}
+          onMouseLeave={() => {
+            wheelY.current = null
+          }}
+          onMouseMove={(event) => {
+            if (wheelY.current === null) return
+            wheelY.current = event.clientY
+            // During a wheel gesture the scroller receives moves instead of its rows.
+            const scroller = scrollRef.current
+            if (scroller && event.target === scroller)
+              updateWheelHighlight(scroller.scrollTop)
+          }}
           onTouchMove={dismissMenuOnScroll}
           style={{
             position: 'absolute',
@@ -1061,6 +1120,11 @@ const AutocompleteSearch = observer((props: Props) => {
           ) : (
             <FixedSizeList
               ref={listRef}
+              outerRef={scrollRef}
+              onScroll={({ scrollOffset, scrollUpdateWasRequested }) => {
+                if (!scrollUpdateWasRequested)
+                  updateWheelHighlight(scrollOffset)
+              }}
               itemData={{
                 options: filteredOptions,
                 retainedIndex,

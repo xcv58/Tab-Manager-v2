@@ -389,6 +389,18 @@ export function useCombobox<T>({
     },
   })
 
+  const hoverItem = (index: number) => {
+    if (
+      highlightOnHover &&
+      !resultFocus.hasFocus() &&
+      index !== highlightedIndex &&
+      index >= 0 &&
+      index < items.length &&
+      !isItemDisabled(items[index])
+    )
+      setHighlightedIndex(index)
+  }
+
   const getItemProps = ({ index, item }: { index: number; item: T }) => {
     const disabled = isItemDisabled(item)
     return {
@@ -405,13 +417,8 @@ export function useCombobox<T>({
           onSelect(item)
         }
       },
-      // Scrolling an option under a stationary pointer also fires mouseenter.
-      // Only pointer movement should override keyboard navigation.
-      onMouseMove: () => {
-        if (highlightOnHover && !disabled && index !== highlightedIndex) {
-          setHighlightedIndex(index)
-        }
-      },
+      // Keyboard scrolling also fires mouseenter under a stationary pointer.
+      onMouseMove: () => hoverItem(index),
     }
   }
 
@@ -419,6 +426,7 @@ export function useCombobox<T>({
     focusItem: resultFocus.focusItem,
     focusList: resultFocus.focusList,
     hasResultFocus: resultFocus.hasFocus,
+    hoverItem,
     highlightedIndex,
     listRef,
     getRootProps,
