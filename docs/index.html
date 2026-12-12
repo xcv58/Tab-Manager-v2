@@ -490,15 +490,16 @@
             <h2 id="screenshots-title">Screenshots</h2>
             <div
               class="screenshot-theme-switch"
-              role="group"
+              role="radiogroup"
               aria-label="Screenshot Theme Toggle"
             >
               <button
                 id="screenshot-btn-light"
                 class="screenshot-theme-btn"
                 type="button"
+                role="radio"
                 data-screenshot-theme="light"
-                aria-pressed="false"
+                aria-checked="false"
                 title="Show light screenshots"
               >
                 <svg
@@ -527,8 +528,9 @@
                 id="screenshot-btn-dark"
                 class="screenshot-theme-btn"
                 type="button"
+                role="radio"
                 data-screenshot-theme="dark"
-                aria-pressed="false"
+                aria-checked="false"
                 title="Show dark screenshots"
               >
                 <svg

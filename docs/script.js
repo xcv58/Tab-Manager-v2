@@ -674,13 +674,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateScreenshotControls(activeTheme) {
+    // Hover and system changes can switch the preview while a radio has focus.
+    // Keep that radio as the sole tab stop until focus leaves the group.
+    const tabStop =
+      document.querySelector('.screenshot-theme-btn:focus') ||
+      screenshotThemeButtons[activeTheme]
     Object.entries(screenshotThemeButtons).forEach(([theme, button]) => {
       if (!button) {
         return
       }
       const isActive = theme === activeTheme
       button.classList.toggle('active', isActive)
-      button.setAttribute('aria-pressed', String(isActive))
+      button.setAttribute('aria-checked', String(isActive))
+      button.tabIndex = button === tabStop ? 0 : -1
     })
   }
 
@@ -734,6 +740,10 @@ document.addEventListener('DOMContentLoaded', () => {
       selectScreenshotTheme(theme)
     })
 
+    button.addEventListener('blur', () => {
+      updateScreenshotControls(getActiveScreenshotTheme())
+    })
+
     button.addEventListener('click', (event) => {
       event.preventDefault()
       selectScreenshotTheme(theme)
@@ -752,6 +762,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let current = 0
 
     const thumbnails = frames.map((frame, index) => {
+      // WebKit can skip links on Tab unless they have an explicit tab stop.
+      frame.tabIndex = 0
+
       const button = document.createElement('button')
       button.type = 'button'
       const image = document.createElement('img')
@@ -809,10 +822,25 @@ document.addEventListener('DOMContentLoaded', () => {
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        body.classList.contains('glightbox-open') ||
-        event.target.closest('.screenshot-theme-switch')
+        body.classList.contains('glightbox-open')
       )
         return
+
+      // Tab leaves the theme picker without previewing the other theme.
+      const themeButton = event.target.closest('.screenshot-theme-btn')
+      if (themeButton) {
+        const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
+        if (arrows.includes(event.key)) {
+          event.preventDefault()
+          const nextTheme =
+            getActiveScreenshotTheme() === 'light' ? 'dark' : 'light'
+          const nextButton = screenshotThemeButtons[nextTheme]
+          if (nextButton === themeButton) selectScreenshotTheme(nextTheme)
+          else nextButton?.focus()
+        }
+        return
+      }
+
       const next = {
         ArrowLeft: current - 1,
         ArrowRight: current + 1,
@@ -945,11 +973,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const pageCovered = () =>
       document.hidden || body.classList.contains('glightbox-open')
 
-    // Distinguish a viewer's pause from a temporary pause while offscreen.
-    let mode = 'auto'
+    // Only the initial start and a pause requested by the page allow autoplay.
+    let playWhenVisible = true
+    let startedManually = false
     let visible = false
     let inView = false
-    let suspending = false
     let pendingAutoplay = false
     let settlingFragment = Boolean(window.location.hash)
 
@@ -966,7 +994,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const restoreFocus =
         document.activeElement === video ||
         controls.contains(document.activeElement)
-      mode = 'paused'
+      playWhenVisible = false
       video.hidden = true
       controls.hidden = true
       failure.hidden = !failed
@@ -982,7 +1010,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function play(manual) {
-      if (manual) mode = 'playing'
+      if (manual) startedManually = true
       const focusPlayer =
         document.activeElement === link || (manual && !link.hidden)
       if (!video.src || video.error || !failure.hidden) {
@@ -995,13 +1023,15 @@ document.addEventListener('DOMContentLoaded', () => {
       controls.hidden = false
       if (focusPlayer) video.focus({ preventScroll: true })
       if (manual && !inPictureInPicture()) revealVideo()
-      // The native controls remain usable if the browser blocks autoplay.
-      pendingAutoplay = mode === 'auto'
+      // Consume the request now. Native Pause can precede the queued play event.
+      playWhenVisible = false
+      pendingAutoplay = !startedManually
       video.play().catch((error) => {
         if (!video.paused) return
         pendingAutoplay = false
         if (error.name === 'AbortError') return
-        mode = 'paused'
+        // Leave native controls available if the browser blocks autoplay.
+        playWhenVisible = false
         if (error.name !== 'NotAllowedError') showPoster(true)
         else if (!manual && !video.currentTime) showPoster(false)
       })
@@ -1010,20 +1040,23 @@ document.addEventListener('DOMContentLoaded', () => {
     function syncPlayback() {
       if (inPictureInPicture()) return
       const blockAutoplay =
-        mode === 'auto' && (settlingFragment || prefersManual())
+        !startedManually && (settlingFragment || prefersManual())
       if (pageCovered() || !visible || blockAutoplay) {
         if (!video.paused) {
-          suspending = true
+          playWhenVisible = true
           video.pause()
         }
-      } else if (inView && video.paused && mode !== 'paused') {
+      } else if (inView && video.paused && playWhenVisible) {
         play(false)
       }
     }
 
     video.addEventListener('play', () => {
       // Native Play is a manual start even after a temporary automatic pause.
-      if (!pendingAutoplay && !video.paused) mode = 'playing'
+      if (!video.paused) {
+        playWhenVisible = false
+        if (!pendingAutoplay) startedManually = true
+      }
       pendingAutoplay = false
       // Native Play can still be reached below the observer's stop threshold.
       if (!video.paused && !inPictureInPicture()) {
@@ -1032,14 +1065,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       updateControls()
     })
-    video.addEventListener('pause', () => {
-      if (!suspending) mode = 'paused'
-      suspending = false
-      updateControls()
-    })
-    video.addEventListener('ended', () => {
-      mode = 'paused'
-    })
+    // Pause events may belong to an earlier scroll. They only update the UI.
+    video.addEventListener('pause', updateControls)
     video.addEventListener('volumechange', updateControls)
     video.addEventListener('error', () => showPoster(true))
 
