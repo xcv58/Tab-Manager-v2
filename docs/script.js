@@ -39,9 +39,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const localizedCopy = {
     'zh-Hans': {
-      'Safari for macOS': 'Safari macOS 版',
-      'Get Tab Manager v2 for Safari on the Mac App Store':
-        '从 Mac App Store 获取 Safari 版 Tab Manager v2',
+      'Get Tab Manager v2 for Safari from the Mac App Store. Requires macOS 14 or later.':
+        '从 Mac App Store 获取 Safari 版 Tab Manager v2。需要 macOS 14 或更高版本。',
       'See permission names': '查看权限名称',
       'Find any tab across all your windows. Organize related pages, close duplicates, and copy or share your tabs with Tab Manager v2.':
         '跨窗口查找标签页，整理相关页面，关闭重复项，复制或分享标签页。',
@@ -240,9 +239,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Back to Top': '返回顶部',
     },
     'zh-Hant': {
-      'Safari for macOS': 'Safari macOS 版',
-      'Get Tab Manager v2 for Safari on the Mac App Store':
-        '從 Mac App Store 取得 Safari 版 Tab Manager v2',
+      'Get Tab Manager v2 for Safari from the Mac App Store. Requires macOS 14 or later.':
+        '從 Mac App Store 取得 Safari 版 Tab Manager v2。需要 macOS 14 或以上版本。',
       'Find any tab across all your windows. Organize related pages, close duplicates, and copy or share your tabs with Tab Manager v2.':
         '跨視窗尋找分頁，整理相關頁面，關閉重複項，複製或分享分頁。',
       'Open command palette screenshot': '開啟指令面板截圖',
@@ -452,8 +450,6 @@ document.addEventListener('DOMContentLoaded', () => {
         '权限因浏览器而异。所有版本使用 <code>tabs</code> 和 <code>storage</code>。Chrome、Edge 和 Firefox 使用 <code>history</code> 提供可选的历史搜索，并在支持时使用 <code>tabGroups</code>；Firefox 还使用 <code>contextualIdentities</code> 和 <code>cookies</code> 支持容器。Safari 使用已有的网站访问权限加载图标；可在设置中请求缺少的权限。没有分析或跟踪。',
       'media.browserNote':
         '画面录制于 Chrome。<a href="support/#browser-features">查看各浏览器支持的功能。</a>',
-      'install.safariNote':
-        'Safari 版本需要 macOS 14 或更高版本。<a href="support/#safari">设置和支持的功能</a>。',
     },
     'zh-Hant': {
       'faq.safariBody':
@@ -464,8 +460,6 @@ document.addEventListener('DOMContentLoaded', () => {
         '權限因瀏覽器而異。所有版本使用 <code>tabs</code> 和 <code>storage</code>。Chrome、Edge 和 Firefox 使用 <code>history</code> 提供可選的歷史紀錄搜尋，並在支援時使用 <code>tabGroups</code>；Firefox 還使用 <code>contextualIdentities</code> 和 <code>cookies</code> 支援容器。Safari 使用已有的網站存取權限載入圖示；可在設定中要求缺少的權限。沒有分析或追蹤。',
       'media.browserNote':
         '畫面錄製於 Chrome。<a href="support/#browser-features">查看各瀏覽器支援的功能。</a>',
-      'install.safariNote':
-        'Safari 版本需要 macOS 14 或以上版本。<a href="support/#safari">設定和支援的功能</a>。',
     },
   }
   const translatableAttributes = [
