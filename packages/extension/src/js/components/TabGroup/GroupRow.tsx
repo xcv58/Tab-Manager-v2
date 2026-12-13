@@ -317,8 +317,8 @@ export default observer((props: Props) => {
               />
             </span>
             <span
-              className="ml-2 text-xs opacity-70"
-              style={{ color: theme.palette.text.secondary }}
+              className="ml-2 text-xs"
+              style={{ color: uiColors.tabSecondaryText }}
               data-testid={`tab-group-count-${row.groupId}`}
             >
               {countLabel}

@@ -20,8 +20,10 @@ export default observer((props: TabProps) => {
       ? 'rgba(191, 205, 229, 0.96)'
       : 'rgba(179, 197, 223, 0.8)'
     : emphasizeMarker
-      ? 'rgba(71, 85, 105, 0.88)'
-      : 'rgba(100, 116, 139, 0.72)'
+      ? '#475569'
+      : userStore.increaseContrast
+        ? '#53647c'
+        : '#64748b'
 
   return (
     <div

@@ -75,7 +75,7 @@ exports[`Tabs render correct components 1`] = `
             class="w-full min-w-0 overflow-hidden truncate"
           />
           <div
-            class="w-full overflow-hidden truncate text-xs transition-colors group-hover:opacity-100 opacity-90 group-hover:text-gray-900"
+            class="w-full overflow-hidden truncate text-xs transition-colors"
             style="color: rgb(83, 100, 124);"
           />
         </button>
@@ -176,7 +176,7 @@ exports[`Tabs render correct components 1`] = `
               aria-hidden="true"
               class="block rounded-full transition-opacity duration-150"
               data-testid="tab-duplicate-marker-1"
-              style="opacity: 0; background-color: rgba(100, 116, 139, 0.72); width: 2px; height: 12px;"
+              style="opacity: 0; background-color: rgb(100, 116, 139); width: 2px; height: 12px;"
             />
           </div>
         </div>
@@ -254,7 +254,7 @@ exports[`Tabs render correct components 1`] = `
             class="w-full min-w-0 overflow-hidden truncate"
           />
           <div
-            class="w-full overflow-hidden truncate text-xs transition-colors group-hover:opacity-100 opacity-90 group-hover:text-gray-900"
+            class="w-full overflow-hidden truncate text-xs transition-colors"
             style="color: rgb(83, 100, 124);"
           />
         </button>
@@ -355,7 +355,7 @@ exports[`Tabs render correct components 1`] = `
               aria-hidden="true"
               class="block rounded-full transition-opacity duration-150"
               data-testid="tab-duplicate-marker-2"
-              style="opacity: 0; background-color: rgba(100, 116, 139, 0.72); width: 2px; height: 12px;"
+              style="opacity: 0; background-color: rgb(100, 116, 139); width: 2px; height: 12px;"
             />
           </div>
         </div>

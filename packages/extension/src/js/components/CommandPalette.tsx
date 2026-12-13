@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react'
+import classNames from 'classnames'
 import { observer } from 'mobx-react-lite'
 import { matchPaletteCommands } from 'libs/paletteSearch'
 import Dialog from 'components/ui/Dialog'
@@ -348,7 +349,11 @@ const PaletteDialog = observer(function PaletteDialog() {
                   )}
                 </span>
                 {command.shortcut && (
-                  <kbd className="shrink-0 text-xs opacity-60">
+                  <kbd
+                    className={classNames('shrink-0 text-xs', {
+                      'opacity-60': !command.danger,
+                    })}
+                  >
                     {command.shortcut}
                   </kbd>
                 )}

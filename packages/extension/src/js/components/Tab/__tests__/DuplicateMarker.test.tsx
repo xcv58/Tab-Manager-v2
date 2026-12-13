@@ -4,10 +4,14 @@ import { StoreContext } from 'components/hooks/useStore'
 import { ThemeContext } from 'components/hooks/useTheme'
 import DuplicateMarker from '../DuplicateMarker'
 
-const renderMarker = (uiPreset: 'modern' | 'classic') => {
+const renderMarker = (
+  uiPreset: 'modern' | 'classic',
+  increaseContrast = false,
+) => {
   const store = {
     userStore: {
       highlightDuplicatedTab: true,
+      increaseContrast,
       uiPreset,
     },
   } as any
@@ -31,13 +35,19 @@ const renderMarker = (uiPreset: 'modern' | 'classic') => {
 }
 
 describe('DuplicateMarker', () => {
-  it('shows the duplicate marker in modern mode', () => {
-    renderMarker('modern')
-
-    expect(screen.getByTestId('tab-duplicate-marker-1')).toHaveStyle({
-      opacity: '1',
-    })
-  })
+  it.each([
+    [false, '#64748b'],
+    [true, '#53647c'],
+  ] as const)(
+    'uses a solid marker in Modern light (contrast=%s)',
+    (increaseContrast, color) => {
+      renderMarker('modern', increaseContrast)
+      expect(screen.getByTestId('tab-duplicate-marker-1')).toHaveStyle({
+        opacity: '1',
+        backgroundColor: color,
+      })
+    },
+  )
 
   it('suppresses the duplicate marker in classic mode', () => {
     renderMarker('classic')

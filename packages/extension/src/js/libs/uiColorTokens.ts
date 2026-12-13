@@ -13,6 +13,14 @@ export const getUiColorTokens = (
   const appCanvasSurface = isDarkMode ? '#1f242b' : '#e7edf5'
   const rowSurface = isDarkMode ? '#2e343c' : '#ffffff'
   const classicSurface = rowSurface
+  // URLs and counts need to remain legible on tinted rows as well as on paper.
+  const tabSecondaryText = isDarkMode
+    ? increaseContrast
+      ? '#d2dbe6'
+      : '#c2ccd8'
+    : increaseContrast
+      ? '#334155'
+      : '#53647c'
 
   if (isClassic) {
     return isDarkMode
@@ -23,6 +31,7 @@ export const getUiColorTokens = (
           headerSurface: classicSurface,
           mutedText: increaseContrast ? '#cbd5e1' : '#9ca3af',
           primaryText: '#eef1f5',
+          tabSecondaryText,
           duplicateTitle: classicDarkDuplicateText,
           duplicateUrl: classicDarkDuplicateText,
           toolbarShellBackground: classicSurface,
@@ -53,6 +62,7 @@ export const getUiColorTokens = (
           headerSurface: classicSurface,
           mutedText: increaseContrast ? '#334155' : '#64748b',
           primaryText: '#111827',
+          tabSecondaryText,
           duplicateTitle: classicLightDuplicateText,
           duplicateUrl: classicLightDuplicateText,
           toolbarShellBackground: classicSurface,
@@ -95,6 +105,7 @@ export const getUiColorTokens = (
         ? '#334155'
         : '#64748b',
     primaryText: isDarkMode ? '#eef1f5' : '#111827',
+    tabSecondaryText,
     duplicateTitle: isDarkMode ? '#fecaca' : '#ef4444',
     duplicateUrl: isDarkMode ? '#fecaca' : '#fca5a5',
     toolbarShellBackground: isDarkMode ? '#2e343c' : '#ffffff',
@@ -153,6 +164,16 @@ export const getTabRowColorTokens = (
 ) => {
   const uiColors = getUiColorTokens(isDarkMode, uiPreset, increaseContrast)
   const isClassic = uiPreset === 'classic'
+  // Keep other windows' bars distinct from the saturated primary indicator.
+  const activeIndicatorSecondary = isDarkMode
+    ? increaseContrast
+      ? isClassic
+        ? 'rgba(199, 214, 237, 0.68)'
+        : 'rgba(216, 228, 247, 0.82)'
+      : 'rgba(181, 199, 230, 0.64)'
+    : increaseContrast
+      ? '#5276a6'
+      : '#6280af'
 
   if (isClassic) {
     return {
@@ -162,13 +183,7 @@ export const getTabRowColorTokens = (
           ? '#c7d6ed'
           : '#b5c7e6'
         : '#1a73e8',
-      activeIndicatorSecondary: isDarkMode
-        ? increaseContrast
-          ? 'rgba(199, 214, 237, 0.68)'
-          : 'rgba(181, 199, 230, 0.56)'
-        : increaseContrast
-          ? 'rgba(26, 115, 232, 0.6)'
-          : 'rgba(26, 115, 232, 0.52)',
+      activeIndicatorSecondary,
       activeIndicatorWidth: 3,
       activeIndicatorHeight: 25,
       hoverBackground: isDarkMode
@@ -208,13 +223,7 @@ export const getTabRowColorTokens = (
         ? '#d8e4f7'
         : '#b5c7e6'
       : '#1a73e8',
-    activeIndicatorSecondary: isDarkMode
-      ? increaseContrast
-        ? 'rgba(216, 228, 247, 0.82)'
-        : 'rgba(181, 199, 230, 0.56)'
-      : increaseContrast
-        ? 'rgba(26, 115, 232, 0.7)'
-        : 'rgba(26, 115, 232, 0.52)',
+    activeIndicatorSecondary,
     activeIndicatorWidth: increaseContrast ? 4 : 3,
     activeIndicatorHeight: increaseContrast ? 28 : 25,
     hoverBackground: isDarkMode

@@ -76,6 +76,26 @@ describe('AutocompleteSearch TabOption', () => {
     },
   )
 
+  it.each([
+    [false, '#53647c'],
+    [true, '#334155'],
+  ] as const)(
+    'keeps ordinary URLs opaque with contrast=%s',
+    (increaseContrast, color) => {
+      mockUseStore.mockReturnValue(
+        withActionStore({
+          searchStore: { query: 'docs' },
+          userStore: { showUrl: true, uiPreset: 'modern', increaseContrast },
+        }),
+      )
+      const tab = createTab()
+      render(<TabOption tab={tab} />)
+      const url = screen.getByText(tab.url).parentElement
+      expect(url).toHaveStyle({ color })
+      expect(url).not.toHaveClass('opacity-75')
+    },
+  )
+
   it('renders ungrouped tabs without an inline group chip', () => {
     mockUseStore.mockReturnValue(
       withActionStore({

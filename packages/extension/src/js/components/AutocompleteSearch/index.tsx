@@ -359,8 +359,8 @@ const renderTabOption = (
             )}
           </div>
           <div
-            className="ml-2 text-xs shrink-0 opacity-70"
-            style={{ color: theme.palette.text.secondary }}
+            className="ml-2 text-xs shrink-0"
+            style={{ color: 'var(--toolbar-search-tab-secondary)' }}
           >
             {plural(tab.matchCount, {
               one: '{count} tab',
@@ -986,6 +986,7 @@ const AutocompleteSearch = observer((props: Props) => {
         {
           '--toolbar-search-focus': uiColors.focusRing,
           '--toolbar-search-muted': uiColors.mutedText,
+          '--toolbar-search-tab-secondary': uiColors.tabSecondaryText,
           color: uiColors.primaryText,
         } as React.CSSProperties
       }

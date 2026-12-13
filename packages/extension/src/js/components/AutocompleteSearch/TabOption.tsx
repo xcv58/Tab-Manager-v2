@@ -43,11 +43,6 @@ export default observer(function TabOption(props: Props) {
     userStore.uiPreset === 'classic' &&
     userStore.highlightDuplicatedTab &&
     tab.isDuplicated
-  const urlOpacity = classicDuplicate
-    ? theme.mode === 'dark'
-      ? 'opacity-100'
-      : 'opacity-90'
-    : 'opacity-75'
   const hasTabGroupsApi = !!tabGroupStore?.hasTabGroupsApi?.()
   const tabGroup =
     hasTabGroupsApi && !tabGroupStore.isNoGroupId(tab.groupId)
@@ -100,20 +95,11 @@ export default observer(function TabOption(props: Props) {
       </TabTitle>
       {(userStore.showUrl || showInlineGroupContext) && (
         <div
-          className={classNames(
-            'flex w-full items-center gap-1 overflow-hidden text-xs transition-colors group-hover:opacity-100',
-            urlOpacity,
-            {
-              'group-hover:text-gray-900':
-                theme.mode !== 'dark' && !classicDuplicate,
-              'group-hover:text-gray-100':
-                theme.mode === 'dark' && !classicDuplicate,
-            },
-          )}
+          className="flex w-full items-center gap-1 overflow-hidden text-xs transition-colors"
           style={{
             color: classicDuplicate
               ? uiColors.duplicateUrl
-              : uiColors.mutedText,
+              : uiColors.tabSecondaryText,
           }}
         >
           {showInlineGroupContext && (
