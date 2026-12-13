@@ -14,7 +14,10 @@ export default function TabTitle({
     )
 
   return (
-    <div className="flex w-full min-w-0 items-center gap-1.5">
+    <div
+      className="flex w-full min-w-0 items-center"
+      style={{ columnGap: '0.375em' }}
+    >
       <div className="min-w-0 truncate">{children}</div>
       <CopyTextIcon
         data-testid="classic-duplicate-icon"

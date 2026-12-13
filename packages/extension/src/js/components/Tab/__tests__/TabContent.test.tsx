@@ -45,7 +45,7 @@ describe('TabContent', () => {
           showUrl: false,
           showTabIcon: false,
         },
-        hoverStore: { hovered: false },
+        hoverStore: { hovered: false, hideTooltip: jest.fn() },
         dragStore: { dragging: false },
       } as any
       const tab = {
