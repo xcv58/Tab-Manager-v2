@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nextBuildNumber } from './safari-api.mjs'
 import {
+  assertSafariSigningInputs,
   safari,
   safariFiles,
   safariUploadDecision,
@@ -184,6 +185,58 @@ const nativeCandidate = () => ({
     },
   },
 })
+test('signing preflight lists all missing inputs and permits a host-only profile', () => {
+  const names = new Set(['ASC_KEY_ID', 'ASC_ISSUER_ID', 'ASC_PRIVATE_KEY'])
+  assert.throws(
+    () => assertSafariSigningInputs(names),
+    /SAFARI_CERTIFICATES_P12, SAFARI_CERTIFICATES_PASSWORD, SAFARI_APP_PROFILE/,
+  )
+  names.add('SAFARI_CERTIFICATES_P12')
+  names.add('SAFARI_CERTIFICATES_PASSWORD')
+  names.add('SAFARI_APP_PROFILE')
+  assert.doesNotThrow(() => assertSafariSigningInputs(names))
+  names.delete('ASC_PRIVATE_KEY')
+  assert.throws(() => assertSafariSigningInputs(names), /ASC_PRIVATE_KEY/)
+})
+
+test('a profile-free extension requires the exact signed sandbox and team App Group', () => {
+  const candidate = nativeCandidate()
+  const signing = candidate.safari.signing
+  const extensionProfile = signing.profiles.pop()
+  assert.throws(() => validateCandidate(candidate), /profile inventory/)
+  signing.extensionSignature = {
+    bundleId: safari.extensionId,
+    teamId: safari.teamId,
+    applicationCertificate: signing.applicationCertificate,
+    entitlements: {
+      'com.apple.security.app-sandbox': true,
+      'com.apple.security.application-groups': [safari.appGroup],
+    },
+  }
+  assert.equal(validateCandidate(candidate), candidate)
+  for (const mutate of [
+    (s) => s.profiles.pop(),
+    (s) => s.profiles.push(extensionProfile),
+    (s) => (s.profiles[0] = extensionProfile),
+    (s) => (s.extensionSignature.bundleId = safari.bundleId),
+    (s) => (s.extensionSignature.teamId = 'wrong'),
+    (s) =>
+      (s.extensionSignature.applicationCertificate = s.installerCertificate),
+    (s, e) => (e['com.apple.security.app-sandbox'] = false),
+    (s, e) => (e['com.apple.security.application-groups'] = ['other']),
+    (s, e) => e['com.apple.security.application-groups'].push('other'),
+    (s, e) => (e['com.apple.security.get-task-allow'] = true),
+    (s, e) => (e['keychain-access-groups'] = ['other']),
+  ]) {
+    const copy = JSON.parse(JSON.stringify(candidate))
+    mutate(
+      copy.safari.signing,
+      copy.safari.signing.extensionSignature.entitlements,
+    )
+    assert.throws(() => validateCandidate(copy))
+  }
+})
+
 test('Safari approval binds native package, attempt, source, identities and signing gates', () => {
   const candidate = nativeCandidate()
   assert.equal(validateCandidate(candidate), candidate)
