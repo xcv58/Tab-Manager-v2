@@ -15,7 +15,6 @@ import { MIN_INTERACTIVE_ROW_HEIGHT } from 'libs/layoutMetrics'
 import { getDuplicateAccent } from 'libs/uiColorTokens'
 import { getTabLabel } from 'libs/windowLabel'
 import TabDetailsAnchor from './TabDetailsAnchor'
-import TabTitle from './TabTitle'
 
 const TabContent = observer(
   (
@@ -98,9 +97,9 @@ export default observer((props: TabProps) => {
   }
   const content = (
     <>
-      <TabTitle showDuplicateIcon={duplicated && userStore.increaseContrast}>
+      <div className="w-full min-w-0 overflow-hidden truncate">
         {getHighlightNode(getTabLabel(props.tab))}
-      </TabTitle>
+      </div>
       {showUrl && <Url {...props} {...{ duplicated, getHighlightNode }} />}
     </>
   )

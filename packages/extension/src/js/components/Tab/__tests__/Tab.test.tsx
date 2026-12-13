@@ -36,6 +36,7 @@ describe('Tab', () => {
       },
       userStore: {
         uiPreset: 'modern',
+        highlightDuplicatedTab: true,
       },
       searchStore: observable({
         typing: false,
@@ -55,6 +56,8 @@ describe('Tab', () => {
       className: '',
       isFocused: false,
       focusRequestId: 0,
+      isDuplicated: true,
+      duplicatedTabCount: 2,
       isMatched: true,
       isSelected: false,
       pinned: false,
@@ -89,6 +92,16 @@ describe('Tab', () => {
     })
 
     expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    const row = screen.getByTestId('tab-row-1')
+    expect(row).toHaveFocus()
+    expect(row).toHaveAttribute('aria-description', '2 tabs share this page')
+    act(() => {
+      runInAction(() => {
+        tab.isDuplicated = false
+        tab.duplicatedTabCount = 1
+      })
+    })
+    expect(row).not.toHaveAttribute('aria-description')
     expect(store.focusStore.shouldRevealNode).toHaveBeenCalledWith(
       screen.getByTestId('tab-row-1'),
     )

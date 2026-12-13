@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppThemeContext, lightAppTheme } from 'libs/appTheme'
 import * as browserCapabilities from 'libs/browserCapabilities'
 import { safariState } from 'safari/state'
+import Tab from 'stores/Tab'
 import AutocompleteSearch from '../index'
 import { useOptions } from 'components/hooks/useOptions'
 import { useStore, useTabHeight } from 'components/hooks/useStore'
@@ -88,7 +89,7 @@ jest.mock('react-window', () => {
             <InnerElement>
               {Array.from({ length: itemCount }, (_, index) => (
                 <ReactActual.Fragment key={index}>
-                  {children({
+                  {ReactActual.createElement(children, {
                     index,
                     data: itemData,
                     style: { top: index * itemSize, height: itemSize },
@@ -157,6 +158,7 @@ const renderAutocompleteSearch = ({
     const userStore = React.useMemo(
       () => ({
         autoFocusSearch: false,
+        highlightDuplicatedTab: true,
         showUrl: true,
       }),
       [],
@@ -271,6 +273,35 @@ describe('AutocompleteSearch', () => {
     fireEvent.scroll(list, { target: { scrollTop: 28.8 } })
     expect(third).toHaveAttribute('aria-selected', 'true')
     expect(input).toHaveAttribute('aria-activedescendant', third.id)
+  })
+
+  it('keeps the duplicate description current on the active search option', () => {
+    const tabFingerprintMap = observable<Record<string, number>>({})
+    const tab = new Tab(
+      { id: 2, title: 'Beta tab', url: 'https://beta.example.com' },
+      {
+        userStore: { ignoreHash: false },
+        windowStore: { tabFingerprintMap },
+      } as any,
+      null,
+    )
+    runInAction(() => {
+      tabFingerprintMap[tab.fingerPrint] = 2
+    })
+    renderAutocompleteSearch({ open: true, options: [defaultOptions[0], tab] })
+    const input = screen.getByRole('combobox')
+    act(() => input.focus())
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    const result = screen.getAllByRole('option')[1]
+    expect(input).toHaveAttribute('aria-activedescendant', result.id)
+    expect(result).toHaveAttribute('aria-description', '2 tabs share this page')
+    expect(result).toHaveTextContent(/^Beta tab$/)
+    act(() => {
+      runInAction(() => {
+        tabFingerprintMap[tab.fingerPrint] = 1
+      })
+    })
+    expect(result).not.toHaveAttribute('aria-description')
   })
 
   it('moves the highlighted result with arrow keys', async () => {

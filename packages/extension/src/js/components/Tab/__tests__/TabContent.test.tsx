@@ -20,12 +20,12 @@ jest.mock('components/ui/Tooltip', () => ({ children, title }) => (
 
 describe('TabContent', () => {
   it.each([
-    ['classic', true, true, true, true, 'rgb(255, 187, 85)', true],
-    ['classic', true, false, true, true, 'rgb(255, 187, 85)', false],
-    ['classic', false, true, true, true, 'rgb(153, 27, 27)', true],
-    ['classic', true, true, false, true, '', false],
-    ['classic', true, true, true, false, '', false],
-    ['modern', true, true, true, true, '', false],
+    ['classic', true, true, true, true, 'rgb(255, 187, 85)'],
+    ['classic', true, false, true, true, 'rgb(255, 187, 85)'],
+    ['classic', false, true, true, true, 'rgb(153, 27, 27)'],
+    ['classic', true, true, false, true, ''],
+    ['classic', true, true, true, false, ''],
+    ['modern', true, true, true, true, ''],
   ] as const)(
     '%s dark=%s contrast=%s mark=%s duplicate=%s',
     (
@@ -35,7 +35,6 @@ describe('TabContent', () => {
       highlightDuplicatedTab,
       isDuplicated,
       color,
-      icon,
     ) => {
       const store = {
         userStore: {
@@ -66,7 +65,7 @@ describe('TabContent', () => {
 
       const button = screen.getByRole('button', { name: 'My tab' })
       expect(button.style.color).toBe(color)
-      expect(Boolean(screen.queryByTestId('classic-duplicate-icon'))).toBe(icon)
+      expect(button.querySelector('svg')).toBeNull()
       expect(button.getAttribute('aria-description')).toBe(
         isDuplicated && highlightDuplicatedTab
           ? '2 tabs share this page'

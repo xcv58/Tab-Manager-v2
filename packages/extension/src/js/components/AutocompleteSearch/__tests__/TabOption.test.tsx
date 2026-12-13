@@ -64,15 +64,16 @@ describe('AutocompleteSearch TabOption', () => {
           <TabOption tab={tab} />
         </AppThemeContext.Provider>,
       )
-      expect(screen.getByText(tab.title).closest('button')).toHaveStyle({
-        color: '#ffbb55',
-      })
+      const button = screen.getByText(tab.title).closest('button')
+      expect(button).toHaveStyle({ color: '#ffbb55' })
+      expect(button.querySelector('svg')).toBeNull()
+      expect(button).toHaveAttribute(
+        'aria-description',
+        '2 tabs share this page',
+      )
       expect(screen.getByText(tab.url).parentElement).toHaveStyle({
         color: '#ffbb55',
       })
-      expect(Boolean(screen.queryByTestId('classic-duplicate-icon'))).toBe(
-        increaseContrast,
-      )
     },
   )
 
