@@ -65,10 +65,10 @@ describe('AutocompleteSearch TabOption', () => {
         </AppThemeContext.Provider>,
       )
       expect(screen.getByText(tab.title).closest('button')).toHaveStyle({
-        color: '#ffd166',
+        color: '#ffbb55',
       })
       expect(screen.getByText(tab.url).parentElement).toHaveStyle({
-        color: '#ffd166',
+        color: '#ffbb55',
       })
       expect(Boolean(screen.queryByTestId('classic-duplicate-icon'))).toBe(
         increaseContrast,

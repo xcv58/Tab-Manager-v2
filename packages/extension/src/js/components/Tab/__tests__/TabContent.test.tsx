@@ -20,8 +20,8 @@ jest.mock('components/ui/Tooltip', () => ({ children, title }) => (
 
 describe('TabContent', () => {
   it.each([
-    ['classic', true, true, true, true, 'rgb(255, 209, 102)', true],
-    ['classic', true, false, true, true, 'rgb(255, 209, 102)', false],
+    ['classic', true, true, true, true, 'rgb(255, 187, 85)', true],
+    ['classic', true, false, true, true, 'rgb(255, 187, 85)', false],
     ['classic', false, true, true, true, 'rgb(153, 27, 27)', true],
     ['classic', true, true, false, true, '', false],
     ['classic', true, true, true, false, '', false],

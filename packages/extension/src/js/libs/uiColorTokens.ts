@@ -2,7 +2,7 @@ import type { UiPreset } from 'stores/UserStore'
 
 const MODERN = 'modern'
 const classicLightDuplicateText = '#991b1b'
-const classicDarkDuplicateText = '#ffd166'
+const classicDarkDuplicateText = '#ffbb55'
 
 export const getUiColorTokens = (
   isDarkMode: boolean,
