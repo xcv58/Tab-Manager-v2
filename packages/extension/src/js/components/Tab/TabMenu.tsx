@@ -23,7 +23,7 @@ import {
   UnpinIcon,
 } from 'icons/paletteIcons'
 import { plural, t } from 'libs/translation'
-import { useAppTheme } from 'libs/appTheme'
+import { getDangerTextColor, useAppTheme } from 'libs/appTheme'
 import { useStore } from 'components/hooks/useStore'
 import ControlIconButton from 'components/ControlIconButton'
 import { TabProps } from 'components/types'
@@ -66,12 +66,7 @@ export default observer(
           ),
         )
     }
-    const danger = {
-      color:
-        theme.mode === 'dark'
-          ? theme.palette.danger.hoverColor
-          : theme.palette.danger.activeColor,
-    }
+    const danger = { color: getDangerTextColor(theme) }
     const moveScope = !menu.open
       ? ''
       : selectedCount

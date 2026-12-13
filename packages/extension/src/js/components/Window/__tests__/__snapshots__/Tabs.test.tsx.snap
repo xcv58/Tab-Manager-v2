@@ -176,7 +176,7 @@ exports[`Tabs render correct components 1`] = `
               aria-hidden="true"
               class="block rounded-full transition-opacity duration-150"
               data-testid="tab-duplicate-marker-1"
-              style="opacity: 0; background-color: rgb(100, 116, 139); width: 2px; height: 12px;"
+              style="opacity: 0; background-color: rgb(153, 27, 27); width: 2px; height: 12px;"
             />
           </div>
         </div>
@@ -355,7 +355,7 @@ exports[`Tabs render correct components 1`] = `
               aria-hidden="true"
               class="block rounded-full transition-opacity duration-150"
               data-testid="tab-duplicate-marker-2"
-              style="opacity: 0; background-color: rgb(100, 116, 139); width: 2px; height: 12px;"
+              style="opacity: 0; background-color: rgb(153, 27, 27); width: 2px; height: 12px;"
             />
           </div>
         </div>

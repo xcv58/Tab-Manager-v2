@@ -84,7 +84,7 @@ export default observer(function TabOption(props: Props) {
       className="group m-0 flex h-12 flex-1 flex-col justify-center overflow-hidden rounded-sm text-left text-base"
       style={{
         minHeight: MIN_INTERACTIVE_ROW_HEIGHT,
-        color: classicDuplicate ? uiColors.duplicateTitle : undefined,
+        color: classicDuplicate ? uiColors.duplicateAccent : undefined,
       }}
       onAuxClick={onAuxClick}
     >
@@ -98,7 +98,7 @@ export default observer(function TabOption(props: Props) {
           className="flex w-full items-center gap-1 overflow-hidden text-xs transition-colors"
           style={{
             color: classicDuplicate
-              ? uiColors.duplicateUrl
+              ? uiColors.duplicateAccent
               : uiColors.tabSecondaryText,
           }}
         >

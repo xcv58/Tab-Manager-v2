@@ -176,6 +176,11 @@ export const darkAppTheme: AppTheme = {
   },
 }
 
+export const getDangerTextColor = (theme: AppTheme) =>
+  theme.mode === 'dark'
+    ? theme.palette.danger.hoverColor
+    : theme.palette.danger.activeColor
+
 /* -------------------------------------------------------------------------- */
 /*  React context                                                             */
 /* -------------------------------------------------------------------------- */

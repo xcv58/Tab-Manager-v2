@@ -17,7 +17,7 @@ import {
   ChevronRightIcon,
   ExpandMoreIcon,
 } from 'icons/materialIcons'
-import { useAppTheme } from 'libs/appTheme'
+import { getDangerTextColor, useAppTheme } from 'libs/appTheme'
 import { useStore } from 'components/hooks/useStore'
 import CloseButton from 'components/CloseButton'
 import RowActionSlot from 'components/RowActionSlot'
@@ -479,6 +479,7 @@ export default observer((props: Props) => {
                 <MenuDivider />
                 <MenuItem
                   data-testid={`tab-group-menu-clean-duplicates-${row.groupId}`}
+                  style={{ color: getDangerTextColor(theme) }}
                   onClick={() => {
                     closeMenu()
                     onCleanDuplicatesInGroup()

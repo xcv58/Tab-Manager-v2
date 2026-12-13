@@ -31,14 +31,16 @@ export default observer(function Url(props: UrlProps) {
   const isDarkTheme = useTheme()
   const uiColors = getUiColorTokens(
     isDarkTheme,
-    duplicated ? 'classic' : 'modern',
+    userStore.uiPreset,
     userStore.increaseContrast,
   )
   return (
     <div
       className="w-full overflow-hidden truncate text-xs transition-colors"
       style={{
-        color: duplicated ? uiColors.duplicateUrl : uiColors.tabSecondaryText,
+        color: duplicated
+          ? uiColors.duplicateAccent
+          : uiColors.tabSecondaryText,
       }}
     >
       {getHighlightNode(url)}

@@ -6,6 +6,7 @@ import DuplicateMarker from '../DuplicateMarker'
 
 const renderMarker = (
   uiPreset: 'modern' | 'classic',
+  dark = false,
   increaseContrast = false,
 ) => {
   const store = {
@@ -18,7 +19,7 @@ const renderMarker = (
 
   render(
     <StoreContext.Provider value={store}>
-      <ThemeContext.Provider value={false}>
+      <ThemeContext.Provider value={dark}>
         <DuplicateMarker
           tab={
             {
@@ -36,12 +37,14 @@ const renderMarker = (
 
 describe('DuplicateMarker', () => {
   it.each([
-    [false, '#64748b'],
-    [true, '#53647c'],
+    [false, false, '#991b1b'],
+    [false, true, '#991b1b'],
+    [true, false, '#ffbb55'],
+    [true, true, '#ffbb55'],
   ] as const)(
-    'uses a solid marker in Modern light (contrast=%s)',
-    (increaseContrast, color) => {
-      renderMarker('modern', increaseContrast)
+    'uses the duplicate accent in Modern (dark=%s, contrast=%s)',
+    (dark, increaseContrast, color) => {
+      renderMarker('modern', dark, increaseContrast)
       expect(screen.getByTestId('tab-duplicate-marker-1')).toHaveStyle({
         opacity: '1',
         backgroundColor: color,

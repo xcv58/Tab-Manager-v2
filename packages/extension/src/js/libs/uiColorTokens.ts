@@ -1,8 +1,9 @@
 import type { UiPreset } from 'stores/UserStore'
 
 const MODERN = 'modern'
-const classicLightDuplicateText = '#991b1b'
-const classicDarkDuplicateText = '#ffbb55'
+
+export const getDuplicateAccent = (isDarkMode: boolean) =>
+  isDarkMode ? '#ffbb55' : '#991b1b'
 
 export const getUiColorTokens = (
   isDarkMode: boolean,
@@ -13,6 +14,7 @@ export const getUiColorTokens = (
   const appCanvasSurface = isDarkMode ? '#1f242b' : '#e7edf5'
   const rowSurface = isDarkMode ? '#2e343c' : '#ffffff'
   const classicSurface = rowSurface
+  const duplicateAccent = getDuplicateAccent(isDarkMode)
   // URLs and counts need to remain legible on tinted rows as well as on paper.
   const tabSecondaryText = isDarkMode
     ? increaseContrast
@@ -32,8 +34,7 @@ export const getUiColorTokens = (
           mutedText: increaseContrast ? '#cbd5e1' : '#9ca3af',
           primaryText: '#eef1f5',
           tabSecondaryText,
-          duplicateTitle: classicDarkDuplicateText,
-          duplicateUrl: classicDarkDuplicateText,
+          duplicateAccent,
           toolbarShellBackground: classicSurface,
           toolbarShellBorderColor: increaseContrast
             ? 'rgba(238, 241, 245, 0.34)'
@@ -63,8 +64,7 @@ export const getUiColorTokens = (
           mutedText: increaseContrast ? '#334155' : '#64748b',
           primaryText: '#111827',
           tabSecondaryText,
-          duplicateTitle: classicLightDuplicateText,
-          duplicateUrl: classicLightDuplicateText,
+          duplicateAccent,
           toolbarShellBackground: classicSurface,
           toolbarShellBorderColor: increaseContrast
             ? 'rgba(15, 23, 42, 0.28)'
@@ -106,8 +106,7 @@ export const getUiColorTokens = (
         : '#64748b',
     primaryText: isDarkMode ? '#eef1f5' : '#111827',
     tabSecondaryText,
-    duplicateTitle: isDarkMode ? '#fecaca' : '#ef4444',
-    duplicateUrl: isDarkMode ? '#fecaca' : '#fca5a5',
+    duplicateAccent,
     toolbarShellBackground: isDarkMode ? '#2e343c' : '#ffffff',
     toolbarShellBorderColor: isDarkMode
       ? increaseContrast
