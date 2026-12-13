@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.3.0 (2026-12-12)
+
+### Chrome, Firefox, and Edge
+
+- See which windows are private at a glance. Moving private tabs to a new window keeps them private.
+- Preview where tabs will land as you drag them across windows, tabs, and groups. Unavailable destinations are marked as soon as you start dragging.
+- If a move is blocked, a floating message explains why. Your tabs stay selected so you can choose another destination.
+
+### Search
+
+- Scroll through results in short windows and popups. The highlighted result stays visible as you move through the list with the keyboard.
+- Search results now sit directly below the search field. Temporary searches stay separate from saved searches without showing a banner.
+
+### Website
+
+- Watch the 34-second introduction and browse the screenshot gallery in light or dark mode.
+
 ## 3.2.0 (2026-12-08)
 
 ### Chrome, Firefox, and Edge
