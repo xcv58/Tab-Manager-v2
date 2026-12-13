@@ -58,6 +58,7 @@ export default observer(function TabDetailsAnchor({
   const anchor = React.cloneElement(children, {
     ref: buttonRef,
     'aria-haspopup': 'dialog',
+    'aria-description': duplicateText || undefined,
     'aria-controls': open ? tooltipId : undefined,
     'aria-keyshortcuts': 'Alt+ArrowDown',
     onMouseEnter: (event: React.MouseEvent<HTMLButtonElement>) => {

@@ -21,6 +21,7 @@ import { getUiColorTokens } from 'libs/uiColorTokens'
 import { getTabLabel } from 'libs/windowLabel'
 import Tab from 'stores/Tab'
 import TabDetailsAnchor from 'components/Tab/TabDetailsAnchor'
+import TabTitle from 'components/Tab/TabTitle'
 
 type Props = {
   tab: Tab
@@ -92,9 +93,11 @@ export default observer(function TabOption(props: Props) {
       }}
       onAuxClick={onAuxClick}
     >
-      <div className="w-full min-w-0 overflow-hidden truncate">
+      <TabTitle
+        showDuplicateIcon={classicDuplicate && userStore.increaseContrast}
+      >
         {getHighlightNode(getTabLabel(tab))}
-      </div>
+      </TabTitle>
       {(userStore.showUrl || showInlineGroupContext) && (
         <div
           className={classNames(
