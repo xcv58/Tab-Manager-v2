@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.1 (2026-12-14)
+
+- Spot duplicate tabs more easily with amber highlights in dark mode and dark red highlights in light mode. Classic highlights the title and URL, while Modern uses a bar along the right edge.
+- Read URLs and group counts more easily. URL colors now update as soon as you toggle **Increase contrast**.
+- Screen readers can now announce how many tabs share the same page when you focus a tab or a search result.
+
 ## 3.3.0 (2026-12-12)
 
 ### Chrome, Firefox, and Edge
