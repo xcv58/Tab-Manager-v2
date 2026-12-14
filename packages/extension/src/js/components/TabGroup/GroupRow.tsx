@@ -17,7 +17,7 @@ import {
   ChevronRightIcon,
   ExpandMoreIcon,
 } from 'icons/materialIcons'
-import { useAppTheme } from 'libs/appTheme'
+import { getDangerTextColor, useAppTheme } from 'libs/appTheme'
 import { useStore } from 'components/hooks/useStore'
 import CloseButton from 'components/CloseButton'
 import RowActionSlot from 'components/RowActionSlot'
@@ -317,8 +317,8 @@ export default observer((props: Props) => {
               />
             </span>
             <span
-              className="ml-2 text-xs opacity-70"
-              style={{ color: theme.palette.text.secondary }}
+              className="ml-2 text-xs"
+              style={{ color: uiColors.tabSecondaryText }}
               data-testid={`tab-group-count-${row.groupId}`}
             >
               {countLabel}
@@ -479,6 +479,7 @@ export default observer((props: Props) => {
                 <MenuDivider />
                 <MenuItem
                   data-testid={`tab-group-menu-clean-duplicates-${row.groupId}`}
+                  style={{ color: getDangerTextColor(theme) }}
                   onClick={() => {
                     closeMenu()
                     onCleanDuplicatesInGroup()

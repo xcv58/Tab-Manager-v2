@@ -1,7 +1,7 @@
 import React from 'react'
 import { withActionStore } from '__testutils__/actionStore'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { AppThemeContext, lightAppTheme } from 'libs/appTheme'
+import { AppThemeContext, darkAppTheme, lightAppTheme } from 'libs/appTheme'
 import { StoreContext } from 'components/hooks/useStore'
 import GroupRow from '../GroupRow'
 
@@ -65,6 +65,7 @@ const renderGroupRow = (
   searchStoreOverrides = {},
   dragging = true,
   group: { title?: string } = { title: 'My group' },
+  theme = lightAppTheme,
 ) => {
   const groupRow = {
     isFocused: false,
@@ -140,7 +141,7 @@ const renderGroupRow = (
 
   render(
     <StoreContext.Provider value={store}>
-      <AppThemeContext.Provider value={lightAppTheme}>
+      <AppThemeContext.Provider value={theme}>
         <GroupRow row={row} win={win} />
       </AppThemeContext.Provider>
     </StoreContext.Provider>,
@@ -152,6 +153,7 @@ const renderGroupRow = (
     groupRow,
     dropNode,
     dropAt,
+    getDuplicateCount: store.windowStore.getDuplicateTabsToRemoveCount,
     focus: store.focusStore.focus,
     moveToEdge: store.dragStore.moveSelectedTabsToGroupEdge,
   }
@@ -287,6 +289,31 @@ describe('GroupRow', () => {
         origin: 'keyboard',
         reveal: false,
         moveDomFocus: false,
+      })
+    },
+  )
+
+  it.each([
+    ['light', lightAppTheme, lightAppTheme.palette.danger.activeColor],
+    ['dark', darkAppTheme, darkAppTheme.palette.danger.hoverColor],
+  ] as const)(
+    'uses the %s danger color for closing duplicates',
+    (_, theme, color) => {
+      const { getDuplicateCount } = renderGroupRow(
+        'tab-row',
+        jest.fn(),
+        {},
+        false,
+        undefined,
+        theme,
+      )
+      getDuplicateCount.mockReturnValue(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Group actions' }))
+
+      expect(
+        screen.getByTestId('tab-group-menu-clean-duplicates-100'),
+      ).toHaveStyle({
+        color,
       })
     },
   )

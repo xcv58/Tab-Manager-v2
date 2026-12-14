@@ -15,6 +15,7 @@ import { TabProps } from 'components/types'
 import { getTabRowColorTokens } from 'libs/uiColorTokens'
 import Pin from './Pin'
 import DuplicateMarker from './DuplicateMarker'
+import { getDuplicateDescription } from './duplicateDescription'
 import ContainerOrGroupIndicator from './ContainerOrGroupIndicator'
 import TreeTwisty from './TreeTwisty'
 
@@ -148,6 +149,10 @@ export default observer((props: TabProps & { className?: string }) => {
     <div
       ref={nodeRef}
       tabIndex={-1}
+      aria-description={getDuplicateDescription(
+        tab,
+        userStore.highlightDuplicatedTab,
+      )}
       data-testid={`tab-row-${tab.id}`}
       className={classNames(
         className,

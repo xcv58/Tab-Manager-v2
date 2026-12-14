@@ -1,5 +1,5 @@
 import React from 'react'
-import classNames from 'classnames'
+import { observer } from 'mobx-react-lite'
 import { useTheme } from 'components/hooks/useTheme'
 import { useStore } from 'components/hooks/useStore'
 import { getUiColorTokens } from 'libs/uiColorTokens'
@@ -21,42 +21,29 @@ export interface UrlProps {
   getHighlightNode: (url: string) => React.ReactNode
 }
 
-export default (props: UrlProps) => {
+export default observer(function Url(props: UrlProps) {
   const {
     tab: { url },
     getHighlightNode,
     duplicated,
   } = props
   const { userStore } = useStore()
-  const { increaseContrast } = userStore
   const isDarkTheme = useTheme()
   const uiColors = getUiColorTokens(
     isDarkTheme,
-    duplicated ? 'classic' : 'modern',
-    increaseContrast,
+    userStore.uiPreset,
+    userStore.increaseContrast,
   )
-  const urlColor = isDarkTheme
-    ? increaseContrast
-      ? '#d2dbe6'
-      : '#c2ccd8'
-    : increaseContrast
-      ? uiColors.mutedText
-      : '#53647c'
   return (
     <div
-      className={classNames(
-        'w-full overflow-hidden truncate text-xs transition-colors group-hover:opacity-100',
-        duplicated && isDarkTheme ? 'opacity-100' : 'opacity-90',
-        {
-          'group-hover:text-gray-900': !isDarkTheme && !duplicated,
-          'group-hover:text-gray-100': isDarkTheme && !duplicated,
-        },
-      )}
+      className="w-full overflow-hidden truncate text-xs transition-colors"
       style={{
-        color: duplicated ? uiColors.duplicateUrl : urlColor,
+        color: duplicated
+          ? uiColors.duplicateAccent
+          : uiColors.tabSecondaryText,
       }}
     >
       {getHighlightNode(url)}
     </div>
   )
-}
+})

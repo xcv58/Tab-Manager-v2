@@ -3,25 +3,15 @@ import { observer } from 'mobx-react-lite'
 import { useStore } from 'components/hooks/useStore'
 import { useTheme } from 'components/hooks/useTheme'
 import { TabProps } from 'components/types'
+import { getDuplicateAccent } from 'libs/uiColorTokens'
 
 export default observer((props: TabProps) => {
   const { userStore } = useStore()
   const isDarkTheme = useTheme()
-  const {
-    tab: { isDuplicated, isFocused, isSelected },
-  } = props
   const visible =
     userStore.highlightDuplicatedTab &&
-    isDuplicated &&
+    props.tab.isDuplicated &&
     userStore.uiPreset !== 'classic'
-  const emphasizeMarker = isFocused || isSelected
-  const lineColor = isDarkTheme
-    ? emphasizeMarker
-      ? 'rgba(191, 205, 229, 0.96)'
-      : 'rgba(179, 197, 223, 0.8)'
-    : emphasizeMarker
-      ? 'rgba(71, 85, 105, 0.88)'
-      : 'rgba(100, 116, 139, 0.72)'
 
   return (
     <div
@@ -34,7 +24,7 @@ export default observer((props: TabProps) => {
         className="block rounded-full transition-opacity duration-150"
         style={{
           opacity: visible ? 1 : 0,
-          backgroundColor: lineColor,
+          backgroundColor: getDuplicateAccent(isDarkTheme),
           width: 2,
           height: 12,
         }}

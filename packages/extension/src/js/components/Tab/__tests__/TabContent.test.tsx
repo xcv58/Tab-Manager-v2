@@ -1,6 +1,7 @@
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { StoreContext } from 'components/hooks/useStore'
+import { ThemeContext } from 'components/hooks/useTheme'
 import TabContent from '../TabContent'
 
 jest.mock('components/Tab/Url', () => () => null)
@@ -18,6 +19,61 @@ jest.mock('components/ui/Tooltip', () => ({ children, title }) => (
 ))
 
 describe('TabContent', () => {
+  it.each([
+    ['classic', true, true, true, true, 'rgb(255, 187, 85)'],
+    ['classic', true, false, true, true, 'rgb(255, 187, 85)'],
+    ['classic', false, true, true, true, 'rgb(153, 27, 27)'],
+    ['classic', true, true, false, true, ''],
+    ['classic', true, true, true, false, ''],
+    ['modern', true, true, true, true, ''],
+  ] as const)(
+    '%s dark=%s contrast=%s mark=%s duplicate=%s',
+    (
+      uiPreset,
+      dark,
+      increaseContrast,
+      highlightDuplicatedTab,
+      isDuplicated,
+      color,
+    ) => {
+      const store = {
+        userStore: {
+          uiPreset,
+          increaseContrast,
+          highlightDuplicatedTab,
+          showUrl: false,
+          showTabIcon: false,
+        },
+        hoverStore: { hovered: false, hideTooltip: jest.fn() },
+        dragStore: { dragging: false },
+      } as any
+      const tab = {
+        id: 1,
+        title: 'My tab',
+        isMatched: true,
+        isDuplicated,
+        duplicatedTabCount: isDuplicated ? 2 : 1,
+      } as any
+
+      render(
+        <StoreContext.Provider value={store}>
+          <ThemeContext.Provider value={dark}>
+            <TabContent tab={tab} />
+          </ThemeContext.Provider>
+        </StoreContext.Provider>,
+      )
+
+      const button = screen.getByRole('button', { name: 'My tab' })
+      expect(button.style.color).toBe(color)
+      expect(button.querySelector('svg')).toBeNull()
+      expect(button.getAttribute('aria-description')).toBe(
+        isDuplicated && highlightDuplicatedTab
+          ? '2 tabs share this page'
+          : null,
+      )
+    },
+  )
+
   it('limits URL presentation without changing the URL and restores the full display', () => {
     const url = `https://example.com/?data=${'long-query-value'.repeat(100)}`
     const userStore = {

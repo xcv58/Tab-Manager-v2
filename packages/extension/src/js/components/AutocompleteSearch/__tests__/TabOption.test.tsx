@@ -2,6 +2,7 @@ import React from 'react'
 import { withActionStore } from '__testutils__/actionStore'
 import { render, screen } from '@testing-library/react'
 import { useStore } from 'components/hooks/useStore'
+import { AppThemeContext, darkAppTheme } from 'libs/appTheme'
 import TabOption from '../TabOption'
 
 jest.mock('components/ui/Tooltip', () => ({ children }) => <>{children}</>)
@@ -42,6 +43,59 @@ describe('AutocompleteSearch TabOption', () => {
   afterEach(() => {
     jest.clearAllMocks()
   })
+
+  it.each([false, true])(
+    'keeps the duplicate title and URL amber with contrast=%s',
+    (increaseContrast) => {
+      mockUseStore.mockReturnValue(
+        withActionStore({
+          searchStore: { query: 'docs' },
+          userStore: {
+            showUrl: true,
+            uiPreset: 'classic',
+            highlightDuplicatedTab: true,
+            increaseContrast,
+          },
+        }),
+      )
+      const tab = createTab({ isDuplicated: true, duplicatedTabCount: 2 })
+      render(
+        <AppThemeContext.Provider value={darkAppTheme}>
+          <TabOption tab={tab} />
+        </AppThemeContext.Provider>,
+      )
+      const button = screen.getByText(tab.title).closest('button')
+      expect(button).toHaveStyle({ color: '#ffbb55' })
+      expect(button.querySelector('svg')).toBeNull()
+      expect(button).toHaveAttribute(
+        'aria-description',
+        '2 tabs share this page',
+      )
+      expect(screen.getByText(tab.url).parentElement).toHaveStyle({
+        color: '#ffbb55',
+      })
+    },
+  )
+
+  it.each([
+    [false, '#53647c'],
+    [true, '#334155'],
+  ] as const)(
+    'keeps ordinary URLs opaque with contrast=%s',
+    (increaseContrast, color) => {
+      mockUseStore.mockReturnValue(
+        withActionStore({
+          searchStore: { query: 'docs' },
+          userStore: { showUrl: true, uiPreset: 'modern', increaseContrast },
+        }),
+      )
+      const tab = createTab()
+      render(<TabOption tab={tab} />)
+      const url = screen.getByText(tab.url).parentElement
+      expect(url).toHaveStyle({ color })
+      expect(url).not.toHaveClass('opacity-75')
+    },
+  )
 
   it('renders ungrouped tabs without an inline group chip', () => {
     mockUseStore.mockReturnValue(

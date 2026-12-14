@@ -44,7 +44,7 @@ describe('uiColorTokens', () => {
     expect(defaultTokens.activeIndicatorWidth).toBe(3)
     expect(contrastTokens.activeIndicatorWidth).toBe(3)
     expect(defaultTokens.activeIndicatorSecondary).toBe(
-      'rgba(181, 199, 230, 0.56)',
+      'rgba(181, 199, 230, 0.64)',
     )
     expect(contrastTokens.activeIndicatorSecondary).toBe(
       'rgba(199, 214, 237, 0.68)',

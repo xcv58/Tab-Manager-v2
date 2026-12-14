@@ -14,7 +14,7 @@ import {
   MoreHorizIcon,
   SettingsSharpIcon,
 } from 'icons/materialIcons'
-import { useAppTheme } from 'libs/appTheme'
+import { getDangerTextColor, useAppTheme } from 'libs/appTheme'
 import CommandPaletteIcon from 'components/CommandPaletteIcon'
 import { plural, t } from 'libs/translation'
 import { getTabSelectionLabel } from 'libs/tabSelectionLabel'
@@ -164,12 +164,7 @@ export default observer(function ToolbarActionsMenu({
               <MenuItem
                 disabled={!duplicateCount}
                 onClick={run(() => windowStore.cleanDuplicatedTabs())}
-                style={{
-                  color:
-                    theme.mode === 'dark'
-                      ? theme.palette.danger.hoverColor
-                      : theme.palette.danger.activeColor,
-                }}
+                style={{ color: getDangerTextColor(theme) }}
               >
                 <DeleteSweepIcon fontSize={18} />{' '}
                 {plural(duplicateCount, {

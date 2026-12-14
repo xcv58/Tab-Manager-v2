@@ -1,10 +1,11 @@
 import React, { useEffect, useId, useRef } from 'react'
+import classNames from 'classnames'
 import { observer } from 'mobx-react-lite'
 import { matchPaletteCommands } from 'libs/paletteSearch'
 import Dialog from 'components/ui/Dialog'
 import ControlIconButton from 'components/ControlIconButton'
 import { useCombobox } from 'components/ui/Combobox'
-import { useAppTheme } from 'libs/appTheme'
+import { getDangerTextColor, useAppTheme } from 'libs/appTheme'
 import { usePaletteListScroll } from './hooks/usePaletteListScroll'
 import { useStore } from './hooks/useStore'
 import { CloseIcon, KeyboardArrowLeftIcon } from 'icons/materialIcons'
@@ -309,11 +310,7 @@ const PaletteDialog = observer(function PaletteDialog() {
                     command.disabledReason || actionStore.busy
                       ? 'default'
                       : 'pointer',
-                  color: command.danger
-                    ? theme.mode === 'dark'
-                      ? theme.palette.danger.hoverColor
-                      : theme.palette.danger.activeColor
-                    : undefined,
+                  color: command.danger ? getDangerTextColor(theme) : undefined,
                   opacity: command.disabledReason ? 0.55 : 1,
                   boxShadow:
                     highlightedIndex === index
@@ -348,7 +345,11 @@ const PaletteDialog = observer(function PaletteDialog() {
                   )}
                 </span>
                 {command.shortcut && (
-                  <kbd className="shrink-0 text-xs opacity-60">
+                  <kbd
+                    className={classNames('shrink-0 text-xs', {
+                      'opacity-60': !command.danger,
+                    })}
+                  >
                     {command.shortcut}
                   </kbd>
                 )}

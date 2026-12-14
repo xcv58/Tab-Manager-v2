@@ -6,11 +6,12 @@ import {
   normalizeTabTooltipTitleLines,
   normalizeTabTooltipUrlLines,
 } from 'libs/tabTooltip'
-import { plural, t } from 'libs/translation'
+import { t } from 'libs/translation'
 import { getTabLabel } from 'libs/windowLabel'
 import type Tab from 'stores/Tab'
 import type { TabTooltipSurface } from 'stores/HoverStore'
 import TabDetailsTooltip from './TabDetailsTooltip'
+import { getDuplicateDescription } from './duplicateDescription'
 
 export default observer(function TabDetailsAnchor({
   tab,
@@ -48,16 +49,14 @@ export default observer(function TabDetailsAnchor({
     [hoverStore, tab.id, surface],
   )
   const closeTooltip = () => hoverStore.hideTooltip(tab.id, surface)
-  const duplicateText =
-    userStore.highlightDuplicatedTab && tab.isDuplicated
-      ? plural(tab.duplicatedTabCount, {
-          one: '{count} tab shares this page',
-          other: '{count} tabs share this page',
-        })
-      : ''
+  const duplicateText = getDuplicateDescription(
+    tab,
+    userStore.highlightDuplicatedTab,
+  )
   const anchor = React.cloneElement(children, {
     ref: buttonRef,
     'aria-haspopup': 'dialog',
+    'aria-description': duplicateText,
     'aria-controls': open ? tooltipId : undefined,
     'aria-keyshortcuts': 'Alt+ArrowDown',
     onMouseEnter: (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -93,7 +92,7 @@ export default observer(function TabDetailsAnchor({
             )}
             url={tab.url}
             urlLines={normalizeTabTooltipUrlLines(userStore.tabTooltipUrlLines)}
-            duplicateText={duplicateText}
+            duplicateText={duplicateText ?? ''}
             autoFocus={hoverStore.keyboardEntry}
           />
         )

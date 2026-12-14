@@ -15,6 +15,7 @@ import { contextMenuHandlers } from 'components/hooks/useActionMenu'
 import { useOptions } from 'components/hooks/useOptions'
 import TabOption from './TabOption'
 import TabMenu from 'components/Tab/TabMenu'
+import { getDuplicateDescription } from 'components/Tab/duplicateDescription'
 import parse from 'autosuggest-highlight/parse'
 import match from 'autosuggest-highlight/match'
 import Shortcuts from 'components/Shortcut/Shortcuts'
@@ -359,8 +360,8 @@ const renderTabOption = (
             )}
           </div>
           <div
-            className="ml-2 text-xs shrink-0 opacity-70"
-            style={{ color: theme.palette.text.secondary }}
+            className="ml-2 text-xs shrink-0"
+            style={{ color: 'var(--toolbar-search-tab-secondary)' }}
           >
             {plural(tab.matchCount, {
               one: '{count} tab',
@@ -446,7 +447,11 @@ export const getAutocompleteListHeight = ({
 
 // Keep the virtual row component stable when its highlight or overlay changes.
 // Remounting it would destroy an open search-result context menu.
-const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
+const SearchResultRow = observer(function SearchResultRow({
+  index,
+  style,
+  data,
+}: ListChildComponentProps) {
   const { actionStore, userStore } = useStore()
   const option = data.options[index]
   // A search menu outlives the row only when a rename is about to re-filter it.
@@ -481,6 +486,11 @@ const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
     <li
       {...itemProps}
       {...menuProps}
+      aria-description={
+        option instanceof Tab
+          ? getDuplicateDescription(option, userStore.highlightDuplicatedTab)
+          : undefined
+      }
       onKeyDownCapture={(event) => {
         // Reveal the retained row before a nested control or the row itself
         // opens an overlay and measures its anchor.
@@ -520,7 +530,7 @@ const SearchResultRow = ({ index, style, data }: ListChildComponentProps) => {
           )}
     </li>
   )
-}
+})
 
 type SearchRowElement = React.ReactElement<
   ListChildComponentProps<{
@@ -986,6 +996,7 @@ const AutocompleteSearch = observer((props: Props) => {
         {
           '--toolbar-search-focus': uiColors.focusRing,
           '--toolbar-search-muted': uiColors.mutedText,
+          '--toolbar-search-tab-secondary': uiColors.tabSecondaryText,
           color: uiColors.primaryText,
         } as React.CSSProperties
       }
