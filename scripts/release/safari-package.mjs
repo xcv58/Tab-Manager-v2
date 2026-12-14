@@ -32,6 +32,8 @@ import {
   nextBuildNumber,
 } from './safari-api.mjs'
 import {
+  assertSafariExtensionSignature,
+  assertSafariSigningInputs,
   safari,
   safariNotesPath,
   validateSafari,
@@ -194,6 +196,7 @@ function profileInfo(path, bundleId, certificate) {
 
 async function verifyApp(app, version, buildNumber, profiles, certificate) {
   const extension = join(app, 'Contents/PlugIns/SafariBridge.appex')
+  let extensionSignature
   run('codesign', ['--verify', '--deep', '--strict', app])
   run('node', ['packages/safari-native/Tools/verify-build.mjs'], {
     env: {
@@ -234,8 +237,35 @@ async function verifyApp(app, version, buildNumber, profiles, certificate) {
         !entitlements['com.apple.security.get-task-allow'],
       'Unsafe or incorrect distribution entitlements',
     )
+    // Check the actual leaf signer, team and identifier on both code objects,
+    // even when macOS does not inject profile-backed identity entitlements.
+    run('codesign', [
+      '--verify',
+      '--strict',
+      '-R',
+      `=identifier "${id}" and certificate leaf[subject.OU] = "${safari.teamId}" and certificate leaf = H"${certificate}"`,
+      bundle,
+    ])
+    const profile = profiles.find((p) => p.bundleId === id)
+    if (id === safari.extensionId && !profile) {
+      assert(
+        !(await readdir(join(bundle, 'Contents'))).includes(
+          'embedded.provisionprofile',
+        ),
+        'Unexpected embedded extension profile',
+      )
+      extensionSignature = {
+        bundleId: id,
+        teamId: safari.teamId,
+        applicationCertificate: certificate,
+        entitlements,
+      }
+      assertSafariExtensionSignature(extensionSignature, certificate)
+      continue
+    }
     assert(
-      entitlements['com.apple.developer.team-identifier'] === safari.teamId &&
+      profile &&
+        entitlements['com.apple.developer.team-identifier'] === safari.teamId &&
         (entitlements['com.apple.application-identifier'] ||
           entitlements['application-identifier']) === `${safari.teamId}.${id}`,
       'Signed team/application identifier differs',
@@ -246,20 +276,11 @@ async function verifyApp(app, version, buildNumber, profiles, certificate) {
       certificate,
     )
     assert(
-      embedded.uuid === profiles.find((p) => p.bundleId === id).uuid,
+      embedded.uuid === profile.uuid,
       'Embedded provisioning profile differs',
     )
-    // Verify the actual leaf signer, not just the keychain inventory.
-    const prefix = join(resolve('.tmp'), `safari-leaf-${executable}`)
-    run('codesign', ['-d', '--extract-certificates', prefix, bundle])
-    assert(
-      new X509Certificate(await readFile(`${prefix}0`)).fingerprint.replaceAll(
-        ':',
-        '',
-      ) === certificate,
-      'Bundle signed by an unexpected certificate',
-    )
   }
+  return extensionSignature
 }
 
 async function findApps(directory) {
@@ -294,16 +315,11 @@ async function main() {
   const whatsNew = validateSafariNotes(
     JSON.parse(await readFile(safariNotesPath(version), 'utf8')),
   )
-  for (const name of [
-    'SAFARI_CERTIFICATES_P12',
-    'SAFARI_CERTIFICATES_PASSWORD',
-    'SAFARI_APP_PROFILE',
-    'SAFARI_EXTENSION_PROFILE',
-  ])
-    assert(
-      process.env[name],
-      `Missing ${name} in safari-app-store; see packages/safari-native/RELEASE.md`,
-    )
+  assertSafariSigningInputs(
+    new Set(
+      Object.keys(process.env).filter((name) => process.env[name]?.trim()),
+    ),
+  )
   const apple = appleClient()
   await apple.checkApp()
   const temporary = await mkdtemp(join(tmpdir(), 'tm-safari-signing-'))
@@ -388,6 +404,7 @@ async function main() {
       ['SAFARI_APP_PROFILE', safari.bundleId],
       ['SAFARI_EXTENSION_PROFILE', safari.extensionId],
     ]) {
+      if (id === safari.extensionId && !process.env[name]) continue
       const file = join(temporary, `${name}.provisionprofile`)
       await writeFile(file, Buffer.from(process.env[name], 'base64'), {
         mode: 0o600,
@@ -413,6 +430,8 @@ async function main() {
       ['TM_SAFARI_APP_BUNDLE_IDENTIFIER', safari.bundleId],
       ['TM_SAFARI_EXTENSION_BUNDLE_IDENTIFIER', safari.extensionId],
     ]) {
+      const profile = profiles.find((p) => p.bundleId === id)
+      if (id === safari.extensionId && !profile) continue
       const line = `        PRODUCT_BUNDLE_IDENTIFIER: $(${variable})`
       assert(
         configured.includes(line),
@@ -420,7 +439,7 @@ async function main() {
       )
       configured = configured.replace(
         line,
-        `${line}\n        PROVISIONING_PROFILE_SPECIFIER: ${profiles.find((p) => p.bundleId === id).uuid}`,
+        `${line}\n        PROVISIONING_PROFILE_SPECIFIER: ${profile.uuid}`,
       )
     }
     await writeFile(project, configured)
@@ -517,7 +536,7 @@ async function main() {
     run('pkgutil', ['--expand-full', pkg, expanded])
     const apps = await findApps(expanded)
     assert(apps.length === 1, 'Exported package has unexpected app inventory')
-    await verifyApp(
+    const extensionSignature = await verifyApp(
       apps[0],
       version,
       buildNumber,
@@ -566,6 +585,7 @@ async function main() {
           ),
         ),
         profiles,
+        extensionSignature,
       },
       webResourcesSha256: sha256(json(hashes)),
       whatsNew,

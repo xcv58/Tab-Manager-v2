@@ -23,7 +23,11 @@ import {
   assertNewReleaseVersion,
 } from './publish.mjs'
 import { assertReleaseRemote, pushReleaseTag } from './tag.mjs'
-import { safariNotesPath, validateSafariNotes } from './safari-model.mjs'
+import {
+  assertSafariSigningInputs,
+  safariNotesPath,
+  validateSafariNotes,
+} from './safari-model.mjs'
 import { git, json } from '../performance/records.mjs'
 import {
   assertReleaseVersion,
@@ -143,6 +147,30 @@ if (command === 'prepare') {
     (await request('commits/master')).sha === values.sha,
     'master changed; review its current SHA, or reuse an already prepared candidate run',
   )
+  if (values.safari) {
+    // Check names only. Dispatchers without environment read access can still
+    // use the protected job, which checks the actual inputs before allocation.
+    let names
+    try {
+      names = gh([
+        'secret',
+        'list',
+        '--repo',
+        repository,
+        '--env',
+        'safari-app-store',
+        '--json',
+        'name',
+        '--jq',
+        '.[].name',
+      ]).split('\n')
+    } catch {
+      process.stderr.write(
+        'Could not list safari-app-store secret names. The protected job will check the signing inputs.\n',
+      )
+    }
+    if (names) assertSafariSigningInputs(new Set(names))
+  }
   gh([
     'workflow',
     'run',

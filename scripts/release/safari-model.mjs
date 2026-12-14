@@ -19,6 +19,40 @@ const hash = /^[a-f0-9]{64}$/
 export const safariNotesPath = (version) =>
   `promotional_tiles/store-listings/releases/${version}/safari-release.json`
 
+export function assertSafariSigningInputs(names) {
+  const missing = [
+    'ASC_KEY_ID',
+    'ASC_ISSUER_ID',
+    'ASC_PRIVATE_KEY',
+    'SAFARI_CERTIFICATES_P12',
+    'SAFARI_CERTIFICATES_PASSWORD',
+    'SAFARI_APP_PROFILE',
+  ].filter((name) => !names.has(name))
+  assert(
+    !missing.length,
+    `Missing signing inputs in safari-app-store: ${missing.join(', ')}. See packages/safari-native/RELEASE.md`,
+  )
+}
+
+// The Mac extension can use just the sandbox and the team-prefixed App
+// Group. A new entitlement requires revisiting provisioning before shipping.
+export function assertSafariExtensionSignature(signature, certificate) {
+  const entitlements = signature?.entitlements
+  const groups = entitlements?.['com.apple.security.application-groups']
+  assert(
+    signature?.bundleId === safari.extensionId &&
+      signature.teamId === safari.teamId &&
+      signature.applicationCertificate === certificate &&
+      entitlements?.['com.apple.security.app-sandbox'] === true &&
+      Object.keys(entitlements).length === 2 &&
+      Array.isArray(groups) &&
+      groups.length === 1 &&
+      groups[0] === safari.appGroup &&
+      safari.appGroup.startsWith(`${safari.teamId}.`),
+    'Invalid Safari extension signature or entitlements without a profile',
+  )
+}
+
 export function safariUploadDecision({
   build,
   uploads,
@@ -135,12 +169,17 @@ export function validateSafari(value, source, build) {
       ),
     'Safari certificate expiry evidence missing',
   )
+  const { profiles, extensionSignature, applicationCertificate } = value.signing
+  const required = [safari.bundleId]
+  if (extensionSignature === undefined) required.push(safari.extensionId)
+  else
+    assertSafariExtensionSignature(extensionSignature, applicationCertificate)
   assert(
-    value.signing.profiles?.length === 2,
-    'Safari needs two distribution profiles',
+    Array.isArray(profiles) && profiles.length === required.length,
+    'Safari profile inventory differs from its signing evidence',
   )
-  for (const id of [safari.bundleId, safari.extensionId]) {
-    const profile = value.signing.profiles.find((p) => p.bundleId === id)
+  for (const id of required) {
+    const profile = profiles.find((p) => p.bundleId === id)
     assert(
       profile &&
         /^[A-Fa-f0-9-]{36}$/.test(profile.uuid) &&

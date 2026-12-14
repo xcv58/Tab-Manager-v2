@@ -31,9 +31,18 @@ identifiers, or change Developer Portal provisioning automatically.
 | `SAFARI_CERTIFICATES_P12`      | Base64 of a password-protected P12 containing exactly one Apple Distribution identity and one Mac Installer Distribution identity (certificate CN `3rd Party Mac Developer Installer`) for team `5736QK4NZX` |
 | `SAFARI_CERTIFICATES_PASSWORD` | P12 export password                                                                                                                                                                                          |
 | `SAFARI_APP_PROFILE`           | Base64 of the production Mac App Store distribution `.provisionprofile` for `com.xcv58.Tab-Manager-v2`                                                                                                       |
-| `SAFARI_EXTENSION_PROFILE`     | Base64 of the production Mac App Store distribution `.provisionprofile` for `com.xcv58.Tab-Manager-v2.Extension`                                                                                             |
 
-Both profiles must match their bundle identifiers, include the supplied
+The host app always requires its distribution profile. Leave the optional
+`SAFARI_EXTENSION_PROFILE` unset for the current Mac extension. The archive and
+exported package must then contain an extension signed by the same distribution
+certificate with the exact extension identifier and team. Only App Sandbox and
+the team-qualified App Group are allowed. Any additional entitlement stops
+packaging. Review provisioning before adding capabilities.
+
+If the extension uses a profile, set `SAFARI_EXTENSION_PROFILE` to the base64
+of the Mac App Store distribution `.provisionprofile` for
+`com.xcv58.Tab-Manager-v2.Extension`. A supplied profile is never ignored.
+All profiles must match their bundle identifiers, include the supplied
 application signing certificate, and have at least 24 hours of validity when
 packaging begins. macOS authorizes the team-qualified App Group
 `5736QK4NZX.com.xcv58.Tab-Manager-v2` through the code signature. The workflow
@@ -72,6 +81,10 @@ pnpm release:review --run CANDIDATE_RUN_ID
 candidate preparation requires that version's file; it never silently reuses
 old Safari notes or assumes the shared browser changelog describes Safari.
 Without `--safari`, candidate preparation retains the existing browser-only flow.
+With `--safari`, the CLI checks environment secret names before dispatch
+when the operator can list them. The protected job always checks that the
+required values are present before reserving a build number. A successful
+preflight does not verify signing, Apple processing or TestFlight availability.
 `release:verify` does run the existing required CI checks; dispatch only when the
 maintainer authorizes verification.
 
