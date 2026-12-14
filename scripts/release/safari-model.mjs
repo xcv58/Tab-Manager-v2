@@ -34,6 +34,14 @@ export function assertSafariSigningInputs(names) {
   )
 }
 
+// Manually created distribution profiles can omit the management flag.
+export function assertManualSafariProfile(profile, bundleId) {
+  assert(
+    profile.IsXcodeManaged === undefined || profile.IsXcodeManaged === false,
+    `Manual signing for ${bundleId} requires a manually created Mac App Store Connect profile. Replace the Xcode-managed profile in safari-app-store before retrying.`,
+  )
+}
+
 // The Mac extension can use just the sandbox and the team-prefixed App
 // Group. A new entitlement requires revisiting provisioning before shipping.
 export function assertSafariExtensionSignature(signature, certificate) {

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nextBuildNumber } from './safari-api.mjs'
 import {
+  assertManualSafariProfile,
   assertSafariSigningInputs,
   safari,
   safariFiles,
@@ -197,6 +198,19 @@ test('signing preflight lists all missing inputs and permits a host-only profile
   assert.doesNotThrow(() => assertSafariSigningInputs(names))
   names.delete('ASC_PRIVATE_KEY')
   assert.throws(() => assertSafariSigningInputs(names), /ASC_PRIVATE_KEY/)
+})
+
+test('manual signing rejects Xcode-managed profiles for either target', () => {
+  for (const id of [safari.bundleId, safari.extensionId]) {
+    assert.throws(
+      () => assertManualSafariProfile({ IsXcodeManaged: true }, id),
+      /manually created Mac App Store Connect profile/,
+    )
+    assert.doesNotThrow(() =>
+      assertManualSafariProfile({ IsXcodeManaged: false }, id),
+    )
+    assert.doesNotThrow(() => assertManualSafariProfile({}, id))
+  }
 })
 
 test('a profile-free extension requires the exact signed sandbox and team App Group', () => {
