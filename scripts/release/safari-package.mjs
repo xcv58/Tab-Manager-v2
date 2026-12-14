@@ -32,6 +32,7 @@ import {
   nextBuildNumber,
 } from './safari-api.mjs'
 import {
+  assertManualSafariProfile,
   assertSafariExtensionSignature,
   assertSafariSigningInputs,
   safari,
@@ -156,6 +157,7 @@ function profileInfo(path, bundleId, certificate) {
       { input: run('security', ['cms', '-D', '-i', path]) },
     ),
   )
+  assertManualSafariProfile(value, bundleId)
   const e = value.Entitlements
   assert(
     value.TeamIdentifier?.includes(safari.teamId) &&

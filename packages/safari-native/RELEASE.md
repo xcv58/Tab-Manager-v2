@@ -32,6 +32,12 @@ identifiers, or change Developer Portal provisioning automatically.
 | `SAFARI_CERTIFICATES_PASSWORD` | P12 export password                                                                                                                                                                                          |
 | `SAFARI_APP_PROFILE`           | Base64 of the production Mac App Store distribution `.provisionprofile` for `com.xcv58.Tab-Manager-v2`                                                                                                       |
 
+Create the host profile manually in [Certificates, Identifiers & Profiles](https://developer.apple.com/help/account/provisioning-profiles/create-an-app-store-provisioning-profile/).
+Select **Mac App Store Connect**, the explicit production app ID and the Apple
+Distribution certificate included in the signing P12. The archive uses manual
+signing. An Xcode-managed profile is rejected before reserving a build number,
+even when its app ID and certificate match. This applies to both targets.
+
 The host app always requires its distribution profile. Leave the optional
 `SAFARI_EXTENSION_PROFILE` unset for the current Mac extension. The archive and
 exported package must then contain an extension signed by the same distribution
