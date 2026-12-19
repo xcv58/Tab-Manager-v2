@@ -308,8 +308,13 @@ export default class Window extends Focusable {
 
   removeTabs = (ids: Set<number>) => {
     if (!ids.size) return false
-    // A native removal can arrive before the incoming tab has been inserted.
+    // Invalidate pending attaches even if this tab hasn't been inserted yet.
     this.tabOrderRevision++
+    // Skip the scan when the browser confirms an optimistic close.
+    if (ids.size === 1) {
+      const [id] = ids
+      if (!this.tabMap.has(id)) return false
+    }
     const first = this.tabs.findIndex((tab) => ids.has(tab.id))
     if (first === -1) return false
     const remaining = this.tabs.slice(0, first)

@@ -71,8 +71,14 @@ describe('Window', () => {
     ])
     expect([...ids]).toEqual([99])
     const survivors = win.tabs
-    win.removeTabs(new Set([11]))
+    const acknowledged = new Set([11])
+    const checkMembership = jest.spyOn(acknowledged, 'has')
+    expect(win.removeTabs(acknowledged)).toBe(false)
+    expect(checkMembership).not.toHaveBeenCalled()
+    expect([...acknowledged]).toEqual([11])
     expect(win.tabs).toBe(survivors)
+    expect(win.getTabById(11)).toBeNull()
+    expect(win.getTabById(12)).toBe(survivors[0])
   })
 
   it('reorders a moved tab and updates affected indices', () => {
