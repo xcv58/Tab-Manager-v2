@@ -350,6 +350,9 @@ describe('AutocompleteSearch', () => {
         act(() => safariState.startRemovingTabs([closing.id]))
         expect(result).toHaveAttribute('aria-disabled', 'true')
         act(() => input.focus())
+        const firstRow = screen.getAllByRole('option')[0]
+        expect(firstRow).toHaveAttribute('aria-selected', 'true')
+        expect(input).toHaveAttribute('aria-activedescendant', firstRow.id)
         if (confirmed) {
           act(() => {
             runInAction(() => options.remove(closing))
@@ -361,7 +364,8 @@ describe('AutocompleteSearch', () => {
         expect(next.activate).not.toHaveBeenCalled()
         expect(first.activate).toHaveBeenCalledTimes(1)
       } finally {
-        if (!confirmed) act(() => safariState.finishRemovingTabs([closing.id]))
+        if (safariState.removingTabIDs.has(closing.id))
+          act(() => safariState.finishRemovingTabs([closing.id]))
         safari.restore()
       }
     },
@@ -379,11 +383,15 @@ describe('AutocompleteSearch', () => {
     const header = 'search-group-header-7'
     expect(screen.getByTestId(header)).toHaveTextContent('Research')
     act(() => {
-      group.title = 'Reading'
+      runInAction(() => {
+        group.title = 'Reading'
+      })
     })
     expect(screen.getByTestId(header)).toHaveTextContent('Reading')
     act(() => {
-      tab.groupId = -1
+      runInAction(() => {
+        tab.groupId = -1
+      })
     })
     expect(screen.queryByTestId(header)).toBeNull()
     expect(screen.getByRole('option')).toHaveTextContent('Alpha tab')
@@ -622,7 +630,9 @@ describe('AutocompleteSearch', () => {
     const list = await screen.findByTestId('virtual-list')
     list.scrollTop = 100
     act(() => {
-      actionStore.paletteOpen = true
+      runInAction(() => {
+        actionStore.paletteOpen = true
+      })
     })
     expect(list.isConnected).toBe(true)
     expect(list.closest('[inert]')).not.toBeNull()
@@ -630,7 +640,9 @@ describe('AutocompleteSearch', () => {
     await new Promise((resolve) => setTimeout(resolve, 180))
     expect(list.isConnected).toBe(true)
     act(() => {
-      actionStore.paletteOpen = false
+      runInAction(() => {
+        actionStore.paletteOpen = false
+      })
     })
     expect(screen.getByTestId('virtual-list')).toBe(list)
     expect(list.scrollTop).toBe(100)

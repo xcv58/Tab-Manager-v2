@@ -288,8 +288,22 @@ export function useCombobox<T>({
       }
     },
     onFocus: () => {
-      if (revealOnFocus && revealOnInputFocus.current && highlightedIndex >= 0)
-        listRef.current?.scrollToItem(highlightedIndex)
+      // Safari can disable a closing tab before the result list changes.
+      // Recheck it when keyboard navigation returns to the field.
+      let index = highlightedIndex
+      const current = items[index]
+      if (
+        resultNavigation &&
+        isOpen &&
+        current != null &&
+        isItemDisabled(current)
+      ) {
+        index = autoHighlight ? firstEnabledIndex() : -1
+        setHighlightedIndex(index)
+        revealOnInputFocus.current = true
+      }
+      if (revealOnFocus && revealOnInputFocus.current && index >= 0)
+        listRef.current?.scrollToItem(index)
       revealOnInputFocus.current = false
       if (onOpenChange) onOpenChange(true)
     },
