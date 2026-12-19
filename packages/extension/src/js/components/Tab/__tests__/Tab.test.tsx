@@ -3,6 +3,9 @@ import { act, render, screen } from '@testing-library/react'
 import { observable, runInAction } from 'mobx'
 import { StoreContext } from 'components/hooks/useStore'
 import { ThemeContext } from 'components/hooks/useTheme'
+import { createDemoWindow, createSampleTab } from 'demo/fixtures'
+import Store from 'stores'
+import Window from 'stores/Window'
 import TabRow from '../Tab'
 
 jest.mock('components/Tab/Icon', () => () => <div data-testid="tab-icon" />)
@@ -21,6 +24,43 @@ jest.mock('../DuplicateMarker', () => () => null)
 jest.mock('../ContainerOrGroupIndicator', () => () => null)
 
 describe('Tab', () => {
+  it('skips rendering a matched row when only an offscreen title changes', () => {
+    const store = new Store()
+    const win = new Window(
+      createDemoWindow(1, [
+        { ...createSampleTab(11, 1, 0), title: 'Leaf one' },
+        { ...createSampleTab(12, 1, 1), title: 'Leaf two' },
+      ]),
+      store,
+    )
+    store.windowStore.windows = [win]
+    store.searchStore.query = store.searchStore._query = 'Leaf'
+    const [visible, offscreen] = win.tabs
+    const commit = jest.fn()
+    render(
+      <StoreContext.Provider value={store}>
+        <React.Profiler id="row" onRender={commit}>
+          <TabRow tab={visible} />
+        </React.Profiler>
+      </StoreContext.Provider>,
+    )
+    expect(visible.isMatched).toBe(true)
+    commit.mockClear()
+    act(() => {
+      runInAction(() => {
+        offscreen.title = 'Leaf three'
+      })
+    })
+    expect(commit).not.toHaveBeenCalled()
+    act(() => {
+      runInAction(() => {
+        visible.title = 'Branch'
+      })
+    })
+    expect(visible.isMatched).toBe(false)
+    expect(commit).toHaveBeenCalled()
+  })
+
   it('focuses and reveals the row when the observable focus request changes', () => {
     const focus = jest.spyOn(HTMLElement.prototype, 'focus')
     const scrollIntoView = jest.fn()

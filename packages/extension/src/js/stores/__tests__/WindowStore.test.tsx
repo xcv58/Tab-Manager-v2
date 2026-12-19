@@ -1,10 +1,11 @@
 import { autorun } from 'mobx'
 import FocusStore from 'stores/FocusStore'
+import SearchStore from 'stores/SearchStore'
 import WindowStore from 'stores/WindowStore'
 import Window from 'stores/Window'
 import WindowSnapshotChanges from 'stores/WindowSnapshotChanges'
 import * as browserCapabilities from 'libs/browserCapabilities'
-import { browser, getLastFocusedWindowId } from 'libs'
+import { browser, getLastFocusedWindowId, isSelfPopup } from 'libs'
 import actions from 'libs/actions'
 import { getTabMoveDestinationHint } from 'libs/tabMovePlan'
 import { loadLanguage } from 'libs/translation'
@@ -304,6 +305,88 @@ describe('WindowStore layout policy', () => {
       await store.resume(drop)
       expect(store.lastFocusedWindowId).toBe(1)
       expect(getAll).not.toHaveBeenCalled()
+    })
+
+    it('restores focus outside both drop windows after a background activation', async () => {
+      const store = workspace()
+      const manager = { ...snapshot(4, [41]), focused: true }
+      getAll.mockResolvedValueOnce([
+        manager,
+        snapshot(1, [11, 12]),
+        snapshot(2, [21]),
+      ])
+      ;(browser.windows.getCurrent as jest.Mock).mockResolvedValueOnce(manager)
+      await store.loadAllWindows()
+      expect(store.lastFocusedWindowId).toBe(4)
+      store.onActivated({ windowId: 2, tabId: 21 })
+      store.suspend([1, 2])
+      get
+        .mockResolvedValueOnce({ ...snapshot(1, [11]), focused: false })
+        .mockResolvedValueOnce({ ...snapshot(2, [21, 12]), focused: false })
+      await store.resume(drop)
+      expect(store.lastFocusedWindowId).toBe(4)
+      expect(getAll).toHaveBeenCalledTimes(1)
+    })
+
+    it('clears list focus when a replacement in another window hides a fuzzy match', async () => {
+      const store = workspace()
+      const focus = new FocusStore(store.store)
+      const search = new SearchStore(store.store)
+      store.store.focusStore = focus
+      store.store.searchStore = search
+      store.store.userStore.showUnmatchedTab = false
+      const tab = store.getTargetWindow(1).getTabById(12)
+      tab.title = 'q1a2z'
+      search.query = search._query = 'qaz'
+      expect(search.matchMode).toBe('fuzzy')
+      focus.focus(tab, { origin: 'keyboard', moveDomFocus: false })
+      expect(focus.focusedItem).toBe(tab)
+      const replacement = snapshot(2, [22])
+      replacement.tabs[0].title = 'qaz'
+      get.mockResolvedValueOnce(replacement)
+      await store.onReplaced(22, 21)
+      expect(search.matchMode).toBe('contiguous')
+      expect(tab.isVisible).toBe(false)
+      expect(focus.focusedTabId).toBeNull()
+      expect(tab.isFocused).toBe(false)
+      store.onRemoved(22, { windowId: 2, isWindowClosing: true })
+      expect(tab.isVisible).toBe(true)
+      expect(focus.focusedItem).toBeNull()
+    })
+
+    it('preserves a newer normal window focus event during a full Sync', async () => {
+      const store = workspace()
+      store.store.focusStore = new FocusStore(store.store)
+      const earlier = { ...snapshot(1, [11, 12]), focused: true }
+      getAll.mockResolvedValueOnce([earlier, snapshot(2, [21])])
+      ;(browser.windows.getCurrent as jest.Mock).mockResolvedValueOnce(earlier)
+      const sync = store.syncAllWindows({ revealActiveTab: true })
+      await store.onFocusChanged(2)
+      await sync
+      expect(store.store.focusStore.focusedTabId).toBe(21)
+      expect(store.lastFocusedWindowId).toBe(2)
+      expect(get).not.toHaveBeenCalled()
+    })
+
+    it('preserves a pending eligible lookup when the manager popup gains focus', async () => {
+      const store = workspace()
+      await store.onFocusChanged(1)
+      let release: () => void
+      const wait = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      get
+        .mockReturnValueOnce(
+          wait.then(() => ({ ...snapshot(4, [41]), type: 'popup' })),
+        )
+        .mockResolvedValueOnce({ ...snapshot(5, [51]), type: 'popup' })
+      ;(isSelfPopup as jest.Mock).mockImplementationOnce((win) => win.id === 5)
+      const pending = store.onFocusChanged(4)
+      await store.onFocusChanged(5)
+      expect(store.lastFocusedWindowId).toBe(1)
+      release()
+      await pending
+      expect(store.lastFocusedWindowId).toBe(4)
     })
 
     it('keeps the last eligible popup focus when no window gains focus during lookup', async () => {
