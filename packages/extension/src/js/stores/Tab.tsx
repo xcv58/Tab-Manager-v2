@@ -1,5 +1,5 @@
 import { isSafari } from 'libs/browserCapabilities'
-import { action, observable, makeObservable } from 'mobx'
+import { action, computed, observable, makeObservable } from 'mobx'
 import { getDomain, togglePinTabs, browser } from 'libs'
 import bookmarks from 'img/chrome/bookmarks.png'
 import chromeIcon from 'img/chrome/chrome.png'
@@ -48,8 +48,9 @@ export default class Tab extends Focusable {
 
     // The window's shallow ID map owns stable models. Track scalar changes
     // independently so an activation cannot invalidate every title or group.
-    // Derived getters read their dependencies directly in the observing view.
+    // Shield rows from changes to other URLs in the shared duplicate map.
     makeObservable(this, {
+      duplicatedTabCount: computed,
       win: observable.ref,
       cookieStoreId: observable.ref,
       groupId: observable.ref,
@@ -207,7 +208,7 @@ export default class Tab extends Focusable {
   }
 
   get isDuplicated() {
-    return this.store.windowStore.tabFingerprintMap[this.fingerPrint] > 1
+    return this.duplicatedTabCount > 1
   }
 
   get duplicatedTabCount() {

@@ -74,6 +74,7 @@ export default class Window extends Focusable {
   private activeTabId?: number
 
   setActiveTab = (id?: number) => {
+    this.tabRevision++
     const previous = this.tabMap.get(this.activeTabId)
     if (previous && previous.id !== id) previous.active = false
     const next = this.tabMap.get(id)
@@ -112,11 +113,13 @@ export default class Window extends Focusable {
       nextTabs.length !== this.tabs.length ||
       nextTabs.some((tab, index) => tab !== this.tabs[index])
     ) {
-      this.tabOrderRevision++
+      this.tabRevision++
       this.replaceTabs(nextTabs)
     } else {
       // A populated read can change the active tab without changing order.
-      this.activeTabId = nextTabs.find((tab) => tab.active)?.id
+      const activeId = nextTabs.find((tab) => tab.active)?.id
+      if (activeId !== this.activeTabId) this.tabRevision++
+      this.activeTabId = activeId
     }
     this.pruneGroupRows()
   }
@@ -292,7 +295,7 @@ export default class Window extends Focusable {
     if (index < 0 || (!isSafari && index > this.tabs.length + 1)) {
       throw new Error(`[Window-Store.add] get invalid index: "${index}"!`)
     }
-    this.tabOrderRevision++
+    this.tabRevision++
     this.insertTab(tab)
   }
 
@@ -325,7 +328,7 @@ export default class Window extends Focusable {
   removeTabs = (ids: Set<number>) => {
     if (!ids.size) return false
     // Invalidate pending attaches even if this tab hasn't been inserted yet.
-    this.tabOrderRevision++
+    this.tabRevision++
     // Skip the scan when the browser confirms an optimistic close.
     if (ids.size === 1) {
       const [id] = ids
@@ -376,7 +379,7 @@ export default class Window extends Focusable {
   select = this.toggleSelectAll
 
   onMoved = (tabId: number, moveInfo) => {
-    this.tabOrderRevision++
+    this.tabRevision++
     const { fromIndex, toIndex } = moveInfo
     const fromTab = this.getTab(fromIndex)
     if (!fromTab || fromTab.id !== tabId) {
@@ -408,7 +411,7 @@ export default class Window extends Focusable {
       this.removeTabs(new Set([tabId]))
       return
     }
-    this.tabOrderRevision++
+    this.tabRevision++
     const { oldPosition } = detachInfo
     const position =
       this.getTab(oldPosition)?.id === tabId
@@ -422,21 +425,21 @@ export default class Window extends Focusable {
     this.pruneGroupRows()
   }
 
-  private tabOrderRevision = 0
+  private tabRevision = 0
 
   onAttached = async (
     tabId: number,
     { newPosition }: { newPosition: number },
   ) => {
-    const revision = ++this.tabOrderRevision
+    const revision = ++this.tabRevision
     const existing = this.getTabById(tabId)
     if (existing) return existing.index === newPosition
 
     const tabInfo = await browser.tabs.get(tabId).catch((): null => null)
-    // Each browser event reports an index in the list produced by earlier events.
-    // If a later event used a list still missing this tab, rebuild its order.
+    // A later move can invalidate the index, and a later activation can
+    // invalidate the active flag even if the attached tab did not move.
     if (
-      revision !== this.tabOrderRevision ||
+      revision !== this.tabRevision ||
       !tabInfo ||
       tabInfo.windowId !== this.id ||
       tabInfo.index !== newPosition

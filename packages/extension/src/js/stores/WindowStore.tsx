@@ -348,6 +348,8 @@ export default class WindowsStore {
 
   private pendingSnapshotChanges?: WindowSnapshotChanges
 
+  private pendingWindowRepair = false
+
   private pendingAttachWindows = new Set<number>()
 
   private tabSnapshotRevision = 0
@@ -1449,6 +1451,9 @@ export default class WindowsStore {
   ) => {
     this.windowRefresh?.changed(windowId, this.suspendTabEvents)
     this.tabSnapshotRevision++
+    // Optimistic closes may have already removed the row from both sides
+    // of a pending move. The browser still confirms the ID is gone.
+    this.store.tabStore.selection.delete(id)
     if (this.suspendTabEvents) {
       return
     }
@@ -1474,7 +1479,6 @@ export default class WindowsStore {
           ...this.tabs.filter((tab) => pending.has(tab.id)),
         ])
       : null
-    this.store.tabStore.selection.delete(id)
     if (!isWindowClosing) {
       this.removeTabs([id], windowId)
       this.store.hiddenWindowStore.showWindow(windowId)
@@ -1557,8 +1561,8 @@ export default class WindowsStore {
 
   onFocusChanged = async (windowId: number) => {
     log.debug('windows.onFocusChanged:', { windowId })
-    const request = ++this.focusRequestId
     if (windowId <= 0) return
+    const request = ++this.focusRequestId
     // Only a popup can be the manager itself. A normal window does not
     // require a populated browser read every time focus changes.
     const known = this.windows.find((win) => win.id === windowId)
@@ -1651,6 +1655,7 @@ export default class WindowsStore {
     removedId?: number,
   ) => {
     if (this.pendingSnapshotChanges) {
+      this.pendingWindowRepair = true
       this.tabSnapshotRevision++
       return
     }
@@ -1678,7 +1683,10 @@ export default class WindowsStore {
     // workspace reader, which already merges metadata events during Sync.
     for (let attempt = 0; attempt < 2 && !refresh.needsFullRead; attempt++) {
       const revision = refresh.revision
-      const snapshots = await refresh.read().catch((): null => null)
+      const focusRequest = this.focusRequestId
+      const snapshots: chrome.windows.Window[] | null = await refresh
+        .read()
+        .catch((): null => null)
       if (this.windowRefresh !== refresh) return
       if (!snapshots || refresh.needsFullRead) break
       if (refresh.revision !== revision) continue
@@ -1694,7 +1702,23 @@ export default class WindowsStore {
             if (selection?.has(tab.id)) selection.set(tab.id, tab)
           }
         }
-        this.reconcileFocusedModels()
+        if (
+          options?.reason === 'drag-drop' &&
+          focusRequest === this.focusRequestId
+        ) {
+          const focused = snapshots.find((info) => info.focused)
+          if (focused) this.lastFocusedWindowId = focused.id
+        }
+        // A focused tab in another window can be between detach and attach.
+        // Only these windows can confirm that it moved or was replaced.
+        const focusedId = this.store.focusStore?.focusedTabId
+        if (
+          focusedId == null ||
+          refresh.replaced.has(focusedId) ||
+          prepared.updates.some(({ win }) => win.getTabById(focusedId))
+        ) {
+          this.reconcileFocusedModels()
+        }
         this.markLayoutDirtyIfNeeded(
           options?.reason === 'drag-drop'
             ? 'drag-drop'
@@ -2442,6 +2466,7 @@ export default class WindowsStore {
   }
 
   loadAllWindows = async (options: LoadAllWindowsOptions = {}) => {
+    if (this.windowRefresh) this.pendingWindowRepair = true
     this.windowRefresh = undefined
     if (!this.initialWindowLoadStarted) {
       this.initialWindowLoadStarted = true
@@ -2458,11 +2483,29 @@ export default class WindowsStore {
       reason,
       wasInitialLoading ? 'initial-load' : 'window-change',
     )
-    const readWindows = () => browser.windows.getAll({ populate: true })
+    // A repair deferred to this full read has no other request to fall back
+    // on. Retry it once, including when a newer Sync took over the repair.
+    let retriedRepair = false
+    const readWindows = () =>
+      browser.windows.getAll({ populate: true }).catch((error: unknown) => {
+        if (
+          loadRequestId !== this.windowLoadRequestId ||
+          !this.pendingWindowRepair ||
+          retriedRepair
+        )
+          throw error
+        retriedRepair = true
+        snapshotRevision = this.tabSnapshotRevision
+        this.pendingSnapshotChanges = new WindowSnapshotChanges()
+        return browser.windows.getAll({ populate: true })
+      })
     const reportReadFailure = (error: unknown): never => {
       if (loadRequestId === this.windowLoadRequestId)
         this.pendingSnapshotChanges = undefined
-      if (loadRequestId === this.windowLoadRequestId && this.initialLoading) {
+      if (
+        loadRequestId === this.windowLoadRequestId &&
+        (this.initialLoading || this.pendingWindowRepair)
+      ) {
         runInAction(() => {
           this.windowLoadState = 'failed'
         })
@@ -2506,6 +2549,7 @@ export default class WindowsStore {
       if (loadRequestId !== this.windowLoadRequestId) return
     }
     this.pendingSnapshotChanges = undefined
+    this.pendingWindowRepair = false
     const currentFocusedWindowId =
       currentWindow &&
       currentWindow.focused &&
