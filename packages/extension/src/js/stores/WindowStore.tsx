@@ -2582,8 +2582,14 @@ export default class WindowsStore {
       typeof currentWindow.id === 'number'
         ? currentWindow.id
         : null
-    if (focusRequest === this.acceptedFocusRequestId)
-      this.setBrowserFocus(currentFocusedWindowId ?? storedLastFocusedWindowId)
+    if (focusRequest === this.acceptedFocusRequestId) {
+      // Only the window list is retried after a close. A stale focus ID
+      // would block the next tab activation from restoring keyboard focus.
+      const id = currentFocusedWindowId ?? storedLastFocusedWindowId
+      this.setBrowserFocus(
+        id != null && windows.some((win) => win.id === id) ? id : null,
+      )
+    }
     log.debug('lastFocusedWindowId:', this.lastFocusedWindowId)
     const previousWindowOrder = preserveWindowOrder
       ? new Map(this.windows.map((win, index) => [win.id, index]))

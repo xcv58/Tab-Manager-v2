@@ -408,6 +408,38 @@ describe('WindowStore layout policy', () => {
       expect(store.lastFocusedWindowId).toBe(1)
     })
 
+    it.each(['stored', 'current'])(
+      'recovers keyboard Relayout when the %s focus window closes during Sync',
+      async (source) => {
+        const store = workspace()
+        store.store.focusStore = new FocusStore(store.store)
+        await store.onFocusChanged(2)
+        const closing = { ...snapshot(2, [21]), focused: source === 'current' }
+        const survivors = [snapshot(1, [11, 12]), snapshot(3, [31], true)]
+        getAll
+          .mockResolvedValueOnce([...survivors, closing])
+          .mockResolvedValueOnce(survivors)
+        ;(getLastFocusedWindowId as jest.Mock).mockResolvedValueOnce(
+          source === 'stored' ? 2 : null,
+        )
+        ;(browser.windows.getCurrent as jest.Mock).mockResolvedValueOnce(
+          source === 'current' ? closing : null,
+        )
+
+        const sync = store.syncAllWindows({ revealActiveTab: true })
+        store.onRemoved(21, { windowId: 2, isWindowClosing: true })
+        await sync
+
+        expect(getAll).toHaveBeenCalledTimes(2)
+        expect(store.lastFocusedWindowId).toBeNull()
+        store.onActivated({ windowId: 1, tabId: 12 })
+        store.repackLayoutAndRevealActiveTab('keyboard')
+        expect(store.lastFocusedWindowId).toBe(1)
+        expect(store.store.focusStore.focusedTabId).toBe(12)
+        expect(store.store.searchStore.focus).not.toHaveBeenCalled()
+      },
+    )
+
     it('preserves a pending eligible lookup when the manager popup gains focus', async () => {
       const store = workspace()
       await store.onFocusChanged(1)
