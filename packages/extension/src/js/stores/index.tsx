@@ -104,9 +104,10 @@ export default class Store {
 
   prepareFocusForRemovedTabs = (tabsToRemove: Tab[]) => {
     const initialFocusedItem = this.focusStore.focusedItem
-    if (!this._isItemAffectedByTabs(initialFocusedItem, tabsToRemove)) {
-      return null
-    }
+    if (!initialFocusedItem || !tabsToRemove.length) return null
+    // A focus search can visit every row in a closing group.
+    const isRemoved = this.getRemovalPredicate(tabsToRemove)
+    if (!isRemoved(initialFocusedItem)) return null
 
     // Search results restore against their actual filtered order after React
     // removes the row. Lite popups do not mount any workspace nodeRefs.
@@ -130,18 +131,16 @@ export default class Store {
     }
 
     const nextFocusedItem =
-      columnItems
-        .slice(focusedIndex + 1)
-        .find((item) => !this._isItemAffectedByTabs(item, tabsToRemove)) ||
+      columnItems.slice(focusedIndex + 1).find((item) => !isRemoved(item)) ||
       columnItems
         .slice(0, focusedIndex)
         .reverse()
-        .find((item) => !this._isItemAffectedByTabs(item, tabsToRemove)) ||
+        .find((item) => !isRemoved(item)) ||
       this._findNextFocusableItemInOtherColumns(
         grid,
         columnIndex,
         initialFocusedItem,
-        tabsToRemove,
+        isRemoved,
       ) ||
       null
 
@@ -165,7 +164,7 @@ export default class Store {
     grid: Focusable[][],
     currentColumnIndex: number,
     focusedItem: Focusable,
-    tabsToRemove: Tab[],
+    isRemoved: (item: Focusable) => boolean,
   ) => {
     const baseTop = this.windowStore.getItemLayout(focusedItem)?.top ?? 0
     const getBestItemForColumn = (column: Focusable[]) => {
@@ -173,7 +172,7 @@ export default class Store {
       let bestDistance = Number.POSITIVE_INFINITY
 
       for (const item of column) {
-        if (this._isItemAffectedByTabs(item, tabsToRemove)) {
+        if (isRemoved(item)) {
           continue
         }
         const top = this.windowStore.getItemLayout(item)?.top ?? baseTop
@@ -292,30 +291,22 @@ export default class Store {
     return []
   }
 
-  _isItemAffectedByTabs = (item: Focusable | null, tabs: Tab[]) => {
-    if (!item || !tabs.length) {
+  private getRemovalPredicate(tabs: Tab[]) {
+    const tabIds = new Set(tabs.map((tab) => tab.id))
+    return (item: Focusable) => {
+      if (item instanceof Tab) return tabIds.has(item.id)
+      if (item instanceof TabGroupRow) {
+        const members: Tab[] =
+          this.tabGroupStore?.getTabsForGroup?.(item.groupId) || []
+        return members.length > 0 && members.every((tab) => tabIds.has(tab.id))
+      }
       return false
     }
-    const tabIds = new Set(tabs.map((tab) => tab.id))
-    if (item instanceof Tab) {
-      return tabIds.has(item.id)
-    }
-    if (item instanceof TabGroupRow) {
-      const groupTabIds = new Set(
-        this.tabGroupStore
-          ?.getTabsForGroup?.(item.groupId)
-          ?.map((tab) => tab.id) || [],
-      )
-      return (
-        groupTabIds.size > 0 &&
-        Array.from(groupTabIds).every((tabId) => tabIds.has(tabId))
-      )
-    }
-    return false
   }
 
   _isFocusedItemAffectedByTabs = (tabs: Tab[]) => {
-    return this._isItemAffectedByTabs(this.focusStore.focusedItem, tabs)
+    const item = this.focusStore.focusedItem
+    return !!item && tabs.length > 0 && this.getRemovalPredicate(tabs)(item)
   }
 
   getTabExportRecords = (tabs: Tab[]) =>

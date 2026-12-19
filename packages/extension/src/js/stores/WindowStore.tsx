@@ -1448,8 +1448,7 @@ export default class WindowsStore {
           ?.tabs.filter((tab) => isWindowClosing || tab.id === id) || []
       : []
     const affectedFocus =
-      removedNow.length &&
-      this.store._isItemAffectedByTabs(focusStore.focusedItem, removedNow)
+      removedNow.length && this.store._isFocusedItemAffectedByTabs(removedNow)
     const pending = isSafari
       ? safariState.removingTabIDs
       : tabStore.closingTabIds
@@ -1498,7 +1497,7 @@ export default class WindowsStore {
     }
     log.debug('tabs.onUpdated:', { tabId, changeInfo, newTab })
     const win = this.windows.find((win) => win.id === newTab?.windowId)
-    const tab = win?.tabs.find((tab) => tab.id === tabId)
+    const tab = win?.getTabById(tabId)
     if (tab) {
       const queryActive = !win.hide && !!this.store.searchStore?.queryActive
       const previousGroupId = tab.groupId

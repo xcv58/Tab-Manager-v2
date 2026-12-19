@@ -770,6 +770,20 @@ describe('WindowStore layout policy', () => {
       [12, 1],
       [22, 2],
     ])
+
+    const moved = destination.tabs[1]
+    const updateTitle = (windowId: number, title: string) =>
+      windowStore.onUpdated(12, { title }, {
+        id: 12,
+        windowId,
+        index: 1,
+        title,
+      } as any)
+    updateTitle(2, 'Current title')
+    updateTitle(1, 'Late update from the old window')
+    expect(source.getTabById(12)).toBeNull()
+    expect(destination.getTabById(12)).toBe(moved)
+    expect(moved.title).toBe('Current title')
   })
 
   it('preserves omitted Safari tab positions during live and pending Sync creates', async () => {
@@ -2381,16 +2395,10 @@ describe('WindowStore layout policy', () => {
       title: 'Other tab',
       url: 'https://example.com/2',
       groupId: -1,
-      setUrlIcon: jest.fn(),
     }
     windowStore.windows = [
-      {
-        id: 2,
-        hide: false,
-        tabs: [tab],
-        visibleLength: 0,
-      },
-    ] as any
+      new Window({ id: 2, tabs: [tab] }, windowStore.store),
+    ]
     ;(windowStore.store as any).searchStore._query = 'match'
     ;(windowStore.store as any).searchStore.queryActive = true
     ;(windowStore.store as any).searchStore.clearFilteredFocusedTab =
@@ -2418,16 +2426,10 @@ describe('WindowStore layout policy', () => {
       titleUnavailable: true,
       url: 'https://example.com/2',
       groupId: -1,
-      setUrlIcon: jest.fn(),
     }
     windowStore.windows = [
-      {
-        id: 2,
-        hide: false,
-        tabs: [tab],
-        visibleLength: 1,
-      },
-    ] as any
+      new Window({ id: 2, tabs: [tab] }, windowStore.store),
+    ]
     ;(windowStore.store as any).focusStore = {
       ...windowStore.store.focusStore,
       focusedTabId: 21,

@@ -2,7 +2,7 @@ import Store from 'stores'
 import TabGroupStore from 'stores/TabGroupStore'
 import Window from 'stores/Window'
 
-function createGroupedWindow() {
+function createGroupedWindow(collapsed = true, groupIds = [7]) {
   const store = new Store()
   store.tabGroupStore ??= new TabGroupStore(store)
   store.tabGroupStore.hasTabGroupsApi = () => true
@@ -10,15 +10,53 @@ function createGroupedWindow() {
     id: 7,
     windowId: 1,
     color: 'blue',
-    collapsed: true,
+    collapsed,
   })
   const win = new Window(
-    { id: 1, tabs: [{ id: 11, windowId: 1, groupId: 7 }] },
+    {
+      id: 1,
+      tabs: groupIds.map((groupId, index) => ({
+        id: 11 + index,
+        index,
+        windowId: 1,
+        groupId,
+      })),
+    },
     store,
   )
   store.windowStore.windows = [win]
   return { store, win }
 }
+
+it.each([false, true])(
+  'keeps a partially closed group focused and skips all its removed members (collapsed=%s)',
+  (collapsed) => {
+    const { store, win } = createGroupedWindow(collapsed, [7, 7, -1])
+    const group = win.getGroupRow(7)
+    const [first, second, survivor] = win.tabs
+    store.focusStore.focus(group, { moveDomFocus: false })
+
+    store.prepareFocusForRemovedTabs([first])
+    expect(store.focusStore.focusedItem).toBe(group)
+    store.prepareFocusForRemovedTabs([first, second])
+    expect(store.focusStore.focusedItem).toBe(survivor)
+  },
+)
+
+it('skips removed rows when finding the nearest survivor in another column', () => {
+  const { store, win } = createGroupedWindow(false)
+  const other = new Window(
+    { id: 2, tabs: [21, 22].map((id, index) => ({ id, index, windowId: 2 })) },
+    store,
+  )
+  store.windowStore.windows = [win, other]
+  store.windowStore.columnCount = 2
+  store.windowStore.columnLayout = [[1], [2]]
+  store.focusStore.focus(win.getGroupRow(7), { moveDomFocus: false })
+
+  store.prepareFocusForRemovedTabs([win.tabs[0], other.tabs[0]])
+  expect(store.focusStore.focusedItem).toBe(other.tabs[1])
+})
 
 it('clears focus when a palette closes a search result inside a collapsed group', () => {
   const { store, win } = createGroupedWindow()
