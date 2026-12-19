@@ -26,9 +26,9 @@ Highlights
 - Adjust theme, tab width, font size, toolbar visibility, URL display, and more
 - Support Firefox container-aware workflows when the browser exposes those APIs
 
-Free and open source. Core functionality runs locally in your browser.
+Free to use. Core functionality runs locally in your browser.
 
-Open source: https://github.com/xcv58/Tab-Manager-v2
+Source code: https://github.com/xcv58/Tab-Manager-v2
 Support and issues: https://github.com/xcv58/Tab-Manager-v2/issues
 ```
 
@@ -38,7 +38,7 @@ Support and issues: https://github.com/xcv58/Tab-Manager-v2/issues
 - Bulk control instead of one-tab-at-a-time cleanup
 - Native tab groups where supported by the browser, not an extension-only grouping system
 - Keyboard-first speed without forcing jargon or setup complexity
-- Free, open source, with core functionality running locally in the browser
+- Free to use, with core functionality running locally in the browser
 
 ## Tone Guidance
 

@@ -162,6 +162,8 @@ const options = {
       patterns: [
         ...images,
         localeAssets(__dirname),
+        { from: '../../LICENSE', to: 'LICENSE.txt' },
+        { from: '../../NOTICE', to: 'NOTICE.txt' },
         {
           from:
             env.TARGET_BROWSER === 'chrome'

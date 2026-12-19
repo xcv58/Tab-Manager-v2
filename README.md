@@ -285,6 +285,14 @@ existing Git integration. No additional Vercel token or bot release PR is needed
 
 - [packages/extension/CHANGELOG.md](packages/extension/CHANGELOG.md)
 
+## License
+
+Tab Manager v2 is source-available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE).
+Section 2 excludes Anthropic and the related parties it defines.
+
+The [original MIT notice](NOTICE) applies to code received under MIT.
+Third-party components and assets retain their own licenses.
+
 ## Thanks
 
 The default favicon is made by [Lyolya](https://www.flaticon.com/authors/lyolya) from [Flaticon](https://www.flaticon.com) and is licensed under [Creative Commons BY 3.0](http://creativecommons.org/licenses/by/3.0/).

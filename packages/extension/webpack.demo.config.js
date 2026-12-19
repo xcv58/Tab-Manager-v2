@@ -62,6 +62,8 @@ module.exports = () => {
       new CopyWebpackPlugin({
         patterns: [
           localeAssets(__dirname),
+          { from: '../../LICENSE', to: 'LICENSE.txt' },
+          { from: '../../NOTICE', to: 'NOTICE.txt' },
           { from: path.join(websiteRoot, 'style.css'), to: 'site/style.css' },
           {
             from: path.join(websiteRoot, 'assets/site-shell.js'),

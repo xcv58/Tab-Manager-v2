@@ -1,5 +1,6 @@
 {
   "name": "integration-test-firefox",
+  "license": "SEE LICENSE IN ../../LICENSE",
   "version": "0.0.1",
   "description": "Firefox extension integration test via Selenium + geckodriver",
   "scripts": {
