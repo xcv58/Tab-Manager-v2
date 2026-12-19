@@ -14,6 +14,7 @@ import {
   getSearchMatchMode,
   matchItemsInMode,
   normalizeSearchQuery,
+  normalizeSearchText,
   type SearchMatchMode,
 } from 'libs/searchMatching'
 import Tab from './Tab'
@@ -181,18 +182,34 @@ export default class SearchStore {
     }))
   }
 
-  get searchMatchDocuments(): Array<TabSearchDocument | HistoryItem> {
-    const historyTabs =
-      this.store.userStore.searchHistory && this.searchResultMenuEnabled
-        ? this.historyTabs
-        : []
-    return [...this.tabSearchDocuments, ...historyTabs]
+  get searchableHistory() {
+    return this.store.userStore.searchHistory && this.searchResultMenuEnabled
+      ? this.historyTabs
+      : []
   }
 
-  get inputMatchMode() {
+  get searchMatchDocuments(): Array<TabSearchDocument | HistoryItem> {
+    return [...this.tabSearchDocuments, ...this.searchableHistory]
+  }
+
+  // The document already omits hidden fields. Narrow the live input by the
+  // same accent-insensitive substring rule as match-sorter's CONTAINS rank.
+  get inputCandidates() {
+    const query = normalizeSearchText(this.effectiveInputQuery)
+    return this.tabSearchDocuments.filter(
+      ({ title, url, groupTitle }) =>
+        normalizeSearchText(title).includes(query) ||
+        normalizeSearchText(url).includes(query) ||
+        normalizeSearchText(groupTitle).includes(query),
+    )
+  }
+
+  get inputMatchMode(): SearchMatchMode {
     if (!this.inputQueryActive) return 'none'
+    if (this.inputCandidates.length) return 'contiguous'
+    // A literal history result also suppresses fuzzy tab matches.
     return getSearchMatchMode(
-      this.searchMatchDocuments,
+      this.searchableHistory,
       this.effectiveInputQuery,
       {
         keys: this.tabSearchKeys,
@@ -210,15 +227,24 @@ export default class SearchStore {
     })
   }
 
-  private matchTabs(query: string, mode: SearchMatchMode): Tab[] {
-    return matchItemsInMode(this.tabSearchDocuments, query, mode, {
+  private matchTabs(
+    query: string,
+    mode: SearchMatchMode,
+    documents = this.tabSearchDocuments,
+  ): Tab[] {
+    return matchItemsInMode(documents, query, mode, {
       keys: this.tabSearchKeys,
     }).map((document) => document.tab)
   }
 
   get inputMatchedTabs(): Tab[] {
     if (!this.inputQueryActive) return this.store.windowStore.tabs
-    return this.matchTabs(this.effectiveInputQuery, this.inputMatchMode)
+    const mode = this.inputMatchMode
+    return this.matchTabs(
+      this.effectiveInputQuery,
+      mode,
+      mode === 'contiguous' ? this.inputCandidates : this.tabSearchDocuments,
+    )
   }
 
   get rawMatchedTabs(): Tab[] {

@@ -131,12 +131,14 @@ const renderAutocompleteSearch = ({
   open,
   bottomInset,
   showResultMenu,
+  group,
 }: {
   initialQuery?: string
   options?: any[]
   open?: boolean
   bottomInset?: number
   showResultMenu?: boolean
+  group?: { id: number; title: string }
 } = {}) => {
   const startType = jest.fn()
   const stopType = jest.fn()
@@ -209,11 +211,16 @@ const renderAutocompleteSearch = ({
         openTooltip: jest.fn(),
       },
       tabGroupStore: {
-        hasTabGroupsApi: () => false,
+        hasTabGroupsApi: () => !!group,
+        isNoGroupId: (id: number) => id === -1,
+        getTabGroup: (id: number) => (id === group?.id ? group : undefined),
       },
     }))
 
-    mockUseOptions.mockImplementation(() => options)
+    mockUseOptions.mockImplementation(() => ({
+      commands: options,
+      history: options.filter((option) => typeof option.id === 'string'),
+    }))
     mockUseTabHeight.mockReturnValue(40)
 
     return (
@@ -302,6 +309,59 @@ describe('AutocompleteSearch', () => {
       })
     })
     expect(result).not.toHaveAttribute('aria-description')
+  })
+
+  it('updates group headers on rename and ungroup without a new query', () => {
+    const group = observable({ id: 7, title: 'Research' })
+    const tab = observable({ ...defaultOptions[0], groupId: group.id })
+    renderAutocompleteSearch({
+      initialQuery: 'tab',
+      open: true,
+      options: [tab],
+      group,
+    })
+    const header = 'search-group-header-7'
+    expect(screen.getByTestId(header)).toHaveTextContent('Research')
+    act(() => {
+      group.title = 'Reading'
+    })
+    expect(screen.getByTestId(header)).toHaveTextContent('Reading')
+    act(() => {
+      tab.groupId = -1
+    })
+    expect(screen.queryByTestId(header)).toBeNull()
+    expect(screen.getByRole('option')).toHaveTextContent('Alpha tab')
+  })
+
+  it('uses the latest result on immediate Enter after backspacing, clearing and pasting', () => {
+    renderAutocompleteSearch({ open: true })
+    const input = screen.getByRole('combobox')
+    act(() => input.focus())
+    fireEvent.input(input, { target: { value: 'Alpha' } })
+    fireEvent.input(input, {
+      target: { value: 'Alph' },
+      inputType: 'deleteContentBackward',
+    })
+    fireEvent.input(input, { target: { value: '' } })
+    fireEvent.input(input, {
+      target: { value: 'Beta' },
+      inputType: 'insertFromPaste',
+    })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(defaultOptions[1].activate).not.toHaveBeenCalled()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(defaultOptions[1].activate).toHaveBeenCalledTimes(1)
+    expect(defaultOptions[0].activate).not.toHaveBeenCalled()
+  })
+
+  it('uses the current row on click after editing the query', () => {
+    renderAutocompleteSearch({ initialQuery: 'Alpha', open: true })
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'Beta' },
+    })
+    fireEvent.click(screen.getByRole('option'))
+    expect(defaultOptions[0].activate).not.toHaveBeenCalled()
+    expect(defaultOptions[1].activate).toHaveBeenCalledTimes(1)
   })
 
   it('moves the highlighted result with arrow keys', async () => {
