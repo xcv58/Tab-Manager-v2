@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.3.2 (2026-12-19)
+
+- Tab Manager opens faster and uses less memory when you have many tabs.
+- Search suggestions update faster as you type.
+- Keyboard focus stays in the active window when you sync or rearrange the layout.
+- In Chrome, Firefox, and Edge, Tab Manager sorts and gathers tabs faster and refreshes fewer windows when you move tabs.
+- If Safari can’t close the only matching tab, you can still press Return to open it.
+
 ## 3.3.1 (2026-12-14)
 
 - Spot duplicate tabs more easily with amber highlights in dark mode and dark red highlights in light mode. Classic highlights the title and URL, while Modern uses a bar along the right edge.
