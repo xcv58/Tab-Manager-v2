@@ -51,6 +51,8 @@ export default class Tab extends Focusable {
     // A new duplicate map or match set need not change this row's values.
     makeObservable(this, {
       duplicatedTabCount: computed,
+      // Duplicate grouping reads every tab's key when any URL changes.
+      fingerPrint: computed,
       isMatched: computed,
       win: observable.ref,
       cookieStoreId: observable.ref,
