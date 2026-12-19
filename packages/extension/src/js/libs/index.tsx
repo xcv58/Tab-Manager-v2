@@ -668,6 +668,8 @@ export const findVisibleTab = (tabs = [], index = 0, delta = 1) => {
 const urlPattern = /.*:\/\/[^/]*/
 
 export const getDomain = (url) => {
+  // Avoid retrying the pattern at every offset of a long data URL.
+  if (!url.includes('://')) return url
   const matches = url.match(urlPattern)
   if (matches) {
     return matches[0]
