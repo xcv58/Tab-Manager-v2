@@ -4,6 +4,7 @@ import log from 'libs/log'
 import * as windowLabel from 'libs/windowLabel'
 import { adaptiveMatchSorter } from 'libs/searchMatching'
 import { autorun, observable, runInAction } from 'mobx'
+import Tab from 'stores/Tab'
 import TabStore from 'stores/TabStore'
 
 describe('SearchStore', () => {
@@ -103,6 +104,58 @@ describe('SearchStore', () => {
       expect(search.inputMatchedTabs).toEqual(search.rawMatchedTabs)
     } finally {
       dispose()
+    }
+  })
+
+  it('shares a group title and ignores metadata changes that cannot affect matching', () => {
+    const group = { title: 'Atlas', color: 'blue', collapsed: false }
+    const groups = observable.map([[7, group]])
+    const getTabGroup = jest.fn((id: number) => groups.get(id))
+    const store = {
+      tabGroupStore: {
+        hasTabGroupsApi: () => true,
+        isNoGroupId: (id: number) => id === -1,
+        getTabGroup,
+      },
+      userStore: { showUrl: false, searchHistory: false },
+    } as any
+    const tabs = [1, 2].map(
+      (id) => new Tab({ id, groupId: 7, title: 'Tab ' + id }, store, null),
+    )
+    store.windowStore = { tabs }
+    const search = new SearchStore(store)
+    search.query = 'Atlas'
+    search._query = 'Atlas'
+    const results: number[][] = []
+    const stop = autorun(() =>
+      results.push(search.rawMatchedTabs.map((tab) => tab.id)),
+    )
+    try {
+      expect(getTabGroup).toHaveBeenCalledTimes(1)
+      const matches = search.inputMatchedTabs
+      runInAction(() => groups.set(7, { ...group, color: 'red' }))
+      runInAction(() => groups.set(7, { ...group, collapsed: true }))
+      runInAction(() => groups.set(8, group))
+      runInAction(() => groups.delete(8))
+      expect(search.inputMatchedTabs).toBe(matches)
+      expect(results).toEqual([[1, 2]])
+
+      // A rejected rename restores the previous title without a new query.
+      runInAction(() => groups.set(7, { ...group, title: 'Maps' }))
+      runInAction(() => groups.set(7, group))
+      expect(results).toEqual([[1, 2], [], [1, 2]])
+
+      // Membership and late metadata must stay observable for each tab.
+      runInAction(() => {
+        tabs[0].groupId = 8
+      })
+      runInAction(() => groups.set(8, group))
+      runInAction(() => groups.delete(7))
+      expect(results.slice(3)).toEqual([[2], [1, 2], [1]])
+      runInAction(() => groups.set(7, { ...group, title: 'Maps' }))
+      expect(search.inputMatchedTabs.map((tab) => tab.id)).toEqual([1])
+    } finally {
+      stop()
     }
   })
 

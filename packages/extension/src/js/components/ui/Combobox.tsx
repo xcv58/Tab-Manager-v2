@@ -142,6 +142,13 @@ export function useCombobox<T>({
     return items.indexOf(item)
   }
 
+  // While no row is selected, observe availability during render. A failed
+  // Safari close can enable the only result without changing the list.
+  const initialHighlight =
+    isOpen && autoHighlight && highlightedIndex < 0
+      ? firstEnabledIndex()
+      : undefined
+
   // Keep a focused result selected by identity before paint. Input-owned
   // navigation retains its normal query/scope reset behavior.
   useLayoutEffect(() => {
@@ -176,7 +183,9 @@ export function useCombobox<T>({
         isItemDisabled(currentItem)
       let nextIndex = highlightedIndex
       if (reset) {
-        nextIndex = autoHighlight ? firstEnabledIndex() : -1
+        nextIndex = autoHighlight
+          ? (initialHighlight ?? firstEnabledIndex())
+          : -1
         setHighlightedIndex(nextIndex)
       }
       // A palette can own focus while a resize or tab removal moves the
@@ -199,6 +208,7 @@ export function useCombobox<T>({
     inputValue,
     isOpen,
     autoHighlight,
+    initialHighlight,
     firstEnabledIndex,
     isItemDisabled,
     highlightResetKey,

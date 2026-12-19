@@ -1,11 +1,28 @@
 import { makeAutoObservable } from 'mobx'
-import { moveTabs, tabComparator, browser } from 'libs'
-import Window from 'stores/Window'
+import { browser, getDomain, moveTabs, tabComparator } from 'libs'
 import Store from 'stores'
 import Tab from './Tab'
 
 const domainKey = (domain: string, incognito?: boolean) =>
   incognito ? `\0${domain}` : domain
+
+// A sort only needs the snapshot's ordering keys and the IDs for moveTabs.
+// Compute the domain once, even when earlier groups require asynchronous moves.
+const toSortTab = (tab: chrome.tabs.Tab) => {
+  const url = tab.url ?? ''
+  return {
+    id: tab.id,
+    windowId: tab.windowId,
+    index: tab.index,
+    groupId: tab.groupId ?? -1,
+    pinned: tab.pinned ?? false,
+    title: tab.title ?? '',
+    url,
+    domain: getDomain(url),
+  }
+}
+
+type SortTab = ReturnType<typeof toSortTab>
 
 export default class ArrangeStore {
   store: Store
@@ -37,38 +54,22 @@ export default class ArrangeStore {
     return this.domainTabsMap[domainKey(domain, incognito)] || []
   }
 
-  getTabBlocks = (tabs: Tab[]) => {
-    const blocks: Tab[][] = []
-    for (let i = 0; i < tabs.length; ) {
-      const tab = tabs[i]
-      const groupId = tab.groupId
-      const block: Tab[] = []
-      if (this.isNoGroupId(groupId)) {
-        while (i < tabs.length && this.isNoGroupId(tabs[i].groupId)) {
-          block.push(tabs[i])
-          i += 1
-        }
-      } else {
-        while (i < tabs.length && tabs[i].groupId === groupId) {
-          block.push(tabs[i])
-          i += 1
-        }
-      }
-      blocks.push(block)
+  getTabBlocks = (tabs: SortTab[]) => {
+    const blocks: SortTab[][] = []
+    for (const tab of tabs) {
+      const block = blocks[blocks.length - 1]
+      if (block && block[0].groupId === tab.groupId) block.push(tab)
+      else blocks.push([tab])
     }
     return blocks
   }
 
-  sortTabs = async (windowId?: string) => {
-    const windows = []
-    if (windowId) {
-      const win = await browser.windows.get(windowId, { populate: true })
-      windows.push(win)
-    } else {
-      const allWindows = await browser.windows.getAll({ populate: true })
-      windows.push(...allWindows)
-    }
-    await this.sortInWindow(windows.map((win) => new Window(win, this.store)))
+  sortTabs = async (windowId?: number) => {
+    const windows =
+      windowId == null
+        ? await browser.windows.getAll({ populate: true })
+        : [await browser.windows.get(windowId, { populate: true })]
+    await this.sortInWindow(windows)
     this.store.windowStore.markLayoutDirtyIfNeeded('arrange-change')
   }
 
@@ -105,19 +106,17 @@ export default class ArrangeStore {
     await this.sortTabs()
   }
 
-  sortInWindow = async (windows: Window[] = []) => {
+  sortInWindow = async (windows: chrome.windows.Window[] = []) => {
     for (const win of windows) {
-      const blocks = this.getTabBlocks(win.tabs)
+      const tabs = (win.tabs ?? [])
+        .map(toSortTab)
+        .sort((a, b) => a.index - b.index)
+      const blocks = this.getTabBlocks(tabs)
       let fromIndex = 0
       for (const block of blocks) {
         const sortedBlock = [...block].sort(tabComparator)
         const hasDiff = sortedBlock.some((tab, i) => tab.id !== block[i].id)
-        if (hasDiff) {
-          await moveTabs(sortedBlock, win.id, fromIndex)
-          for (let i = 0; i < sortedBlock.length; i++) {
-            win.tabs[fromIndex + i] = sortedBlock[i]
-          }
-        }
+        if (hasDiff) await moveTabs(sortedBlock, win.id, fromIndex)
         fromIndex += block.length
       }
     }

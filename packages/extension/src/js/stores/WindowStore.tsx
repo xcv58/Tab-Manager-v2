@@ -361,7 +361,7 @@ export default class WindowsStore {
   // Only eligible focus events supersede pending lookups and snapshot reads.
   private acceptedFocusRequestId = 0
 
-  // Tab activation also updates the UI, even in a background window.
+  // Until the browser supplies a focused window, activation is a fallback.
   private browserFocusedWindowId: number | null = null
 
   lifecycleListenersBound = false
@@ -1322,6 +1322,8 @@ export default class WindowsStore {
         repacked: false,
       }
     }
+    if (removedWindowIds.includes(this.lastFocusedWindowId))
+      this.setBrowserFocus(null)
     if (
       this.shouldRepackForRemovedWindows(removedWindowIds, renderedLayoutBefore)
     ) {
@@ -1633,7 +1635,10 @@ export default class WindowsStore {
     const { tabId, windowId } = args
     log.debug('tabs.onActivate:', { tabId, windowId })
     if (typeof windowId === 'number') {
-      this.lastFocusedWindowId = windowId
+      // Moving the active tab out of a background window activates its
+      // neighbor without changing the window that Sync and Relayout reveal.
+      if (this.browserFocusedWindowId == null)
+        this.lastFocusedWindowId = windowId
       this.markWindowLastUsed(windowId, { markLayoutDirty: true })
     }
     const win = this.windows.find((x) => x.id === windowId)
@@ -2577,8 +2582,14 @@ export default class WindowsStore {
       typeof currentWindow.id === 'number'
         ? currentWindow.id
         : null
-    if (focusRequest === this.acceptedFocusRequestId)
-      this.setBrowserFocus(currentFocusedWindowId ?? storedLastFocusedWindowId)
+    if (focusRequest === this.acceptedFocusRequestId) {
+      // Only the window list is retried after a close. A stale focus ID
+      // would block the next tab activation from restoring keyboard focus.
+      const id = currentFocusedWindowId ?? storedLastFocusedWindowId
+      this.setBrowserFocus(
+        id != null && windows.some((win) => win.id === id) ? id : null,
+      )
+    }
     log.debug('lastFocusedWindowId:', this.lastFocusedWindowId)
     const previousWindowOrder = preserveWindowOrder
       ? new Map(this.windows.map((win, index) => [win.id, index]))

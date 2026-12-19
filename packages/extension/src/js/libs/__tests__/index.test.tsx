@@ -51,6 +51,7 @@ import {
   ItemTypes,
   createWindow,
   forgetPrivateWindowFocus,
+  getDomain,
   getLastFocusedWindowId,
   setLastFocusedWindowId,
   moveTabs,
@@ -69,6 +70,28 @@ const makeTab = (
   index,
   groupId,
   pinned: false,
+})
+
+describe('getDomain', () => {
+  it('keeps a long data URL as its sort key without scanning it with the domain regex', () => {
+    const url = 'data:text/plain,' + 'x'.repeat(24 * 1024)
+    const match = jest.spyOn(String.prototype, 'match')
+    try {
+      const key = getDomain(url)
+      expect(match).not.toHaveBeenCalled()
+      expect(key).toBe(url)
+    } finally {
+      match.mockRestore()
+    }
+  })
+
+  it.each([
+    ['about:blank', 'about:blank'],
+    ['https://example.com:8080/path?q=1', 'https://example.com:8080'],
+    ['chrome-extension://example/page.html', 'chrome-extension://example'],
+  ])('preserves the sort key for %s', (url, key) => {
+    expect(getDomain(url)).toBe(key)
+  })
 })
 
 describe('ItemTypes', () => {
