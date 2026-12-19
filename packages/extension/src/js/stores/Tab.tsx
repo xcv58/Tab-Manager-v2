@@ -50,7 +50,6 @@ export default class Tab extends Focusable {
     // independently so an activation cannot invalidate every title or group.
     // A new duplicate map or match set need not change this row's values.
     makeObservable(this, {
-      domain: computed,
       duplicatedTabCount: computed,
       // Duplicate grouping reads every tab's key when any URL changes.
       fingerPrint: computed,
