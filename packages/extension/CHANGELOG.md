@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.3.2 (2026-12-19)
+## 3.4.0 (2026-12-19)
 
 - Tab Manager opens faster and uses less memory when you have many tabs.
 - Search suggestions update faster as you type.
