@@ -1,3 +1,4 @@
+import { tabData } from 'stores/tabData'
 import { isSafari } from 'libs/browserCapabilities'
 import { safariState } from 'safari/state'
 import { makeAutoObservable, runInAction } from 'mobx'
@@ -1506,12 +1507,14 @@ export default class WindowsStore {
       const previousWindowId = tab.windowId
       // Chrome and Firefox send the whole tab even for a title or mute change.
       // Its index can predate an optimistic removal. Structural events own order.
-      Object.assign(
-        tab,
-        isSafari || newTab.index === tab.index
-          ? newTab
-          : { ...newTab, index: tab.index },
-      )
+      if (tabData) tabData.update(tab, newTab)
+      else
+        Object.assign(
+          tab,
+          isSafari || newTab.index === tab.index
+            ? newTab
+            : { ...newTab, index: tab.index },
+        )
       tab.setUrlIcon()
       if (previousGroupId !== tab.groupId) {
         tab.win.pruneGroupRows()
@@ -1594,6 +1597,7 @@ export default class WindowsStore {
     if (!win) {
       return
     }
+    if (tabData) return tabData.activate(win, tabId)
     win.tabs.forEach((tab) => {
       if (tab.active && tab.id !== tabId) {
         tab.active = false

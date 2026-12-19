@@ -1,3 +1,4 @@
+import { tabData } from 'stores/tabData'
 import { isSafari } from 'libs/browserCapabilities'
 import { action, computed, observable, makeObservable } from 'mobx'
 import { getDomain, togglePinTabs, browser } from 'libs'
@@ -45,6 +46,12 @@ export default class Tab extends Focusable {
 
   constructor(tab, store: Store, win: Window) {
     super(store)
+
+    if (tabData && win) {
+      tabData.bind(this, tab, win)
+      this.setUrlIcon()
+      return
+    }
 
     makeObservable(this, {
       win: observable.ref,

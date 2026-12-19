@@ -2,6 +2,8 @@
 
 [Issue #2747](https://github.com/xcv58/Tab-Manager-v2/issues/2747) · Baseline `96ec41e` including [#2746](https://github.com/xcv58/Tab-Manager-v2/pull/2746)
 
+The [real UI follow-up](2747-workspace-ui.md) compares the same approaches in the actual manager and popup.
+
 **Try lightweight records with shallow MobX maps in the real UI first.** At 5,000 grouped tabs both indexed stores built in under 2 ms. Moving from shallow MobX to plain maps saved a further 0.1 ms and 0.68 MiB of retained heap. These differences provide little support for replacing all the UI subscriptions today. The result could change once we include the real layout, commands and derived state.
 
 The prototype is isolated from production. The extension and site keep their existing stores, refresh policy and search timing.

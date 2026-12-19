@@ -98,7 +98,7 @@ export class IndexedWorkspace {
   private revision = 0
   private pendingReads = new Map<number, number>()
 
-  // The profiler can supply shallow observable maps to isolate the cost of
+  // The profiler can supply shallow observable maps to measure the cost of
   // reactivity while keeping the indexes and event algorithms identical.
   constructor(
     options: {

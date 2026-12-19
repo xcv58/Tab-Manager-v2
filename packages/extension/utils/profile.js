@@ -126,6 +126,11 @@ config.plugins.push(
   new HtmlWebpackPlugin({ template: path.join(assets, 'index.html') }),
 )
 config.optimization = { minimizer: [new Terser(), new CssMinimizer()] }
+if (process.env.WORKSPACE_COMPARISON)
+  require('../experiments/workspace/configure')(
+    config,
+    process.env.WORKSPACE_COMPARISON,
+  )
 webpack(config, (error, stats) => {
   if (error || stats.hasErrors()) {
     console.error(error || stats.toString({ all: false, errors: true }))
