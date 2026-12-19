@@ -1497,7 +1497,7 @@ export default class WindowsStore {
     }
     log.debug('tabs.onUpdated:', { tabId, changeInfo, newTab })
     const win = this.windows.find((win) => win.id === newTab?.windowId)
-    const tab = win?.tabs.find((tab) => tab.id === tabId)
+    const tab = win?.getTabById(tabId)
     if (tab) {
       const queryActive = !win.hide && !!this.store.searchStore?.queryActive
       const previousGroupId = tab.groupId
