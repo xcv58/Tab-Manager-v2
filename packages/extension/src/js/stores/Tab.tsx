@@ -48,9 +48,10 @@ export default class Tab extends Focusable {
 
     // The window's shallow ID map owns stable models. Track scalar changes
     // independently so an activation cannot invalidate every title or group.
-    // Shield rows from changes to other URLs in the shared duplicate map.
+    // A new duplicate map or match set need not change this row's values.
     makeObservable(this, {
       duplicatedTabCount: computed,
+      isMatched: computed,
       win: observable.ref,
       cookieStoreId: observable.ref,
       groupId: observable.ref,

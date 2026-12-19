@@ -217,7 +217,7 @@ export default class WindowsStore {
     browser.tabs.onUpdated.removeListener(this.onUpdated)
     browser.tabs.onReplaced.removeListener(this.onReplaced)
     this.windowRefresh = undefined
-    this.focusRequestId++
+    this.acceptedFocusRequestId = ++this.focusRequestId
     this.updateAllWindows.cancel()
     if (this.canLabelWindows) {
       browser.storage.session.onChanged.removeListener(
@@ -357,6 +357,12 @@ export default class WindowsStore {
   private windowRefresh?: WindowRefresh
 
   private focusRequestId = 0
+
+  // Only eligible focus events supersede pending lookups and snapshot reads.
+  private acceptedFocusRequestId = 0
+
+  // Tab activation also updates the UI, even in a background window.
+  private browserFocusedWindowId: number | null = null
 
   lifecycleListenersBound = false
 
@@ -1559,6 +1565,11 @@ export default class WindowsStore {
     }
   }
 
+  private setBrowserFocus = (windowId: number | null) => {
+    this.browserFocusedWindowId = windowId
+    this.lastFocusedWindowId = windowId
+  }
+
   onFocusChanged = async (windowId: number) => {
     log.debug('windows.onFocusChanged:', { windowId })
     if (windowId <= 0) return
@@ -1572,8 +1583,9 @@ export default class WindowsStore {
         : await browser.windows
             .get(windowId, { populate: true })
             .catch((): null => null)
-    if (request === this.focusRequestId && win && !isSelfPopup(win)) {
-      this.lastFocusedWindowId = windowId
+    if (request > this.acceptedFocusRequestId && win && !isSelfPopup(win)) {
+      this.acceptedFocusRequestId = request
+      this.setBrowserFocus(windowId)
       this.markWindowLastUsed(windowId, { markLayoutDirty: true })
     }
   }
@@ -1683,7 +1695,7 @@ export default class WindowsStore {
     // workspace reader, which already merges metadata events during Sync.
     for (let attempt = 0; attempt < 2 && !refresh.needsFullRead; attempt++) {
       const revision = refresh.revision
-      const focusRequest = this.focusRequestId
+      const focusRequest = this.acceptedFocusRequestId
       const snapshots: chrome.windows.Window[] | null = await refresh
         .read()
         .catch((): null => null)
@@ -1704,18 +1716,25 @@ export default class WindowsStore {
         }
         if (
           options?.reason === 'drag-drop' &&
-          focusRequest === this.focusRequestId
+          focusRequest === this.acceptedFocusRequestId
         ) {
-          const focused = snapshots.find((info) => info.focused)
-          if (focused) this.lastFocusedWindowId = focused.id
+          // Both participants may be in the background.
+          const focusedId =
+            snapshots.find((info) => info.focused)?.id ??
+            this.browserFocusedWindowId
+          if (
+            focusedId != null &&
+            this.windows.some((win) => win.id === focusedId)
+          )
+            this.setBrowserFocus(focusedId)
         }
-        // A focused tab in another window can be between detach and attach.
-        // Only these windows can confirm that it moved or was replaced.
+        // Search visibility can change in any window. Defer only while the
+        // focused tab has no live owner between detach and attach.
         const focusedId = this.store.focusStore?.focusedTabId
         if (
           focusedId == null ||
           refresh.replaced.has(focusedId) ||
-          prepared.updates.some(({ win }) => win.getTabById(focusedId))
+          this.windows.some((win) => win.getTabById(focusedId))
         ) {
           this.reconcileFocusedModels()
         }
@@ -2472,6 +2491,7 @@ export default class WindowsStore {
       this.initialWindowLoadStarted = true
     }
     const loadRequestId = (this.windowLoadRequestId += 1)
+    const focusRequest = this.acceptedFocusRequestId
     let snapshotRevision = this.tabSnapshotRevision
     this.pendingSnapshotChanges = new WindowSnapshotChanges()
     const { repackPolicy, reason, preserveWindowOrder = true } = options
@@ -2557,8 +2577,8 @@ export default class WindowsStore {
       typeof currentWindow.id === 'number'
         ? currentWindow.id
         : null
-    this.lastFocusedWindowId =
-      currentFocusedWindowId ?? storedLastFocusedWindowId
+    if (focusRequest === this.acceptedFocusRequestId)
+      this.setBrowserFocus(currentFocusedWindowId ?? storedLastFocusedWindowId)
     log.debug('lastFocusedWindowId:', this.lastFocusedWindowId)
     const previousWindowOrder = preserveWindowOrder
       ? new Map(this.windows.map((win, index) => [win.id, index]))
