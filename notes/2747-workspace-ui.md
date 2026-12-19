@@ -4,9 +4,11 @@
 
 **Prefer shallow MobX for the next prototype.** Both variants reduced startup time and retained JavaScript heap in large workspaces. The plain map saved another 9.7 ms in the 5,012-tab run, within the run-to-run variation of the shallow build. It also needed custom subscriptions and a MobX bridge. There is no evidence here that removing MobX from the entire app would improve the user experience.
 
+The [implementation follow-up](2747-workspace-sync.md) covers the production code path. The comparison below describes commit `096b4fa`, before removing the temporary adapters.
+
 ## What changed
 
-The regular extension and website use the existing store. A local build can alias [the optional data interface](../packages/extension/src/js/stores/tabData.ts) to [the experimental adapter](../packages/extension/experiments/workspace/tabData.ts). Each window gets an indexed store. A tab retains its object identity for focus, selection, commands and drag operations. Lightweight records hold metadata such as title, URL, active state and group. Native tab order and the existing browser event and refresh logic stay in place.
+The regular extension and website use the existing store. A local build can alias the optional data interface to the experimental adapter. Each window gets an indexed store. A tab retains its object identity for focus, selection, commands and drag operations. Lightweight records hold metadata such as title, URL, active state and group. Native tab order and the existing browser event and refresh logic stay in place.
 
 - **Shallow MobX** uses observable maps whose entries are immutable records.
 - **Plain maps** use keyed listeners. MobX atoms relay changes to existing consumers in the UI, layout and search.
@@ -54,7 +56,9 @@ The baseline for browser comparisons used a clean checkout of `1fbb5b9`, whose t
 
 The experiment still duplicates some order bookkeeping. Refreshes may invoke extra icon processing. Rejected updates need bounded recovery before production adoption. The real browser comparisons cover Chromium. Firefox tree behavior, Safari gaps, private windows, a busy browser during startup and failed browser commands need further live exercise. Keep the current release implementation until these cases and the normal CI checks pass. Sampled screenshots cannot exclude a transient difference between checkpoints.
 
-## Reproduce locally
+## Reproduce the original experiment
+
+Use a separate checkout of `096b4fa` for these commands. For the current two-build comparison see the [implementation notes](2747-workspace-sync.md).
 
 Use the repository's workspace dependencies and Playwright Chromium, or set `CHROMIUM_PATH` to a Chrome executable. For an independent baseline set `WORKSPACE_BASELINE_ROOT` to the absolute `packages/extension` path in a clean checkout of the baseline with dependencies installed. By default the comparison uses the current checkout with the adapter disabled.
 

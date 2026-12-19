@@ -1,4 +1,3 @@
-import { tabData } from 'stores/tabData'
 import { canMoveTabs, isSafari } from 'libs/browserCapabilities'
 import { getTabMoveDestinationHint, mixedDropHint } from 'libs/tabMovePlan'
 import { action, computed, observable, makeObservable } from 'mobx'
@@ -23,7 +22,8 @@ export default class Window extends Focusable {
     super(store)
 
     makeObservable(this, {
-      tabs: observable,
+      tabs: observable.shallow,
+      setActiveTab: action,
       showTabs: observable,
       type: observable,
       incognito: observable,
@@ -59,7 +59,6 @@ export default class Window extends Focusable {
     this.store = store
     const { tabs = [], ...windowInfo } = win
     Object.assign(this, windowInfo)
-    tabData?.read(this, tabs)
     this.replaceTabs(
       tabs
         .slice()
@@ -72,8 +71,18 @@ export default class Window extends Focusable {
 
   tabs: Tab[] = []
 
+  private activeTabId?: number
+
+  setActiveTab = (id?: number) => {
+    const previous = this.tabMap.get(this.activeTabId)
+    if (previous && previous.id !== id) previous.active = false
+    const next = this.tabMap.get(id)
+    if (next) next.active = true
+    this.activeTabId = next?.id
+  }
+
   replaceTabs = (tabs: Tab[]) => {
-    if (!tabs.length) tabData?.read(this, [])
+    this.activeTabId = tabs.find((tab) => tab.active)?.id
     this.tabs = tabs
     this.tabMap.replace(tabs.map((tab) => [tab.id, tab]))
   }
@@ -84,20 +93,12 @@ export default class Window extends Focusable {
   ) => {
     const { tabs = [], ...windowInfo } = win
     Object.assign(this, windowInfo)
-    tabData?.read(this, tabs)
     const nextTabs = tabs
       .slice()
       .sort((a, b) => a.index - b.index)
       .map((info) => {
         const tab = existingTabs.get(info.id)
         if (!tab) return new Tab(info, this.store, this)
-        if (tabData) {
-          tab.win = this
-          tab.windowId = this.id
-          tab.index = info.index
-          void tab.setUrlIcon()
-          return tab
-        }
         const previousUrl = tab.url
         const previousIcon = tab.favIconUrl
         Object.assign(tab, info)
@@ -113,6 +114,9 @@ export default class Window extends Focusable {
     ) {
       this.tabOrderRevision++
       this.replaceTabs(nextTabs)
+    } else {
+      // A populated read can change the active tab without changing order.
+      this.activeTabId = nextTabs.find((tab) => tab.active)?.id
     }
     this.pruneGroupRows()
   }
@@ -294,6 +298,7 @@ export default class Window extends Focusable {
 
   private insertTab(tab: Tab) {
     this.tabMap.set(tab.id, tab)
+    if (tab.active) this.setActiveTab(tab.id)
     if (isSafari) {
       insertTabAtNativeIndex(this.tabs, tab)
       return
@@ -328,12 +333,12 @@ export default class Window extends Focusable {
     }
     const first = this.tabs.findIndex((tab) => ids.has(tab.id))
     if (first === -1) return false
-    tabData?.remove(this, ids)
     const remaining = this.tabs.slice(0, first)
     for (let index = first; index < this.tabs.length; index++) {
       const tab = this.tabs[index]
       if (ids.delete(tab.id)) {
         this.tabMap.delete(tab.id)
+        if (tab.id === this.activeTabId) this.activeTabId = undefined
         continue
       }
       // Retain gaps in Safari snapshots that omit inaccessible tabs.
@@ -392,7 +397,6 @@ export default class Window extends Focusable {
     ) {
       return false
     }
-    tabData?.move(this, tabId, fromIndex, toIndex)
     this.tabs.splice(fromIndex, 1)
     this.tabs.splice(toIndex, 0, fromTab)
     this.reindexTabs(start, end)
@@ -411,9 +415,9 @@ export default class Window extends Focusable {
         ? oldPosition
         : this.tabs.findIndex((tab) => tab.id === tabId)
     if (position === -1) return
-    tabData?.remove(this, new Set([tabId]))
     this.tabs.splice(position, 1)
     this.tabMap.delete(tabId)
+    if (tabId === this.activeTabId) this.activeTabId = undefined
     this.reindexTabs(position)
     this.pruneGroupRows()
   }

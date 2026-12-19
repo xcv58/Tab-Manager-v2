@@ -150,6 +150,228 @@ describe('WindowStore layout policy', () => {
     ;(browser.storage.local.set as jest.Mock).mockResolvedValue(undefined)
   })
 
+  describe('incremental browser synchronization', () => {
+    const snapshot = (id: number, ids: number[], incognito = false) => ({
+      id,
+      type: 'normal',
+      incognito,
+      tabs: ids.map((tabId, index) => ({
+        id: tabId,
+        index,
+        windowId: id,
+        incognito,
+        active: index === 0,
+        title: 'Tab ' + tabId,
+        url: 'about:blank',
+        groupId: -1,
+      })),
+    })
+    const workspace = () => {
+      const store = createWindowStore()
+      store.windowLoadState = 'ready'
+      store.windows = [
+        snapshot(1, [11, 12]),
+        snapshot(2, [21]),
+        snapshot(3, [31], true),
+      ].map((win) => new Window(win, store.store))
+      return store
+    }
+    const get = browser.windows.get as jest.Mock
+    const getAll = browser.windows.getAll as jest.Mock
+    const repair = (store: WindowStore) =>
+      store.onMoved(12, { windowId: 1, fromIndex: 8, toIndex: 0 })
+    const drop = { reason: 'drag-drop', repackPolicy: 'never' } as const
+
+    beforeEach(() => {
+      get.mockClear()
+    })
+
+    it('uses the ID map for activation and keeps it current after a refresh', async () => {
+      const store = workspace()
+      const win = store.windows[0]
+      const first = win.getTabById(11)
+      const second = win.getTabById(12)
+      const lookup = jest.spyOn(win.tabMap, 'get')
+      await store.onFocusChanged(1)
+      store.onActivated({ tabId: 12, windowId: 1 })
+      expect(get).not.toHaveBeenCalled()
+      expect(getAll).not.toHaveBeenCalled()
+      expect(lookup).toHaveBeenCalledWith(11)
+      expect(lookup).toHaveBeenCalledWith(12)
+      expect([first.active, second.active]).toEqual([false, true])
+      lookup.mockRestore()
+      win.updateSnapshot(
+        snapshot(1, [11, 12]) as chrome.windows.Window,
+        win.tabMap,
+      )
+      store.onActivated({ tabId: 12, windowId: 1 })
+      expect([first.active, second.active]).toEqual([false, true])
+    })
+
+    it('repairs a stale move in its own window and keeps selection and unrelated models', async () => {
+      const store = workspace()
+      const win = store.windows[0]
+      const selected = win.tabs[1]
+      const other = store.windows[1].tabs
+      store.store.tabStore.selection.set(12, selected)
+      get.mockResolvedValueOnce(snapshot(1, [12, 11]))
+      await repair(store)
+      expect(get).toHaveBeenCalledWith(1, { populate: true })
+      expect(get).toHaveBeenCalledTimes(1)
+      expect(getAll).not.toHaveBeenCalled()
+      expect(win.tabs[0]).toBe(selected)
+      expect(selected.index).toBe(0)
+      expect(store.store.tabStore.selection.get(12)).toBe(selected)
+      expect(store.windows[1].tabs).toBe(other)
+    })
+
+    it('retires a replaced ID without dropping the other selections', async () => {
+      const store = workspace()
+      const win = store.windows[0]
+      const selection = store.store.tabStore.selection
+      for (const tab of win.tabs) selection.set(tab.id, tab)
+      const survivor = win.getTabById(12)
+      get.mockResolvedValueOnce(snapshot(1, [13, 12]))
+      await store.onReplaced(13, 11)
+      expect(getAll).not.toHaveBeenCalled()
+      expect(win.getTabById(11)).toBeNull()
+      expect(win.getTabById(13)?.active).toBe(true)
+      expect(selection.has(11)).toBe(false)
+      expect(selection.get(12)).toBe(survivor)
+    })
+
+    it('shares a racing read and does not overwrite a newer title or activation', async () => {
+      const store = workspace()
+      const fresh = snapshot(1, [12, 11])
+      fresh.tabs[0].title = 'New'
+      get
+        .mockResolvedValueOnce(snapshot(1, [11, 12]))
+        .mockResolvedValueOnce(fresh)
+      const first = repair(store)
+      const second = repair(store)
+      store.onUpdated(12, { title: 'New' }, fresh.tabs[0] as any)
+      store.onActivated({ windowId: 1, tabId: 12 })
+      await Promise.all([first, second])
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(getAll).not.toHaveBeenCalled()
+      expect(store.windows[0].tabs[0]).toMatchObject({
+        id: 12,
+        title: 'New',
+        active: true,
+      })
+    })
+
+    it('bounds retries if new events keep racing the scoped read', async () => {
+      const store = workspace()
+      const stale = snapshot(1, [11, 12])
+      const current = snapshot(1, [12, 11])
+      const readDuringActivation = async () => {
+        store.onActivated({ windowId: 1, tabId: 12 })
+        return stale
+      }
+      get
+        .mockImplementationOnce(readDuringActivation)
+        .mockImplementationOnce(readDuringActivation)
+      getAll.mockResolvedValueOnce([current])
+      await repair(store)
+      expect(get).toHaveBeenCalledTimes(2)
+      expect(getAll).toHaveBeenCalledTimes(1)
+      expect(store.windows[0].tabs[0]).toMatchObject({ id: 12, active: true })
+    })
+
+    it('recovers when the source window closes during a drop', async () => {
+      const store = workspace()
+      const selected = store.windows[0].getTabById(12)
+      store.store.tabStore.selection.set(12, selected)
+      store.suspend([1, 2])
+      const destination = snapshot(2, [21, 11, 12])
+      get
+        .mockRejectedValueOnce(new Error('Window closed'))
+        .mockResolvedValueOnce(destination)
+      getAll.mockResolvedValueOnce([destination])
+      await store.resume(drop)
+      expect(getAll).toHaveBeenCalledTimes(1)
+      expect(store.windows.map((win) => win.id)).toEqual([2])
+      expect(store.windows[0].getTabById(12)).toBe(selected)
+      expect(selected.win).toBe(store.windows[0])
+      expect(store.suspendTabEvents).toBe(false)
+    })
+
+    it('allows a newer full Sync to supersede a pending repair', async () => {
+      const store = workspace()
+      let finish: (win: ReturnType<typeof snapshot>) => void
+      get.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve
+          }),
+      )
+      const pending = repair(store)
+      getAll.mockResolvedValueOnce([snapshot(1, [11, 12, 13])])
+      await store.loadAllWindows()
+      finish!(snapshot(1, [12, 11]))
+      await pending
+      expect(store.windows[0].tabs.map((tab) => tab.id)).toEqual([11, 12, 13])
+      expect(getAll).toHaveBeenCalledTimes(1)
+    })
+
+    it('reconciles both sides of a drop together without touching a private window', async () => {
+      const store = workspace()
+      const moved = store.windows[0].getTabById(12)
+      const untouched = store.windows[2].tabs
+      store.store.tabStore.selection.set(12, moved)
+      store.suspend([2, 1, 1])
+      store.onDetached(12, { oldWindowId: 1, oldPosition: 1 })
+      await store.onAttached(12, { newWindowId: 2, newPosition: 0 })
+      get
+        .mockResolvedValueOnce(snapshot(2, [12, 21]))
+        .mockResolvedValueOnce(snapshot(1, [11]))
+      await store.resume(drop)
+      expect(get.mock.calls.map(([id]) => id)).toEqual([2, 1])
+      expect(getAll).not.toHaveBeenCalled()
+      expect(store.windows[0].getTabById(12)).toBeNull()
+      expect(store.windows[1].tabs[0]).toBe(moved)
+      expect(moved.win).toBe(store.windows[1])
+      expect(store.store.tabStore.selection.get(12)).toBe(moved)
+      expect(store.windows[2].tabs).toBe(untouched)
+      expect(store.suspendTabEvents).toBe(false)
+    })
+
+    it.each([
+      ['a closed window', snapshot(1, [])],
+      ['a missing member', snapshot(1, [11])],
+      ['another owner', snapshot(1, [11, 12, 21])],
+      ['a changed privacy boundary', snapshot(1, [11, 12], true)],
+      ['a duplicate ID', snapshot(1, [11, 12, 12])],
+    ] as const)(
+      'falls back before publishing a partial result for %s',
+      async (_, invalid) => {
+        const store = workspace()
+        store.suspend([2, 1])
+        get
+          .mockResolvedValueOnce(snapshot(2, [21, 22]))
+          .mockResolvedValueOnce(invalid)
+        getAll.mockImplementationOnce(async () => {
+          expect(store.windows[1].tabs.map((tab) => tab.id)).toEqual([21])
+          return [snapshot(1, [11, 12]), snapshot(2, [21])]
+        })
+        await store.resume(drop)
+        expect(getAll).toHaveBeenCalledTimes(1)
+        expect(store.windows[0].getTabById(12).incognito).toBe(false)
+      },
+    )
+
+    it('recovers globally when an unrelated window changes while handlers are suspended', async () => {
+      const store = workspace()
+      store.suspend([1])
+      store.onActivated({ windowId: 2, tabId: 21 })
+      getAll.mockResolvedValueOnce([snapshot(1, [11, 12]), snapshot(2, [21])])
+      await store.resume(drop)
+      expect(get).not.toHaveBeenCalled()
+      expect(getAll).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it.each([false, true])(
     'preserves incognito=%s when tab creation wins an in-flight window lookup',
     async (incognito) => {

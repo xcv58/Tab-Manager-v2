@@ -9,7 +9,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const output = path.resolve(here, '../../../../.tmp/workspace-ui')
+const output = path.resolve(here, '../../../../.tmp/workspace-parity')
 const fromIntegration = createRequire(
   path.resolve(here, '../../../integration_test/package.json'),
 )
@@ -42,14 +42,31 @@ function pixelDifference(a, b) {
     ),
   }
 }
-const variants = ['current', 'shallow', 'plain']
+const variants = ['baseline', 'shallow']
 const performanceRun = process.argv.includes('--measure')
 const skipBuild = process.argv.includes('--reuse-build')
-if (!skipBuild)
-  for (const v of variants)
-    execFileSync(process.execPath, [path.join(here, 'build-ui.js'), v], {
+if (!skipBuild) {
+  const extension = path.resolve(here, '../..')
+  const baseline = process.env.WORKSPACE_BASELINE_ROOT
+  if (!baseline || path.resolve(baseline) === extension)
+    throw Error(
+      'Set WORKSPACE_BASELINE_ROOT to a separate baseline packages/extension directory',
+    )
+  for (const variant of variants)
+    execFileSync(process.execPath, ['utils/profile.js'], {
+      cwd: extension,
       stdio: 'inherit',
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        TARGET_BROWSER: 'chrome',
+        PROFILE_SOURCE_ROOT:
+          variant === 'baseline' ? path.resolve(baseline) : extension,
+        PROFILE_OUTPUT: path.join(output, variant, 'profile'),
+        PROFILE_REVISION: variant,
+      },
     })
+}
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
 })
@@ -186,7 +203,7 @@ async function compare(variant, popup, theme) {
       path.join(dir, name + '.json'),
       JSON.stringify(state, null, 2),
     )
-    if (variant === 'current') reference.set(name, { state, pixels })
+    if (variant === 'baseline') reference.set(name, { state, pixels })
     else {
       const baseline = reference.get(name)
       const { changedPixels, visiblePixels } = pixelDifference(
@@ -327,8 +344,8 @@ try {
   if (performanceRun) {
     for (const count of [100, 1000, 5000]) {
       for (let i = 0; i < 6; i++)
-        for (let j = 0; j < 3; j++) {
-          const row = await measure(variants[(i + j) % 3], count)
+        for (let j = 0; j < variants.length; j++) {
+          const row = await measure(variants[(i + j) % variants.length], count)
           if (i) results.push(row)
           console.log(JSON.stringify(row))
         }

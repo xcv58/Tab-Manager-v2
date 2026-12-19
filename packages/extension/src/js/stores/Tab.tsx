@@ -1,6 +1,5 @@
-import { tabData } from 'stores/tabData'
 import { isSafari } from 'libs/browserCapabilities'
-import { action, computed, observable, makeObservable } from 'mobx'
+import { action, observable, makeObservable } from 'mobx'
 import { getDomain, togglePinTabs, browser } from 'libs'
 import bookmarks from 'img/chrome/bookmarks.png'
 import chromeIcon from 'img/chrome/chrome.png'
@@ -47,60 +46,27 @@ export default class Tab extends Focusable {
   constructor(tab, store: Store, win: Window) {
     super(store)
 
-    if (tabData && win) {
-      tabData.bind(this, tab, win)
-      this.setUrlIcon()
-      return
-    }
-
+    // The window's shallow ID map owns stable models. Track scalar changes
+    // independently so an activation cannot invalidate every title or group.
+    // Derived getters read their dependencies directly in the observing view.
     makeObservable(this, {
       win: observable.ref,
-      cookieStoreId: observable,
-      groupId: observable,
-      incognito: observable,
-      iconUrl: observable,
-      active: observable,
-      pinned: observable,
-      title: observable,
-      ...(isSafari ? { titleUnavailable: observable } : {}),
-      index: observable,
-      url: observable,
-      windowId: observable,
-      removing: observable,
-      activate: action,
-      select: action,
-      bulkSelect: action,
-      toggleHide: action,
-      toggleSelectAll: action,
-      reload: action,
-      focus: action,
-      hover: action,
-      unhover: action,
-      closeDuplicatedTab: action,
+      cookieStoreId: observable.ref,
+      groupId: observable.ref,
+      incognito: observable.ref,
+      iconUrl: observable.ref,
+      active: observable.ref,
+      pinned: observable.ref,
+      title: observable.ref,
+      ...(isSafari ? { titleUnavailable: observable.ref } : {}),
+      index: observable.ref,
+      url: observable.ref,
+      windowId: observable.ref,
+      removing: observable.ref,
+      isHovered: observable.ref,
       remove: action,
-      groupTab: action,
-      togglePin: action,
-      setUrlIcon: action,
-      isMatched: computed,
-      isVisible: computed,
-      domain: computed,
-      groupTitle: computed,
-      sameDomainTabs: computed,
-      duplicatedTabCount: computed,
-      isDuplicated: computed,
-      isSelected: computed,
-      query: computed,
-      isHovered: observable,
-      isHiddenByCollapsedGroup: computed,
-      isHiddenByCollapsedTree: computed,
-      treeInfo: computed,
-      shouldHighlight: computed,
-      fingerPrint: computed,
-      closeOtherTabs: action,
-      closeWindow: action,
-      selectTabsInSameContainer: action,
-      openSameContainerTabs: action,
       setHovered: action,
+      setUrlIcon: action,
     })
 
     this.store = store
@@ -319,14 +285,12 @@ export default class Tab extends Focusable {
 
   setUrlIcon = async () => {
     const { url, favIconUrl } = this
-    if (!url) {
-      return
-    }
-    const { host } = new window.URL(url)
+    if (!url) return
     if (url.startsWith(CHROME_PREFIX)) {
-      this.iconUrl = FAV_ICONS[host] || this.iconUrl
+      this.iconUrl = FAV_ICONS[new window.URL(url).host] || this.iconUrl
     } else if (url.startsWith(CHROME_EXTENSION_PREFIX) && browser.management) {
-      const { icons } = await browser.management.get(host)
+      const { icons } = await browser.management.get(new window.URL(url).host)
+      if (this.url !== url || this.favIconUrl !== favIconUrl) return
       this.iconUrl = ([...(icons || [])].pop() || {}).url || this.iconUrl
     } else {
       this.iconUrl = favIconUrl || this.iconUrl

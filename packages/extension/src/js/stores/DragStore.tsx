@@ -1103,7 +1103,7 @@ export default class DragStore {
         )
         if (groupHint) return groupHint
       }
-      suspend()
+      suspend([windowId, ...sources.map((tab) => tab.windowId)])
       suspended = true
       const sourceGroupId = this.getSingleGroupId(sources)
       const wholeGroupSelection = this.isWholeGroupSelection(
