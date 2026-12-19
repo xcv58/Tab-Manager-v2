@@ -6,6 +6,9 @@ import Tab from './Tab'
 const domainKey = (domain: string, incognito?: boolean) =>
   incognito ? `\0${domain}` : domain
 
+const sortSameDomainTabs = (tabs: Tab[]) =>
+  [...tabs].sort((a, b) => tabComparator(a, b, true))
+
 // A sort only needs the snapshot's ordering keys and the IDs for moveTabs.
 // Compute the domain once, even when earlier groups require asynchronous moves.
 const toSortTab = (tab: chrome.tabs.Tab) => {
@@ -80,7 +83,7 @@ export default class ArrangeStore {
       return
     }
     const pinned = tabs.reduce((acc, cur) => acc || cur.pinned, false)
-    const sortedTabs = [...tabs].sort(tabComparator)
+    const sortedTabs = sortSameDomainTabs(tabs)
     const { windowId } = tab
     await moveTabs(
       sortedTabs.map((x) => ({ ...x, pinned })),
@@ -94,7 +97,7 @@ export default class ArrangeStore {
     await Promise.all(
       Object.values(this.domainTabsMap).map(async (tabs) => {
         if (tabs.length > 1) {
-          const sortedTabs = [...tabs].sort(tabComparator)
+          const sortedTabs = sortSameDomainTabs(tabs)
           const { windowId, pinned } = sortedTabs[0]
           await moveTabs(
             sortedTabs.map((x) => ({ ...x, pinned })),

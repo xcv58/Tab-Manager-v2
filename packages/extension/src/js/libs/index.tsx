@@ -614,11 +614,11 @@ export const getLastFocusedWindowId = async ({ fromManager = false } = {}) => {
   }
 }
 
-export const tabComparator = (a, b) => {
+export const tabComparator = (a, b, sameDomain = false) => {
   if (a.pinned ^ b.pinned) {
     return b.pinned ? 1 : -1
   }
-  if (a.domain !== b.domain) {
+  if (!sameDomain && a.domain !== b.domain) {
     return a.domain.localeCompare(b.domain)
   } else if (a.url !== b.url) {
     return a.url.localeCompare(b.url)
