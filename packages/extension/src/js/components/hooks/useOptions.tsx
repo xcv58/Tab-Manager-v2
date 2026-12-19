@@ -1,16 +1,23 @@
 import { useStore } from 'components/hooks/useStore'
+import type { CommandOption } from 'components/AutocompleteSearch/filterOptions'
 import { t } from 'libs/translation'
+import type { HistoryItem } from 'stores/SearchStore'
 
-const EMPTY_OPTIONS: never[] = []
+export type SearchOptions = {
+  commands: CommandOption[]
+  history: HistoryItem[]
+}
 
-export const useOptions = (enabled = true) => {
-  const { windowStore, shortcutStore, searchStore, userStore } = useStore()
+const EMPTY_OPTIONS: SearchOptions = { commands: [], history: [] }
+
+export const useOptions = (enabled = true): SearchOptions => {
+  const { shortcutStore, searchStore, userStore } = useStore()
   if (!enabled) {
     return EMPTY_OPTIONS
   }
   if (searchStore.isCommand) {
     const { shortcuts } = shortcutStore
-    return shortcuts
+    const commands = shortcuts
       .map(([shortcut, command, name, hideFromCommand]) => {
         if (
           typeof name !== 'string' ||
@@ -29,7 +36,10 @@ export const useOptions = (enabled = true) => {
       })
       .filter((x) => x)
       .sort((a, b) => a.name.localeCompare(b.name))
+    return { commands, history: [] }
   }
-  const historyTabs = userStore.searchHistory ? searchStore.historyTabs : []
-  return [...windowStore.tabs, ...historyTabs]
+  // The list observes inputMatchedTabs directly, including for empty input.
+  return userStore.searchHistory
+    ? { commands: [], history: searchStore.historyTabs }
+    : EMPTY_OPTIONS
 }

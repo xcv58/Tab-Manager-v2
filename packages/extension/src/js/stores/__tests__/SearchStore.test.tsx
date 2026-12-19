@@ -2,6 +2,7 @@ import SearchStore, { matchesSearchText } from 'stores/SearchStore'
 import { browser, NOT_POPUP } from 'libs'
 import log from 'libs/log'
 import * as windowLabel from 'libs/windowLabel'
+import { adaptiveMatchSorter } from 'libs/searchMatching'
 import { autorun, observable, runInAction } from 'mobx'
 import TabStore from 'stores/TabStore'
 
@@ -102,6 +103,113 @@ describe('SearchStore', () => {
       expect(search.inputMatchedTabs).toEqual(search.rawMatchedTabs)
     } finally {
       dispose()
+    }
+  })
+
+  it('keeps the original ranking across accents, ties, hidden fields and fuzzy fallback', () => {
+    const tabs = [
+      {
+        id: 1,
+        title: 'Résumé guide',
+        url: 'https://one.test/',
+        groupTitle: '',
+      },
+      {
+        id: 2,
+        title: 'Guide',
+        url: 'https://resume.test/',
+        groupTitle: 'Résumé',
+      },
+      {
+        id: 3,
+        title: 'Résumé guide',
+        url: 'https://three.test/',
+        groupTitle: 'ΟΣ',
+      },
+      { id: 4, title: 'R e s u m e', url: '', groupTitle: 'Résumé' },
+    ]
+    for (const showUrl of [true, false]) {
+      for (const groups of [true, false]) {
+        const search = new SearchStore({
+          windowStore: { tabs },
+          userStore: { showUrl, searchHistory: false },
+          tabGroupStore: { hasTabGroupsApi: () => groups },
+        } as any)
+        for (const query of [
+          '  ',
+          'résumé',
+          ' RESUME ',
+          'ος',
+          'rsme',
+          'one.test',
+          'missing',
+        ]) {
+          search.query = query
+          const reference = adaptiveMatchSorter(
+            search.tabSearchDocuments,
+            query,
+            {
+              keys: search.tabSearchKeys,
+            },
+          )
+          expect(search.inputMatchMode).toBe(reference.mode)
+          expect(search.inputMatchedTabs.map((tab) => tab.id)).toEqual(
+            reference.items.map(({ tab }) => tab.id),
+          )
+        }
+      }
+    }
+  })
+
+  it('updates the same live query when tab metadata, preferences or history change', () => {
+    const tab = observable({ id: 1, title: 'a-b-c', url: '', groupTitle: '' })
+    const settings = observable({
+      showUrl: true,
+      searchHistory: true,
+      showSearchResultMenu: true,
+    })
+    const search = new SearchStore({
+      windowStore: { tabs: [tab] },
+      userStore: settings,
+      tabGroupStore: { hasTabGroupsApi: () => true },
+    } as any)
+    search.query = 'abc'
+    const observe = jest.fn()
+    const stop = autorun(() =>
+      observe(
+        search.inputMatchMode,
+        search.inputMatchedTabs.map((t) => t.id),
+      ),
+    )
+    try {
+      expect(observe).toHaveBeenLastCalledWith('fuzzy', [1])
+      runInAction(() => {
+        search.historyTabs = [{ id: 'h', title: 'abc' }]
+      })
+      expect(observe).toHaveBeenLastCalledWith('contiguous', [])
+      runInAction(() => {
+        tab.url = 'https://abc.test/'
+      })
+      expect(observe).toHaveBeenLastCalledWith('contiguous', [1])
+      runInAction(() => {
+        settings.showUrl = false
+      })
+      expect(observe).toHaveBeenLastCalledWith('contiguous', [])
+      runInAction(() => {
+        tab.groupTitle = 'ABC'
+      })
+      expect(observe).toHaveBeenLastCalledWith('contiguous', [1])
+      runInAction(() => {
+        tab.groupTitle = ''
+        settings.searchHistory = false
+      })
+      expect(observe).toHaveBeenLastCalledWith('fuzzy', [1])
+      runInAction(() => {
+        tab.title = 'abc'
+      })
+      expect(observe).toHaveBeenLastCalledWith('contiguous', [1])
+    } finally {
+      stop()
     }
   })
 

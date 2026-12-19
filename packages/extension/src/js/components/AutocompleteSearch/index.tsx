@@ -8,11 +8,12 @@ import React, {
 } from 'react'
 import { isSafari } from 'libs/browserCapabilities'
 import { safariState } from 'safari/state'
+import { computed } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import { useStore, useTabHeight } from 'components/hooks/useStore'
 import { useSearchInputRef } from 'components/hooks/useSearchInputRef'
 import { contextMenuHandlers } from 'components/hooks/useActionMenu'
-import { useOptions } from 'components/hooks/useOptions'
+import { useOptions, type SearchOptions } from 'components/hooks/useOptions'
 import TabOption from './TabOption'
 import TabMenu from 'components/Tab/TabMenu'
 import { getDuplicateDescription } from 'components/Tab/duplicateDescription'
@@ -182,59 +183,36 @@ const getFilterOptions = (
   unnamedGroupTitle: string,
 ) => {
   if (isCommand) {
-    return (options, state) => {
+    return ({ commands }: SearchOptions, state: { inputValue: string }) => {
       groupedSectionTabIdsRef.current = new Set()
       searchMatchModeRef.current = 'fuzzy'
-      return commandFilter(options, state)
+      return commandFilter(commands, state)
     }
   }
-  return (options, { inputValue }) => {
-    groupedSectionTabIdsRef.current = new Set()
-    const tabs = hasStaleWindowSnapshot
-      ? []
-      : options.filter((option) => !isHistoryItem(option))
-    const history = options.filter(isHistoryItem)
+  // Combobox focus and scroll updates can render the same query repeatedly.
+  // Track the current rows and their group metadata together.
+  const sections = computed(() =>
+    buildGroupedTabSections(
+      hasStaleWindowSnapshot ? [] : searchStore.inputMatchedTabs,
+      tabGroupStore,
+      unnamedGroupTitle,
+      1,
+    ),
+  )
+  return (
+    { history }: SearchOptions,
+    { inputValue }: { inputValue: string },
+  ) => {
     const trimmedValue = inputValue.trim()
-    if (!trimmedValue) {
-      searchMatchModeRef.current = 'none'
-      const { items: groupedTabs, sectionTabIds } = buildGroupedTabSections(
-        tabs,
-        tabGroupStore,
-        unnamedGroupTitle,
-        1,
-      )
-      groupedSectionTabIdsRef.current = sectionTabIds
-      if (history.length) {
-        return [
-          ...groupedTabs,
-          {
-            isDivider: true,
-            dividerType: 'history',
-            title: 'History',
-          },
-          ...history,
-        ]
-      }
-      return groupedTabs
-    }
     const searchMatchMode = hasStaleWindowSnapshot
       ? getSearchMatchMode(history, trimmedValue, {
           keys: searchStore.tabSearchKeys,
         })
       : searchStore.getMatchModeForQuery(trimmedValue)
     searchMatchModeRef.current = searchMatchMode
-    // match-sorter's default rank/key/value ordering is the same ordering the
-    // dropdown used previously. Share this work with the debounced workspace.
-    const matchedTabs = hasStaleWindowSnapshot
-      ? []
-      : searchStore.inputMatchedTabs
-    const { items: groupedTabs, sectionTabIds } = buildGroupedTabSections(
-      matchedTabs,
-      tabGroupStore,
-      unnamedGroupTitle,
-      1,
-    )
+    const { items: groupedTabs, sectionTabIds } = sections.get()
     groupedSectionTabIdsRef.current = sectionTabIds
+    if (!history.length) return groupedTabs
     const matchedHistory = matchItemsInMode(
       history,
       trimmedValue,
@@ -694,12 +672,9 @@ const AutocompleteSearch = observer((props: Props) => {
     ],
   )
 
-  const filteredOptions = useMemo(() => {
-    if (!resultMenuEnabled) {
-      return []
-    }
-    return filterOptions(options, { inputValue: query })
-  }, [options, query, filterOptions, resultMenuEnabled])
+  const filteredOptions = resultMenuEnabled
+    ? filterOptions(options, { inputValue: query })
+    : []
 
   const itemCount = filteredOptions.length
   const borderWidth = theme.mode === 'dark' ? 1 : 0
