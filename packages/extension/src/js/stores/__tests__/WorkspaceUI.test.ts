@@ -2,7 +2,7 @@ import { autorun, runInAction } from 'mobx'
 import { createDemoWindow, createSampleTab } from 'demo/fixtures'
 import Store from 'stores'
 import Window from 'stores/Window'
-import type Tab from 'stores/Tab'
+import Tab from 'stores/Tab'
 
 function setup() {
   const store = new Store()
@@ -17,6 +17,44 @@ function setup() {
   store.windowStore.windows = [source, destination]
   return { store, source, destination, items }
 }
+
+it('reuses unchanged fingerprints while keeping duplicate counts current', () => {
+  const fingerprint = jest.spyOn(Tab.prototype, 'fingerPrint', 'get')
+  const { store, source } = setup()
+  const first = source.getTabById(11)
+  const second = source.getTabById(12)
+  const url = 'https://example.com/page'
+  runInAction(() => {
+    first.url = url
+    second.url = url + '#overview'
+  })
+  const counts: number[] = []
+  const stop = autorun(() => {
+    counts.push(first.duplicatedTabCount)
+  })
+  try {
+    fingerprint.mockClear()
+    runInAction(() => {
+      second.url = url
+    })
+    expect(fingerprint).toHaveBeenCalledTimes(1)
+    expect(counts).toEqual([1, 2])
+
+    runInAction(() => {
+      second.url = url + '#details'
+    })
+    runInAction(() => {
+      store.userStore.ignoreHash = true
+    })
+    runInAction(() => {
+      second.incognito = true
+    })
+    expect(counts).toEqual([1, 2, 1, 2, 1])
+  } finally {
+    stop()
+    fingerprint.mockRestore()
+  }
+})
 
 it('retains the selected tab label between native detach and attach', () => {
   const { store, source, items } = setup()
