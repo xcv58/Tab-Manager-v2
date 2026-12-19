@@ -145,6 +145,12 @@ const renderAutocompleteSearch = ({
   const setSearchEl = jest.fn()
   const openPalette = jest.fn()
   const focusStore = { focus: jest.fn(), defocus: jest.fn() }
+  // The real store retains its identity when focus moves within the menu.
+  const tabGroupStore = {
+    hasTabGroupsApi: () => !!group,
+    isNoGroupId: (id: number) => id === -1,
+    getTabGroup: (id: number) => (id === group?.id ? group : undefined),
+  }
   const actionStore = observable({
     paletteOpen: false,
     menu: null,
@@ -210,11 +216,7 @@ const renderAutocompleteSearch = ({
         hideTooltip: jest.fn(),
         openTooltip: jest.fn(),
       },
-      tabGroupStore: {
-        hasTabGroupsApi: () => !!group,
-        isNoGroupId: (id: number) => id === -1,
-        getTabGroup: (id: number) => (id === group?.id ? group : undefined),
-      },
+      tabGroupStore,
     }))
 
     mockUseOptions.mockImplementation(() => ({
@@ -310,6 +312,60 @@ describe('AutocompleteSearch', () => {
     })
     expect(result).not.toHaveAttribute('aria-description')
   })
+
+  it.each([
+    { view: 'manager', open: undefined, confirmed: false },
+    { view: 'manager', open: undefined, confirmed: true },
+    { view: 'popup', open: true, confirmed: false },
+    { view: 'popup', open: true, confirmed: true },
+  ])(
+    'activates the first enabled result after refocusing during a Safari close in the $view (confirmed before Enter: $confirmed)',
+    ({ open, confirmed }) => {
+      const safari = jest.replaceProperty(browserCapabilities, 'isSafari', true)
+      const closing = new Tab(
+        { id: 2, title: 'Beta tab', url: 'https://beta.example.com' },
+        {
+          userStore: { ignoreHash: false },
+          windowStore: { tabFingerprintMap: {} },
+        } as any,
+        null,
+      )
+      const first = defaultOptions[0]
+      const next = {
+        ...defaultOptions[1],
+        id: 3,
+        title: 'Gamma tab',
+        activate: jest.fn(),
+      }
+      const options = observable.array([first, closing, next], { deep: false })
+      try {
+        renderAutocompleteSearch({ open, options })
+        const input = screen.getByRole('combobox')
+        act(() => input.focus())
+        act(() => screen.getByTestId('search-tab-row-2').focus())
+        const result = screen.getAllByRole('option')[1]
+        expect(result).toHaveAttribute('aria-selected', 'true')
+
+        // Safari disables the row while waiting for the browser's removal event.
+        act(() => safariState.startRemovingTabs([closing.id]))
+        expect(result).toHaveAttribute('aria-disabled', 'true')
+        act(() => input.focus())
+        if (confirmed) {
+          act(() => {
+            runInAction(() => options.remove(closing))
+            safariState.finishRemovingTabs([closing.id])
+          })
+        }
+
+        fireEvent.keyDown(input, { key: 'Enter' })
+        expect(next.activate).not.toHaveBeenCalled()
+        expect(first.activate).toHaveBeenCalledTimes(1)
+      } finally {
+        if (!confirmed) act(() => safariState.finishRemovingTabs([closing.id]))
+        safari.restore()
+      }
+    },
+  )
 
   it('updates group headers on rename and ungroup without a new query', () => {
     const group = observable({ id: 7, title: 'Research' })
