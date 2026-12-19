@@ -371,6 +371,45 @@ describe('AutocompleteSearch', () => {
     },
   )
 
+  it('restores the only search result when Safari rejects a pending close', () => {
+    const safari = jest.replaceProperty(browserCapabilities, 'isSafari', true)
+    const tab = new Tab(
+      { id: 1, title: 'Alpha tab', url: 'https://alpha.example.com' },
+      {
+        userStore: { ignoreHash: false },
+        windowStore: { tabFingerprintMap: {} },
+      } as any,
+      null,
+    )
+    tab.activate = jest.fn()
+    try {
+      renderAutocompleteSearch({
+        initialQuery: 'Alpha',
+        options: [tab, defaultOptions[1]],
+      })
+      const input = screen.getByRole('combobox')
+      act(() => input.focus())
+      const result = screen.getByRole('option')
+      act(() => screen.getByTestId('search-tab-row-1').focus())
+      act(() => safariState.startRemovingTabs([tab.id]))
+      act(() => input.focus())
+      expect(input).not.toHaveAttribute('aria-activedescendant')
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(tab.activate).not.toHaveBeenCalled()
+
+      // The browser rejected the close. The same row is available again.
+      act(() => safariState.finishRemovingTabs([tab.id]))
+      expect(result).toHaveAttribute('aria-selected', 'true')
+      expect(input).toHaveAttribute('aria-activedescendant', result.id)
+      fireEvent.keyDown(input, { key: 'Enter' })
+      expect(tab.activate).toHaveBeenCalledTimes(1)
+    } finally {
+      if (safariState.removingTabIDs.has(tab.id))
+        act(() => safariState.finishRemovingTabs([tab.id]))
+      safari.restore()
+    }
+  })
+
   it('updates group headers on rename and ungroup without a new query', () => {
     const group = observable({ id: 7, title: 'Research' })
     const tab = observable({ ...defaultOptions[0], groupId: group.id })

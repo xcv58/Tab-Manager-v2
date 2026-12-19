@@ -294,6 +294,29 @@ describe('WindowStore layout policy', () => {
       }
     })
 
+    it('keeps keyboard Relayout in the foreground window after a background transfer needs repair', async () => {
+      const store = workspace()
+      store.store.focusStore = new FocusStore(store.store)
+      store.windows.push(new Window(snapshot(4, [41]), store.store))
+      await store.onFocusChanged(4)
+      store.onDetached(11, { oldWindowId: 1, oldPosition: 0 })
+      store.onActivated({ windowId: 1, tabId: 12 })
+
+      // The tab has moved again by the time the attachment lookup resolves.
+      const destination = snapshot(2, [21, 11])
+      ;(browser.tabs.get as jest.Mock).mockResolvedValueOnce(
+        destination.tabs[1],
+      )
+      get.mockResolvedValueOnce({ ...destination, focused: false })
+      await store.onAttached(11, { newWindowId: 2, newPosition: 0 })
+      store.repackLayoutAndRevealActiveTab('keyboard')
+
+      expect(store.store.focusStore.focusedTabId).toBe(41)
+      expect(store.windows[0].getTabById(12).active).toBe(true)
+      expect(get).toHaveBeenCalledWith(2, { populate: true })
+      expect(getAll).not.toHaveBeenCalled()
+    })
+
     it('restores the actual focused window after a drop following background activation', async () => {
       const store = workspace()
       await store.onFocusChanged(1)
@@ -354,18 +377,35 @@ describe('WindowStore layout policy', () => {
       expect(focus.focusedItem).toBeNull()
     })
 
-    it('preserves a newer normal window focus event during a full Sync', async () => {
+    it.each([false, true])(
+      'preserves newer window focus during Sync (background tab activation: %s)',
+      async (activateBackground) => {
+        const store = workspace()
+        store.store.focusStore = new FocusStore(store.store)
+        const earlier = { ...snapshot(1, [11, 12]), focused: true }
+        getAll.mockResolvedValueOnce([earlier, snapshot(2, [21])])
+        ;(browser.windows.getCurrent as jest.Mock).mockResolvedValueOnce(
+          earlier,
+        )
+        const sync = store.syncAllWindows({ revealActiveTab: true })
+        await store.onFocusChanged(2)
+        if (activateBackground) store.onActivated({ windowId: 1, tabId: 12 })
+        await sync
+
+        expect(store.lastFocusedWindowId).toBe(2)
+        expect(store.store.focusStore.focusedTabId).toBe(21)
+        expect(store.windows[0].getTabById(12).active).toBe(activateBackground)
+        expect(get).not.toHaveBeenCalled()
+        expect(getAll).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it('falls back to tab activation after the last focused window closes', async () => {
       const store = workspace()
-      store.store.focusStore = new FocusStore(store.store)
-      const earlier = { ...snapshot(1, [11, 12]), focused: true }
-      getAll.mockResolvedValueOnce([earlier, snapshot(2, [21])])
-      ;(browser.windows.getCurrent as jest.Mock).mockResolvedValueOnce(earlier)
-      const sync = store.syncAllWindows({ revealActiveTab: true })
       await store.onFocusChanged(2)
-      await sync
-      expect(store.store.focusStore.focusedTabId).toBe(21)
-      expect(store.lastFocusedWindowId).toBe(2)
-      expect(get).not.toHaveBeenCalled()
+      store.onRemoved(21, { windowId: 2, isWindowClosing: true })
+      store.onActivated({ windowId: 1, tabId: 12 })
+      expect(store.lastFocusedWindowId).toBe(1)
     })
 
     it('preserves a pending eligible lookup when the manager popup gains focus', async () => {

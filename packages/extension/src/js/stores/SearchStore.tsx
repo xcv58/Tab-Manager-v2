@@ -1,6 +1,6 @@
 import { getTabLabel } from 'libs/windowLabel'
 import { MutableRefObject } from 'react'
-import { makeAutoObservable, observable } from 'mobx'
+import { computed, makeAutoObservable, observable } from 'mobx'
 import {
   browser,
   getManagerSearchContext,
@@ -172,13 +172,31 @@ export default class SearchStore {
 
   get tabSearchDocuments(): TabSearchDocument[] {
     const includeUrl = this.store.userStore.showUrl
-    const includeGroupTitle = !!this.store.tabGroupStore?.hasTabGroupsApi?.()
+    const { tabGroupStore } = this.store
+    const includeGroupTitle = tabGroupStore?.hasTabGroupsApi?.()
+
+    // Each tab still tracks its membership. Share one computed title per
+    // referenced group so replacing its color or collapse state skips matching.
+    const titles = new Map<number, string>()
+    const groupTitle = (tab: Tab) => {
+      if (!includeGroupTitle) return ''
+      const id = tab.groupId
+      if (id == null) return tab.groupTitle || ''
+      if (tabGroupStore.isNoGroupId(id)) return ''
+      const known = titles.get(id)
+      if (known !== undefined) return known
+      const title = computed(
+        () => tabGroupStore.getTabGroup(id)?.title || '',
+      ).get()
+      titles.set(id, title)
+      return title
+    }
 
     return this.store.windowStore.tabs.map((tab) => ({
       tab,
       title: getTabLabel(tab) || '',
       url: includeUrl ? tab.url || '' : '',
-      groupTitle: includeGroupTitle ? tab.groupTitle || '' : '',
+      groupTitle: groupTitle(tab),
     }))
   }
 
