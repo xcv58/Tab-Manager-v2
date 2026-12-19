@@ -3,6 +3,7 @@
   "version": "3.4.0",
   "description": "Find, organize, and clean up tabs across browser windows",
   "private": true,
+  "license": "SEE LICENSE IN ../../LICENSE",
   "scripts": {
     "analyze": "NODE_ENV=production node utils/analyze.js",
     "build": "run-p build:chrome build:firefox",

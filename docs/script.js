@@ -73,8 +73,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Too many tabs, handled.': '标签页再多，也能理清。',
       'See every tab across every window in one searchable workspace.':
         '在一个可搜索的工作区里查看所有窗口中的标签页。',
-      'Free and open source. Your tab data stays in your browser.':
-        '免费开源。标签页数据留在你的浏览器中。',
+      'Free to use. Your tab data stays in your browser.':
+        '免费使用。标签页数据留在你的浏览器中。',
       'Get Tab Manager v2 for Chrome': '获取 Chrome 版 Tab Manager v2',
       'Get Tab Manager v2 for Firefox': '获取 Firefox 版 Tab Manager v2',
       'Get Tab Manager v2 for Edge': '获取 Edge 版 Tab Manager v2',
@@ -272,8 +272,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Too many tabs, handled.': '分頁再多，也能理清。',
       'See every tab across every window in one searchable workspace.':
         '在一個可搜尋的工作區裡查看所有視窗中的分頁。',
-      'Free and open source. Your tab data stays in your browser.':
-        '免費開源。分頁資料留在你的瀏覽器中。',
+      'Free to use. Your tab data stays in your browser.':
+        '免費使用。分頁資料留在你的瀏覽器中。',
       'Get Tab Manager v2 for Chrome': '取得 Chrome 版 Tab Manager v2',
       'Get Tab Manager v2 for Firefox': '取得 Firefox 版 Tab Manager v2',
       'Get Tab Manager v2 for Edge': '取得 Edge 版 Tab Manager v2',

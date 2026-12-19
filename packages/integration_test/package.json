@@ -1,5 +1,6 @@
 {
   "name": "integration-test",
+  "license": "SEE LICENSE IN ../../LICENSE",
   "version": "0.0.1",
   "description": "Integration test via Playwright",
   "scripts": {

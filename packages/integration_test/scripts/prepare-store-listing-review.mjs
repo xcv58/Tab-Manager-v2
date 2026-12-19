@@ -169,8 +169,8 @@ for (const [source, target, expectedHash] of [
 const descriptionFor = (store) => {
   if (store !== 'firefox') return copy.description
   return copy.description.replace(
-    '\n\nFree and open source.',
-    `${copy.firefoxAddition}\n\nFree and open source.`,
+    '\n\nFree to use.',
+    `${copy.firefoxAddition}\n\nFree to use.`,
   )
 }
 const captureSets = Object.fromEntries(

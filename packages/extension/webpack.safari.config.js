@@ -62,6 +62,8 @@ module.exports = () => {
       new CopyWebpackPlugin({
         patterns: [
           localeAssets(__dirname),
+          { from: '../../LICENSE', to: 'LICENSE.txt' },
+          { from: '../../NOTICE', to: 'NOTICE.txt' },
           { from: 'src/img/*.png', to: '[name][ext]' },
           {
             from: '../safari-native/WebExtension/read-icon.js',
