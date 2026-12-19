@@ -1448,8 +1448,7 @@ export default class WindowsStore {
           ?.tabs.filter((tab) => isWindowClosing || tab.id === id) || []
       : []
     const affectedFocus =
-      removedNow.length &&
-      this.store._isItemAffectedByTabs(focusStore.focusedItem, removedNow)
+      removedNow.length && this.store._isFocusedItemAffectedByTabs(removedNow)
     const pending = isSafari
       ? safariState.removingTabIDs
       : tabStore.closingTabIds
