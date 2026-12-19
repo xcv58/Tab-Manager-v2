@@ -22,7 +22,8 @@ export default class Window extends Focusable {
     super(store)
 
     makeObservable(this, {
-      tabs: observable,
+      tabs: observable.shallow,
+      setActiveTab: action,
       showTabs: observable,
       type: observable,
       incognito: observable,
@@ -70,7 +71,19 @@ export default class Window extends Focusable {
 
   tabs: Tab[] = []
 
+  private activeTabId?: number
+
+  setActiveTab = (id?: number) => {
+    this.tabRevision++
+    const previous = this.tabMap.get(this.activeTabId)
+    if (previous && previous.id !== id) previous.active = false
+    const next = this.tabMap.get(id)
+    if (next) next.active = true
+    this.activeTabId = next?.id
+  }
+
   replaceTabs = (tabs: Tab[]) => {
+    this.activeTabId = tabs.find((tab) => tab.active)?.id
     this.tabs = tabs
     this.tabMap.replace(tabs.map((tab) => [tab.id, tab]))
   }
@@ -100,8 +113,13 @@ export default class Window extends Focusable {
       nextTabs.length !== this.tabs.length ||
       nextTabs.some((tab, index) => tab !== this.tabs[index])
     ) {
-      this.tabOrderRevision++
+      this.tabRevision++
       this.replaceTabs(nextTabs)
+    } else {
+      // A populated read can change the active tab without changing order.
+      const activeId = nextTabs.find((tab) => tab.active)?.id
+      if (activeId !== this.activeTabId) this.tabRevision++
+      this.activeTabId = activeId
     }
     this.pruneGroupRows()
   }
@@ -277,12 +295,13 @@ export default class Window extends Focusable {
     if (index < 0 || (!isSafari && index > this.tabs.length + 1)) {
       throw new Error(`[Window-Store.add] get invalid index: "${index}"!`)
     }
-    this.tabOrderRevision++
+    this.tabRevision++
     this.insertTab(tab)
   }
 
   private insertTab(tab: Tab) {
     this.tabMap.set(tab.id, tab)
+    if (tab.active) this.setActiveTab(tab.id)
     if (isSafari) {
       insertTabAtNativeIndex(this.tabs, tab)
       return
@@ -309,7 +328,7 @@ export default class Window extends Focusable {
   removeTabs = (ids: Set<number>) => {
     if (!ids.size) return false
     // Invalidate pending attaches even if this tab hasn't been inserted yet.
-    this.tabOrderRevision++
+    this.tabRevision++
     // Skip the scan when the browser confirms an optimistic close.
     if (ids.size === 1) {
       const [id] = ids
@@ -322,6 +341,7 @@ export default class Window extends Focusable {
       const tab = this.tabs[index]
       if (ids.delete(tab.id)) {
         this.tabMap.delete(tab.id)
+        if (tab.id === this.activeTabId) this.activeTabId = undefined
         continue
       }
       // Retain gaps in Safari snapshots that omit inaccessible tabs.
@@ -359,7 +379,7 @@ export default class Window extends Focusable {
   select = this.toggleSelectAll
 
   onMoved = (tabId: number, moveInfo) => {
-    this.tabOrderRevision++
+    this.tabRevision++
     const { fromIndex, toIndex } = moveInfo
     const fromTab = this.getTab(fromIndex)
     if (!fromTab || fromTab.id !== tabId) {
@@ -391,7 +411,7 @@ export default class Window extends Focusable {
       this.removeTabs(new Set([tabId]))
       return
     }
-    this.tabOrderRevision++
+    this.tabRevision++
     const { oldPosition } = detachInfo
     const position =
       this.getTab(oldPosition)?.id === tabId
@@ -400,25 +420,26 @@ export default class Window extends Focusable {
     if (position === -1) return
     this.tabs.splice(position, 1)
     this.tabMap.delete(tabId)
+    if (tabId === this.activeTabId) this.activeTabId = undefined
     this.reindexTabs(position)
     this.pruneGroupRows()
   }
 
-  private tabOrderRevision = 0
+  private tabRevision = 0
 
   onAttached = async (
     tabId: number,
     { newPosition }: { newPosition: number },
   ) => {
-    const revision = ++this.tabOrderRevision
+    const revision = ++this.tabRevision
     const existing = this.getTabById(tabId)
     if (existing) return existing.index === newPosition
 
     const tabInfo = await browser.tabs.get(tabId).catch((): null => null)
-    // Each browser event reports an index in the list produced by earlier events.
-    // If a later event used a list still missing this tab, rebuild its order.
+    // A later move can invalidate the index, and a later activation can
+    // invalidate the active flag even if the attached tab did not move.
     if (
-      revision !== this.tabOrderRevision ||
+      revision !== this.tabRevision ||
       !tabInfo ||
       tabInfo.windowId !== this.id ||
       tabInfo.index !== newPosition

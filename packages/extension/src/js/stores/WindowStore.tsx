@@ -33,6 +33,7 @@ import {
 } from 'libs/windowRecency'
 import Window from 'stores/Window'
 import WindowSnapshotChanges from './WindowSnapshotChanges'
+import WindowRefresh from './WindowRefresh'
 import Tab, { getTabFingerprint } from 'stores/Tab'
 import Store from 'stores'
 import debounce from 'lodash.debounce'
@@ -159,7 +160,7 @@ export default class WindowsStore {
   store: Store
 
   constructor(store: Store) {
-    makeAutoObservable(this)
+    makeAutoObservable(this, { updateAllWindows: false })
 
     this.store = store
   }
@@ -170,7 +171,6 @@ export default class WindowsStore {
     }
     browser.windows.onCreated.addListener(this.onWindowsCreated)
     browser.windows.onFocusChanged.addListener(this.onFocusChanged)
-    // browser.windows.onRemoved.addListener(this.updateAllWindows)
 
     browser.tabs.onActivated.addListener(this.onActivated)
     browser.tabs.onAttached.addListener(this.onAttached)
@@ -180,11 +180,7 @@ export default class WindowsStore {
     browser.tabs.onRemoved.addListener(this.onRemoved)
     browser.tabs.onUpdated.addListener(this.onUpdated)
 
-    // Move tabs related functions, use `updateAllWindows` to keep clean.
-
-    // This event may not be relevant for or supported by browsers other than Chrome.
-    // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/onReplaced
-    browser.tabs.onReplaced.addListener(this.updateAllWindows)
+    browser.tabs.onReplaced.addListener(this.onReplaced)
     this.windowListenersBound = true
     if (this.canLabelWindows) {
       browser.storage.session.onChanged.addListener(this.onWindowLabelsChanged)
@@ -219,7 +215,10 @@ export default class WindowsStore {
     browser.tabs.onMoved.removeListener(this.onMoved)
     browser.tabs.onRemoved.removeListener(this.onRemoved)
     browser.tabs.onUpdated.removeListener(this.onUpdated)
-    browser.tabs.onReplaced.removeListener(this.updateAllWindows)
+    browser.tabs.onReplaced.removeListener(this.onReplaced)
+    this.windowRefresh = undefined
+    this.acceptedFocusRequestId = ++this.focusRequestId
+    this.updateAllWindows.cancel()
     if (this.canLabelWindows) {
       browser.storage.session.onChanged.removeListener(
         this.onWindowLabelsChanged,
@@ -349,9 +348,21 @@ export default class WindowsStore {
 
   private pendingSnapshotChanges?: WindowSnapshotChanges
 
+  private pendingWindowRepair = false
+
   private pendingAttachWindows = new Set<number>()
 
   private tabSnapshotRevision = 0
+
+  private windowRefresh?: WindowRefresh
+
+  private focusRequestId = 0
+
+  // Only eligible focus events supersede pending lookups and snapshot reads.
+  private acceptedFocusRequestId = 0
+
+  // Tab activation also updates the UI, even in a background window.
+  private browserFocusedWindowId: number | null = null
 
   lifecycleListenersBound = false
 
@@ -1328,11 +1339,24 @@ export default class WindowsStore {
   }
 
   onWindowsCreated = async (win: Window) => {
+    this.windowRefresh?.changed(win.id, this.suspendTabEvents)
     log.debug('windows.onCreated:', { win })
     await this.getOrCreateWinById(win.id)
   }
 
+  onReplaced = (addedId: number, removedId: number) => {
+    this.tabSnapshotRevision++
+    if (this.suspendTabEvents) {
+      if (this.windowRefresh) this.windowRefresh.needsFullRead = true
+      return
+    }
+    const win = this.windows.find((win) => win.getTabById(removedId))
+    if (!win) return this.updateAllWindows()
+    return this.refreshWindow(win, addedId, removedId)
+  }
+
   onAttached = async (tabId: number, attachInfo) => {
+    this.windowRefresh?.changed(attachInfo.newWindowId, this.suspendTabEvents)
     this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
@@ -1353,12 +1377,10 @@ export default class WindowsStore {
         reason: 'window-change',
       })
     }
-    if (
-      !(await win.onAttached(tabId, attachInfo)) ||
-      !this.windows.includes(win)
-    ) {
-      return this.updateAllWindows()
-    }
+    const attached = await win.onAttached(tabId, attachInfo)
+    if (!this.windows.includes(win)) return this.updateAllWindows()
+    if (!attached) return this.refreshWindow(win, tabId)
+    this.windowRefresh?.changed(newWindowId, this.suspendTabEvents)
     this.reconcileAttachedTab(tabId, win)
     this.markLayoutDirtyIfNeeded('tab-browser-event', newWindowId)
   }
@@ -1407,6 +1429,7 @@ export default class WindowsStore {
   }
 
   onDetached = (tabId: number, detachInfo) => {
+    this.windowRefresh?.changed(detachInfo.oldWindowId, this.suspendTabEvents)
     this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
@@ -1432,7 +1455,11 @@ export default class WindowsStore {
       isWindowClosing,
     }: { windowId: number; isWindowClosing: boolean },
   ) => {
+    this.windowRefresh?.changed(windowId, this.suspendTabEvents)
     this.tabSnapshotRevision++
+    // Optimistic closes may have already removed the row from both sides
+    // of a pending move. The browser still confirms the ID is gone.
+    this.store.tabStore.selection.delete(id)
     if (this.suspendTabEvents) {
       return
     }
@@ -1458,7 +1485,6 @@ export default class WindowsStore {
           ...this.tabs.filter((tab) => pending.has(tab.id)),
         ])
       : null
-    this.store.tabStore.selection.delete(id)
     if (!isWindowClosing) {
       this.removeTabs([id], windowId)
       this.store.hiddenWindowStore.showWindow(windowId)
@@ -1480,6 +1506,7 @@ export default class WindowsStore {
 
   onUpdated = (tabId: number, changeInfo, newTab: Tab) => {
     if (newTab) {
+      this.windowRefresh?.changed(newTab.windowId, this.suspendTabEvents)
       this.pendingSnapshotChanges?.recordUpdated(
         newTab.windowId,
         tabId,
@@ -1506,13 +1533,18 @@ export default class WindowsStore {
       const previousWindowId = tab.windowId
       // Chrome and Firefox send the whole tab even for a title or mute change.
       // Its index can predate an optimistic removal. Structural events own order.
+      const wasActive = tab.active
+      const previousIcon = tab.favIconUrl
       Object.assign(
         tab,
         isSafari || newTab.index === tab.index
           ? newTab
           : { ...newTab, index: tab.index },
       )
-      tab.setUrlIcon()
+      if (tab.active !== wasActive)
+        win.setActiveTab(tab.active ? tabId : undefined)
+      if (tab.url !== previousUrl || tab.favIconUrl !== previousIcon)
+        void tab.setUrlIcon()
       if (previousGroupId !== tab.groupId) {
         tab.win.pruneGroupRows()
         this.reconcileFocusedModels()
@@ -1533,21 +1565,33 @@ export default class WindowsStore {
     }
   }
 
+  private setBrowserFocus = (windowId: number | null) => {
+    this.browserFocusedWindowId = windowId
+    this.lastFocusedWindowId = windowId
+  }
+
   onFocusChanged = async (windowId: number) => {
     log.debug('windows.onFocusChanged:', { windowId })
-    if (windowId <= 0) {
-      return
-    }
-    const win = await browser.windows.get(windowId, {
-      populate: true,
-    })
-    if (win && !isSelfPopup(win)) {
-      this.lastFocusedWindowId = windowId
+    if (windowId <= 0) return
+    const request = ++this.focusRequestId
+    // Only a popup can be the manager itself. A normal window does not
+    // require a populated browser read every time focus changes.
+    const known = this.windows.find((win) => win.id === windowId)
+    const win =
+      known?.type === 'normal'
+        ? known
+        : await browser.windows
+            .get(windowId, { populate: true })
+            .catch((): null => null)
+    if (request > this.acceptedFocusRequestId && win && !isSelfPopup(win)) {
+      this.acceptedFocusRequestId = request
+      this.setBrowserFocus(windowId)
       this.markWindowLastUsed(windowId, { markLayoutDirty: true })
     }
   }
 
   onCreated = (tab: chrome.tabs.Tab) => {
+    this.windowRefresh?.changed(tab.windowId, this.suspendTabEvents)
     this.pendingSnapshotChanges?.recordCreated(tab)
     if (this.suspendTabEvents) {
       return
@@ -1571,13 +1615,15 @@ export default class WindowsStore {
     } else {
       // A snapshot can already contain the tab before onCreated is delivered.
       if (win.getTabById(tab.id)) return
-      if (!isSafari && index > win.tabs.length) return this.updateAllWindows()
+      if (!isSafari && index > win.tabs.length)
+        return this.refreshWindow(win, tab.id)
       win.add(new Tab(tab, this.store, win))
       this.markLayoutDirtyIfNeeded('tab-browser-event', windowId)
     }
   }
 
   onActivated = (args: { tabId?: number; windowId?: number }) => {
+    this.windowRefresh?.changed(args.windowId, this.suspendTabEvents)
     if (args.tabId !== undefined && args.windowId !== undefined) {
       this.pendingSnapshotChanges?.activated.set(args.windowId, args.tabId)
     }
@@ -1594,18 +1640,11 @@ export default class WindowsStore {
     if (!win) {
       return
     }
-    win.tabs.forEach((tab) => {
-      if (tab.active && tab.id !== tabId) {
-        tab.active = false
-      }
-    })
-    const tab = win.tabs.find((x) => x.id === tabId)
-    if (tab) {
-      tab.active = true
-    }
+    win.setActiveTab(tabId)
   }
 
   onMoved = (tabId: number, moveInfo) => {
+    this.windowRefresh?.changed(moveInfo.windowId, this.suspendTabEvents)
     this.tabSnapshotRevision++
     if (this.suspendTabEvents) {
       return
@@ -1616,13 +1655,115 @@ export default class WindowsStore {
       return this.updateAllWindows()
     }
     const moveResult = win.onMoved(tabId, moveInfo)
-    if (!moveResult) {
-      return this.updateAllWindows()
-    }
+    if (!moveResult) return this.refreshWindow(win, tabId)
     this.markLayoutDirtyIfNeeded('tab-browser-event', moveInfo.windowId)
   }
 
-  suspend = () => {
+  // A single request owns all overlapping repairs. A newer full Sync takes
+  // precedence and invalidates the request before it can publish stale data.
+  private refreshWindow = (
+    win: Window,
+    expectedId: number,
+    removedId?: number,
+  ) => {
+    if (this.pendingSnapshotChanges) {
+      this.pendingWindowRepair = true
+      this.tabSnapshotRevision++
+      return
+    }
+    if (this.suspendTabEvents) {
+      if (this.windowRefresh) this.windowRefresh.needsFullRead = true
+      return
+    }
+    if (isSafari || !win.type || this.initialLoading)
+      return this.updateAllWindows()
+    const refresh = this.windowRefresh ?? new WindowRefresh([win.id])
+    this.windowRefresh = refresh
+    refresh.ids.add(win.id)
+    refresh.expected.add(expectedId)
+    if (removedId !== undefined) refresh.replaced.add(removedId)
+    refresh.revision++
+    refresh.promise ??= this.readChangedWindows(refresh)
+    return refresh.promise
+  }
+
+  private readChangedWindows = async (
+    refresh: WindowRefresh,
+    options?: LoadAllWindowsOptions,
+  ) => {
+    // Retry a racing read once. Under sustained changes fall back to the
+    // workspace reader, which already merges metadata events during Sync.
+    for (let attempt = 0; attempt < 2 && !refresh.needsFullRead; attempt++) {
+      const revision = refresh.revision
+      const focusRequest = this.acceptedFocusRequestId
+      const snapshots: chrome.windows.Window[] | null = await refresh
+        .read()
+        .catch((): null => null)
+      if (this.windowRefresh !== refresh) return
+      if (!snapshots || refresh.needsFullRead) break
+      if (refresh.revision !== revision) continue
+      const prepared = refresh.prepare(this.windows, snapshots)
+      if (!prepared) break
+      runInAction(() => {
+        this.windowRefresh = undefined
+        const selection = this.store.tabStore?.selection
+        for (const id of refresh.replaced) selection?.delete(id)
+        for (const { win, info } of prepared.updates) {
+          win.updateSnapshot(info, prepared.existing)
+          for (const tab of win.tabs) {
+            if (selection?.has(tab.id)) selection.set(tab.id, tab)
+          }
+        }
+        if (
+          options?.reason === 'drag-drop' &&
+          focusRequest === this.acceptedFocusRequestId
+        ) {
+          // Both participants may be in the background.
+          const focusedId =
+            snapshots.find((info) => info.focused)?.id ??
+            this.browserFocusedWindowId
+          if (
+            focusedId != null &&
+            this.windows.some((win) => win.id === focusedId)
+          )
+            this.setBrowserFocus(focusedId)
+        }
+        // Search visibility can change in any window. Defer only while the
+        // focused tab has no live owner between detach and attach.
+        const focusedId = this.store.focusStore?.focusedTabId
+        if (
+          focusedId == null ||
+          refresh.replaced.has(focusedId) ||
+          this.windows.some((win) => win.getTabById(focusedId))
+        ) {
+          this.reconcileFocusedModels()
+        }
+        this.markLayoutDirtyIfNeeded(
+          options?.reason === 'drag-drop'
+            ? 'drag-drop'
+            : 'window-browser-event',
+        )
+      })
+      return
+    }
+    if (this.windowRefresh !== refresh) return
+    this.windowRefresh = undefined
+    if (options) return this.getAllWindows(options)
+    return this.updateAllWindows()
+  }
+
+  suspend = (windowIds?: number[]) => {
+    // Group creation, overlapping reads and last-used ordering need global
+    // metadata. Ordinary drops already know both sides of the transfer.
+    this.windowRefresh =
+      windowIds?.length &&
+      !isSafari &&
+      !this.initialLoading &&
+      !this.windowRefresh &&
+      !this.pendingSnapshotChanges &&
+      !this.isLastUsedWindowOrderEnabled()
+        ? new WindowRefresh(windowIds)
+        : undefined
     this.batching = true
     this.suspendTabEvents = true
   }
@@ -1630,7 +1771,14 @@ export default class WindowsStore {
   resume = async (options?: LoadAllWindowsOptions) => {
     this.batching = false
     try {
-      await this.getAllWindows(options)
+      const refresh = this.windowRefresh
+      if (
+        refresh &&
+        options?.reason === 'drag-drop' &&
+        options.repackPolicy === 'never'
+      )
+        await this.readChangedWindows(refresh, options)
+      else await this.getAllWindows(options)
     } finally {
       this.suspendTabEvents = false
     }
@@ -1646,6 +1794,9 @@ export default class WindowsStore {
     }
     // A browser removal event can acknowledge an already updated list.
     if (set.size === targetCount) return
+    // Invalidate a populated read even before the browser acknowledges an
+    // optimistic removal. It may still contain the tabs we just closed.
+    if (this.windowRefresh) this.windowRefresh.revision++
     const result = this.clearWindow()
     if (!result.repacked) {
       this.markLayoutDirtyIfNeeded('tab-browser-event')
@@ -2334,10 +2485,13 @@ export default class WindowsStore {
   }
 
   loadAllWindows = async (options: LoadAllWindowsOptions = {}) => {
+    if (this.windowRefresh) this.pendingWindowRepair = true
+    this.windowRefresh = undefined
     if (!this.initialWindowLoadStarted) {
       this.initialWindowLoadStarted = true
     }
     const loadRequestId = (this.windowLoadRequestId += 1)
+    const focusRequest = this.acceptedFocusRequestId
     let snapshotRevision = this.tabSnapshotRevision
     this.pendingSnapshotChanges = new WindowSnapshotChanges()
     const { repackPolicy, reason, preserveWindowOrder = true } = options
@@ -2349,11 +2503,29 @@ export default class WindowsStore {
       reason,
       wasInitialLoading ? 'initial-load' : 'window-change',
     )
-    const readWindows = () => browser.windows.getAll({ populate: true })
+    // A repair deferred to this full read has no other request to fall back
+    // on. Retry it once, including when a newer Sync took over the repair.
+    let retriedRepair = false
+    const readWindows = () =>
+      browser.windows.getAll({ populate: true }).catch((error: unknown) => {
+        if (
+          loadRequestId !== this.windowLoadRequestId ||
+          !this.pendingWindowRepair ||
+          retriedRepair
+        )
+          throw error
+        retriedRepair = true
+        snapshotRevision = this.tabSnapshotRevision
+        this.pendingSnapshotChanges = new WindowSnapshotChanges()
+        return browser.windows.getAll({ populate: true })
+      })
     const reportReadFailure = (error: unknown): never => {
       if (loadRequestId === this.windowLoadRequestId)
         this.pendingSnapshotChanges = undefined
-      if (loadRequestId === this.windowLoadRequestId && this.initialLoading) {
+      if (
+        loadRequestId === this.windowLoadRequestId &&
+        (this.initialLoading || this.pendingWindowRepair)
+      ) {
         runInAction(() => {
           this.windowLoadState = 'failed'
         })
@@ -2397,6 +2569,7 @@ export default class WindowsStore {
       if (loadRequestId !== this.windowLoadRequestId) return
     }
     this.pendingSnapshotChanges = undefined
+    this.pendingWindowRepair = false
     const currentFocusedWindowId =
       currentWindow &&
       currentWindow.focused &&
@@ -2404,8 +2577,8 @@ export default class WindowsStore {
       typeof currentWindow.id === 'number'
         ? currentWindow.id
         : null
-    this.lastFocusedWindowId =
-      currentFocusedWindowId ?? storedLastFocusedWindowId
+    if (focusRequest === this.acceptedFocusRequestId)
+      this.setBrowserFocus(currentFocusedWindowId ?? storedLastFocusedWindowId)
     log.debug('lastFocusedWindowId:', this.lastFocusedWindowId)
     const previousWindowOrder = preserveWindowOrder
       ? new Map(this.windows.map((win, index) => [win.id, index]))

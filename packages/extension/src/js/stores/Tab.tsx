@@ -46,54 +46,29 @@ export default class Tab extends Focusable {
   constructor(tab, store: Store, win: Window) {
     super(store)
 
+    // The window's shallow ID map owns stable models. Track scalar changes
+    // independently so an activation cannot invalidate every title or group.
+    // A new duplicate map or match set need not change this row's values.
     makeObservable(this, {
-      win: observable.ref,
-      cookieStoreId: observable,
-      groupId: observable,
-      incognito: observable,
-      iconUrl: observable,
-      active: observable,
-      pinned: observable,
-      title: observable,
-      ...(isSafari ? { titleUnavailable: observable } : {}),
-      index: observable,
-      url: observable,
-      windowId: observable,
-      removing: observable,
-      activate: action,
-      select: action,
-      bulkSelect: action,
-      toggleHide: action,
-      toggleSelectAll: action,
-      reload: action,
-      focus: action,
-      hover: action,
-      unhover: action,
-      closeDuplicatedTab: action,
-      remove: action,
-      groupTab: action,
-      togglePin: action,
-      setUrlIcon: action,
-      isMatched: computed,
-      isVisible: computed,
-      domain: computed,
-      groupTitle: computed,
-      sameDomainTabs: computed,
       duplicatedTabCount: computed,
-      isDuplicated: computed,
-      isSelected: computed,
-      query: computed,
-      isHovered: observable,
-      isHiddenByCollapsedGroup: computed,
-      isHiddenByCollapsedTree: computed,
-      treeInfo: computed,
-      shouldHighlight: computed,
-      fingerPrint: computed,
-      closeOtherTabs: action,
-      closeWindow: action,
-      selectTabsInSameContainer: action,
-      openSameContainerTabs: action,
+      isMatched: computed,
+      win: observable.ref,
+      cookieStoreId: observable.ref,
+      groupId: observable.ref,
+      incognito: observable.ref,
+      iconUrl: observable.ref,
+      active: observable.ref,
+      pinned: observable.ref,
+      title: observable.ref,
+      ...(isSafari ? { titleUnavailable: observable.ref } : {}),
+      index: observable.ref,
+      url: observable.ref,
+      windowId: observable.ref,
+      removing: observable.ref,
+      isHovered: observable.ref,
+      remove: action,
       setHovered: action,
+      setUrlIcon: action,
     })
 
     this.store = store
@@ -234,7 +209,7 @@ export default class Tab extends Focusable {
   }
 
   get isDuplicated() {
-    return this.store.windowStore.tabFingerprintMap[this.fingerPrint] > 1
+    return this.duplicatedTabCount > 1
   }
 
   get duplicatedTabCount() {
@@ -312,14 +287,12 @@ export default class Tab extends Focusable {
 
   setUrlIcon = async () => {
     const { url, favIconUrl } = this
-    if (!url) {
-      return
-    }
-    const { host } = new window.URL(url)
+    if (!url) return
     if (url.startsWith(CHROME_PREFIX)) {
-      this.iconUrl = FAV_ICONS[host] || this.iconUrl
+      this.iconUrl = FAV_ICONS[new window.URL(url).host] || this.iconUrl
     } else if (url.startsWith(CHROME_EXTENSION_PREFIX) && browser.management) {
-      const { icons } = await browser.management.get(host)
+      const { icons } = await browser.management.get(new window.URL(url).host)
+      if (this.url !== url || this.favIconUrl !== favIconUrl) return
       this.iconUrl = ([...(icons || [])].pop() || {}).url || this.iconUrl
     } else {
       this.iconUrl = favIconUrl || this.iconUrl
