@@ -1,3 +1,5 @@
+import { autorun } from 'mobx'
+import FocusStore from 'stores/FocusStore'
 import WindowStore from 'stores/WindowStore'
 import Window from 'stores/Window'
 import WindowSnapshotChanges from 'stores/WindowSnapshotChanges'
@@ -183,7 +185,166 @@ describe('WindowStore layout policy', () => {
     const drop = { reason: 'drag-drop', repackPolicy: 'never' } as const
 
     beforeEach(() => {
-      get.mockClear()
+      get.mockReset().mockResolvedValue({ id: 1, tabs: [] })
+    })
+
+    it('clears closed selections when a suspended move fails after optimistic removal', async () => {
+      const store = workspace()
+      const selection = store.store.tabStore.selection
+      const [source, destination] = store.windows
+      selection.set(12, source.getTabById(12))
+      selection.set(21, destination.getTabById(21))
+      store.suspend([1, 2])
+      store.removeTabs([12])
+      store.onRemoved(12, { windowId: 1, isWindowClosing: false })
+      get
+        .mockResolvedValueOnce(snapshot(1, [11]))
+        .mockResolvedValueOnce(snapshot(2, [21]))
+      await store.resume(drop)
+      expect(Array.from(selection.keys())).toEqual([21])
+      expect(getAll).not.toHaveBeenCalled()
+    })
+
+    it('keeps a newer destination activation when a stale active attachment arrives', async () => {
+      const store = workspace()
+      const destination = snapshot(2, [21, 12])
+      ;(browser.tabs.get as jest.Mock).mockResolvedValueOnce({
+        ...destination.tabs[1],
+        active: true,
+      })
+      get.mockResolvedValueOnce(destination)
+      store.onDetached(12, { oldWindowId: 1, oldPosition: 1 })
+      const attach = store.onAttached(12, { newWindowId: 2, newPosition: 1 })
+      store.onActivated({ windowId: 2, tabId: 21 })
+      await attach
+      expect(store.windows[1].tabs.map((tab) => [tab.id, tab.active])).toEqual([
+        [21, true],
+        [12, false],
+      ])
+      expect(getAll).not.toHaveBeenCalled()
+    })
+
+    it('preserves keyboard focus during a transfer when another window finishes a repair', async () => {
+      const store = workspace()
+      const focus = new FocusStore(store.store)
+      store.store.focusStore = focus
+      focus.focus(store.windows[0].getTabById(12), {
+        origin: 'keyboard',
+        moveDomFocus: false,
+      })
+      get.mockResolvedValueOnce(snapshot(3, [31], true))
+      const pending = store.onMoved(31, {
+        windowId: 3,
+        fromIndex: 8,
+        toIndex: 0,
+      })
+      store.onDetached(12, { oldWindowId: 1, oldPosition: 1 })
+      await pending
+      ;(browser.tabs.get as jest.Mock).mockResolvedValueOnce(
+        snapshot(2, [21, 12]).tabs[1],
+      )
+      await store.onAttached(12, { newWindowId: 2, newPosition: 1 })
+      expect(focus.focusedTabId).toBe(12)
+      expect(focus.focusedItem).toBe(store.windows[1].getTabById(12))
+      expect(focus.focusedItem.focusOrigin).toBe('keyboard')
+    })
+
+    it('recovers a replacement covered by a failed foreground read', async () => {
+      const store = workspace()
+      store.store.tabStore.selection.set(12, store.windows[0].getTabById(12))
+      getAll
+        .mockRejectedValueOnce(new Error('temporary read failure'))
+        .mockResolvedValueOnce([
+          snapshot(1, [11, 13]),
+          snapshot(2, [21]),
+          snapshot(3, [31], true),
+        ])
+      const pending =
+        store.refreshAndFlushLayoutForForeground('visibility-visible')
+      store.onReplaced(13, 12)
+      await pending
+      expect(getAll).toHaveBeenCalledTimes(2)
+      expect(store.windows[0].tabs.map((tab) => tab.id)).toEqual([11, 13])
+      expect(store.store.tabStore.selection.has(12)).toBe(false)
+      expect(store.windowLoadState).toBe('ready')
+    })
+
+    it('does not notify duplicate observers when an unrelated URL changes', () => {
+      const store = workspace()
+      const watched = store.windows[0].getTabById(11)
+      const navigate = (url: string) =>
+        store.onUpdated(21, { url }, {
+          ...snapshot(2, [21]).tabs[0],
+          url,
+        } as any)
+      navigate('https://first.example/')
+      const render = jest.fn()
+      const dispose = autorun(() =>
+        render(watched.isDuplicated, watched.duplicatedTabCount),
+      )
+      try {
+        expect(render).toHaveBeenLastCalledWith(true, 2)
+        navigate('https://second.example/')
+        expect(render).toHaveBeenCalledTimes(1)
+        navigate('about:blank')
+        expect(render).toHaveBeenLastCalledWith(true, 3)
+      } finally {
+        dispose()
+      }
+    })
+
+    it('restores the actual focused window after a drop following background activation', async () => {
+      const store = workspace()
+      await store.onFocusChanged(1)
+      store.onActivated({ windowId: 2, tabId: 21 })
+      store.suspend([1, 2])
+      get
+        .mockResolvedValueOnce({ ...snapshot(1, [11]), focused: true })
+        .mockResolvedValueOnce({ ...snapshot(2, [21, 12]), focused: false })
+      await store.resume(drop)
+      expect(store.lastFocusedWindowId).toBe(1)
+      expect(getAll).not.toHaveBeenCalled()
+    })
+
+    it('keeps the last eligible popup focus when no window gains focus during lookup', async () => {
+      const store = workspace()
+      await store.onFocusChanged(1)
+      get.mockResolvedValueOnce({ ...snapshot(4, [41]), type: 'popup' })
+      const pending = store.onFocusChanged(4)
+      await store.onFocusChanged(-1)
+      await pending
+      expect(store.lastFocusedWindowId).toBe(4)
+    })
+
+    it('does not overwrite a newer focus event with a delayed drop snapshot', async () => {
+      const store = workspace()
+      store.suspend([1, 2])
+      get
+        .mockResolvedValueOnce({ ...snapshot(1, [11]), focused: true })
+        .mockResolvedValueOnce({ ...snapshot(2, [21, 12]), focused: false })
+      const pending = store.resume(drop)
+      await store.onFocusChanged(2)
+      await pending
+      expect(store.lastFocusedWindowId).toBe(2)
+    })
+
+    it('ignores a late popup reply after another real window gains focus', async () => {
+      const store = workspace()
+      get.mockResolvedValueOnce({ ...snapshot(4, [41]), type: 'popup' })
+      const pending = store.onFocusChanged(4)
+      await store.onFocusChanged(2)
+      await pending
+      expect(store.lastFocusedWindowId).toBe(2)
+    })
+
+    it('stops after one failed recovery read and reports the stale snapshot', async () => {
+      const store = workspace()
+      getAll.mockRejectedValue(new Error('offline'))
+      const pending = store.loadAllWindows()
+      store.onReplaced(13, 12)
+      await expect(pending).rejects.toThrow('offline')
+      expect(store.hasStaleWindowSnapshot).toBe(true)
+      expect(getAll).toHaveBeenCalledTimes(2)
     })
 
     it('uses the ID map for activation and keeps it current after a refresh', async () => {
